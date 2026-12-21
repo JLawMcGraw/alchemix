@@ -258,6 +258,7 @@ const SYNONYMS: Record<string, string[]> = {
 const ALWAYS_AVAILABLE_INGREDIENTS = new Set([
   'water', 'ice', 'sugar', 'salt',
   'crushed ice',
+  'sugar cube', 'heavy cream', 'whipped cream',
   'coffee', 'espresso', 'milk', 'cream', 'half and half',
   'egg white', 'egg whites', 'egg', 'eggs',
   'mint', 'mint leaves', 'fresh mint',
@@ -363,7 +364,21 @@ class ShoppingListService {
     normalized = normalized.replace(/\s*\([^)]*(\)|$)\s*/g, ' ').trim();
 
     // Normalize Unicode
-    normalized = normalized.normalize('NFKD').replace(/\u2044/g, '/');
+    normalized = normalized
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u2044/g, '/');
+
+    // Drop how it's used or prepared: "club soda to top", "salt for rim", "lime, quartered"
+    if (/\bfor garnish\b/.test(normalized)) return '';
+    normalized = normalized
+      .replace(/,.*$/, '')
+      .replace(/\s+(to top|to taste|for (the )?rim|on the side|rinse|float)$/, '')
+      .replace(/\bhot (?=(coffee|water|tea|milk)\b)/, '')
+      .replace(/\blightly (?=whipped\b)/, '');
+
+    // Ranges: "2-3 dashes", "8-10 leaves"
+    normalized = normalized.replace(/^(\d+)\s*-\s*\d+\s+/, '$1 ');
 
     // Remove measurements and numbers
     // Note: unit group requires \s+ separator + \b to prevent "l" from matching the leading "l" in "lime", "lemon", etc.
@@ -391,10 +406,10 @@ class ShoppingListService {
       }
     }
 
-    // Remove prefixes/brands
+    // Remove prefixes/brands, unless the brand is all there is ("1 oz Cointreau")
     for (const prefix of PREFIXES_TO_REMOVE) {
       const regex = new RegExp(`^${prefix}\\b\\s*`, 'i');
-      normalized = normalized.replace(regex, '').trim();
+      normalized = normalized.replace(regex, '').trim() || normalized;
     }
 
     // Normalize syrups

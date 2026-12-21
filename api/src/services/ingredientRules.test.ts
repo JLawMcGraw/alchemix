@@ -69,6 +69,35 @@ describe('ingredient matching rules', () => {
     expect(has('1 oz Apricot Brandy', bottle('Rothman Apricot Brandy', 'Liqueur'))).toBe(true);
   });
 
+  it.each([
+    ['2-3 dashes Angostura bitters', 'angostura bitters'],
+    ['8-10 Fresh basil leaves', 'basil leaves'],
+    ['Club soda to top', 'club soda'],
+    ['Salt for rim', 'salt'],
+    ['1 Lime, quartered', 'lime'],
+    ['Absinthe rinse', 'absinthe'],
+    ['1 oz Passion fruit pur\u00e9e', 'passion fruit puree'],
+    ['Lemon twist or olive for garnish', ''],
+    ['4 oz Hot coffee', 'coffee'],
+    ['1 oz Cointreau', 'cointreau'],
+    ['0.5 oz Grand Marnier', 'grand marnier'],
+    ['0.75 oz St-Germain', 'st-germain'],
+  ])('reads "%s" as "%s"', (ingredient, expected) => {
+    expect(shoppingListService.parseIngredientName(ingredient)).toBe(expected);
+  });
+
+  it('needs orange liqueur for a White Lady', () => {
+    const whiteLady = ['2 oz Gin', '1 oz Cointreau', '1 oz Fresh lemon juice'];
+    const bar = [bottle('Tanqueray', 'London Dry Gin'), bottle('Lemons')];
+    expect(shoppingListService.findMissingIngredients(whiteLady, bar)).toEqual(['cointreau']);
+    expect(shoppingListService.isCraftable(whiteLady, [...bar, bottle('Cointreau', 'Triple Sec')])).toBe(true);
+  });
+
+  it('counts an Old Fashioned as craftable with just bourbon', () => {
+    const oldFashioned = ['2 oz Bourbon or rye whiskey', '1 Sugar cube', '2-3 dashes Angostura bitters', 'Orange peel for garnish'];
+    expect(shoppingListService.isCraftable(oldFashioned, [bottle('Buffalo Trace', 'Bourbon')])).toBe(true);
+  });
+
   it('matches herbs, plurals and generic orange liqueur', () => {
     expect(has('3 Basil Leaves', bottle('Basil'))).toBe(true);
     expect(has('1 Rosemary Sprig', bottle('Rosemary'))).toBe(true);
