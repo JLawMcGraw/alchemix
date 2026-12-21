@@ -151,7 +151,7 @@ export class InventoryService {
       items = await queryAll<InventoryItem>(`
         SELECT * FROM inventory_items
         WHERE user_id = $1 AND category = $2
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $3 OFFSET $4
       `, [userId, category, limit, offset]);
     } else {
@@ -166,7 +166,7 @@ export class InventoryService {
       items = await queryAll<InventoryItem>(`
         SELECT * FROM inventory_items
         WHERE user_id = $1
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT $2 OFFSET $3
       `, [userId, limit, offset]);
     }

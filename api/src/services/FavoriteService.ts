@@ -93,7 +93,7 @@ export class FavoriteService {
 
     // Get paginated results
     const favorites = await queryAll<Favorite>(
-      'SELECT * FROM favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3',
+      'SELECT * FROM favorites WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3',
       [userId, safeLimit, offset]
     );
 

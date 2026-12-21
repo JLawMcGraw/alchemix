@@ -936,7 +936,7 @@ class ShoppingListService {
       SELECT id, name, checked, created_at
       FROM shopping_list_items
       WHERE user_id = $1
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT $2 OFFSET $3
     `, [userId, safeLimit, offset]);
 

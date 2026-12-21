@@ -124,7 +124,7 @@ export class CollectionService {
       LEFT JOIN recipes r ON r.collection_id = c.id
       WHERE c.user_id = $1
       GROUP BY c.id
-      ORDER BY c.created_at DESC
+      ORDER BY c.created_at DESC, c.id DESC
       LIMIT $2 OFFSET $3`,
       [userId, safeLimit, offset]
     );

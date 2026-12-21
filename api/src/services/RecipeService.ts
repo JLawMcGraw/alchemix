@@ -187,7 +187,7 @@ export class RecipeService {
     const recipes = await queryAll<Recipe>(`
       SELECT * FROM recipes
       WHERE ${whereClause}
-      ORDER BY LOWER(name) ASC
+      ORDER BY LOWER(name) ASC, id ASC
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `, [...params, limit, offset]);
 
