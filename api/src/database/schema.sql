@@ -282,3 +282,6 @@ CREATE INDEX IF NOT EXISTS idx_inventory_user_category ON inventory_items(user_i
 
 -- Unique composite index to prevent duplicate favorites
 CREATE UNIQUE INDEX IF NOT EXISTS idx_favorites_user_recipe ON favorites(user_id, recipe_id) WHERE recipe_id IS NOT NULL;
+
+-- Password change tracking (read by login and /auth/me)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP;

@@ -126,6 +126,8 @@ export interface ImportResult {
  *
  * Handles all inventory business logic independent of HTTP layer.
  */
+const STOCK_COLUMNS = ['stock_number', 'Stock Number', 'stock number', 'Stock', 'stock', 'Number', '#'];
+
 export class InventoryService {
   /**
    * Get paginated inventory items with optional category filter
@@ -544,7 +546,10 @@ export class InventoryService {
       category: category as InventoryCategory,
       type,
       abv: safeString(this.findField(record, ['abv', 'ABV', 'ABV (%)', 'Alcohol', 'alcohol', 'Proof', 'proof'])),
-      stock_number: safeNumber(this.findField(record, ['stock_number', 'Stock Number', 'stock number', 'Stock', 'stock', 'Number', '#'])),
+      // No stock column at all means "I own these", not "I have zero of these"
+      stock_number: STOCK_COLUMNS.some(column => column in record)
+        ? safeNumber(this.findField(record, STOCK_COLUMNS))
+        : 1,
       spirit_classification: classification,
       distillation_method: safeString(this.findField(record, ['distillation_method', 'Distillation Method', 'distillation method', 'Method', 'method'])),
       distillery_location: safeString(this.findField(record, ['distillery_location', 'Distillery Location', 'distillery location', 'Location', 'location', 'Origin', 'origin', 'Country', 'country'])),
