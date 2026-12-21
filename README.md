@@ -8,7 +8,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 1,770
+**Version:** v1.37.0 | **Tests:** 1,763
 
 ## Features
 
@@ -124,9 +124,9 @@ cd api && npm run build         # Backend build
 | Suite | Tests |
 |-------|-------|
 | Frontend | 476 |
-| Backend | 996 |
+| Backend | 989 |
 | Recipe Molecule | 298 |
-| **Total** | **1,770** |
+| **Total** | **1,763** |
 
 ```bash
 npm test                                          # Frontend

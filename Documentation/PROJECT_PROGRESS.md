@@ -12,10 +12,10 @@ Last updated: 2026-12-20 (Session 36)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 996 tests (37 test files)
+- Backend: 989 tests (36 test files)
 - Frontend: 476 tests (21 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1770 tests**
+- **Total: 1763 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**

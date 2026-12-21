@@ -843,7 +843,7 @@ npm run dev:all          # Start frontend + backend
 npm run type-check       # TypeScript checks (all packages)
 
 # Testing
-cd api && npm test       # Backend tests (996)
+cd api && npm test       # Backend tests (989)
 npm test                 # Frontend tests (476)
 cd packages/recipe-molecule && npm test  # Molecule tests (298)
 
