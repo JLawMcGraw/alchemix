@@ -22,11 +22,13 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
-// Mock IntersectionObserver
+// Mock IntersectionObserver: everything is on screen
 global.IntersectionObserver = class IntersectionObserver {
-  constructor() {}
+  constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
   disconnect() {}
-  observe() {}
+  observe() {
+    this.callback([{ isIntersecting: true }]);
+  }
   takeRecords() {
     return [];
   }

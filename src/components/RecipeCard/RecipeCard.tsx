@@ -1,6 +1,7 @@
 'use client';
 
 import React, { memo, useMemo } from 'react';
+import { useNearViewport } from '@/hooks/useNearViewport';
 import { Star, Check, Wine } from 'lucide-react';
 import type { Recipe } from '@/types';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
@@ -35,6 +36,7 @@ function RecipeCardComponent({
   onLogMade,
 }: RecipeCardProps) {
   const isMade = timesMade > 0;
+  const [thumbnailRef, isNearViewport] = useNearViewport<HTMLDivElement>();
   // Memoize expensive parsing/detection operations
   const ingredients = useMemo(() => parseIngredients(recipe.ingredients), [recipe.ingredients]);
   const spiritTypes = useMemo(() =>
@@ -51,8 +53,8 @@ function RecipeCardComponent({
       onClick={onSelect}
     >
       {/* Molecular Visualization */}
-      <div className={styles.thumbnail}>
-        <RecipeMolecule recipe={recipe} size="thumbnail" showLegend={false} />
+      <div className={styles.thumbnail} ref={thumbnailRef}>
+        {isNearViewport && <RecipeMolecule recipe={recipe} size="thumbnail" showLegend={false} />}
       </div>
 
       {/* Card Content */}
