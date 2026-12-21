@@ -1,6 +1,6 @@
 # AlcheMix - Modern Cocktail Lab Management
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 
@@ -28,7 +28,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | Next.js 14, TypeScript, Zustand, CSS Modules |
+| Frontend | Next.js 15, TypeScript, Zustand, CSS Modules |
 | Backend | Express.js, TypeScript, PostgreSQL (pg), JWT |
 | AI | Claude Sonnet 5.5 (@anthropic-ai/sdk) with tools and SSE streaming |
 | Infrastructure | Docker, PostgreSQL 16 |
@@ -173,4 +173,4 @@ Copyright (c) 2025 Jacob Lawrence. All Rights Reserved.
 
 ---
 
-**Built with Next.js 14 + Express + TypeScript**
+**Built with Next.js 15 + Express + TypeScript**

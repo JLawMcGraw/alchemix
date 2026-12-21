@@ -69,7 +69,7 @@ graph TB
 
 | Layer | Technology | Purpose |
 |-------|------------|---------|
-| **Frontend** | Next.js 14 | React framework with App Router |
+| **Frontend** | Next.js 15 | React framework with App Router |
 | | TypeScript 5.3 | Type safety |
 | | Zustand 4.5 | State management |
 | | CSS Modules | Scoped styling |

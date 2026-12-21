@@ -13,7 +13,7 @@ AlcheMix is a cocktail inventory and recipe management application with a "Molec
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | Next.js 14, TypeScript, CSS Modules |
+| Frontend | Next.js 15, TypeScript, CSS Modules |
 | State | Zustand 4.5 |
 | Animations | d3-force (molecule physics) |
 | Icons | Lucide React |

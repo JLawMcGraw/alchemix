@@ -27,7 +27,7 @@ A full-stack cocktail inventory and recipe management app with AI-powered barten
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | Next.js 14, TypeScript, Zustand, CSS Modules |
+| Frontend | Next.js 15, TypeScript, Zustand, CSS Modules |
 | Backend | Express.js, TypeScript, PostgreSQL (pg driver) |
 | AI | Claude Sonnet 5.5 (chat, dashboard note, label reading) with tools and SSE streaming |
 | Auth | JWT + bcrypt, token blacklist, database-backed versioning |

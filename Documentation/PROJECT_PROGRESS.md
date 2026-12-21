@@ -78,6 +78,14 @@ recipes fit in about the same space, so the search only hid recipes from the mod
 The bartender's answers also exposed a matching bug: an ingredient that was only a brand name
 ("1 oz Cointreau") was ignored, so White Lady showed as ready to make. Fixed.
 
+### Dependency Security Update
+Next.js 14 to 15.5.31, bcrypt 5 to 6, and `npm audit fix` in both packages. Known problems in
+production packages went from 25 to 4. The rest need major upgrades: `nodemailer` 10 (only used
+with SMTP), `csv-parse` 7, and the `postcss` inside Next.js.
+
+Do not update `@vitejs/plugin-react` past 5.1.x until Vitest is upgraded. It breaks the frontend
+tests ("React is not defined").
+
 ### Next Steps
 - Remove `MEMMACHINE_*` and `OPENAI_API_KEY` from deployed environments.
 
