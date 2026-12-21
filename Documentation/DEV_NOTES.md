@@ -4,6 +4,102 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2026-08-04 - Middleware Mount Point Decides Your Rate-Limit Key
+
+### The Problem
+A new `POST /api/recipes/:id/email` endpoint needed per-user rate limiting to stop it being
+used as an inbox-spam vector. The obvious move was to copy the existing pattern in
+`server.ts`:
+
+```typescript
+app.use('/api/recipes/bulk', bulkOperationsLimiter);
+```
+
+### Root Cause
+`bulkOperationsLimiter`'s keyGenerator reads `req.user?.userId` and falls back to IP:
+
+```typescript
+keyGenerator: (req) => {
+  const userId = req.user?.userId;
+  return userId ? `bulk:${userId}` : `bulk:${req.ip || 'unknown'}`;
+}
+```
+
+But `authMiddleware` is applied *inside* the recipes router (`router.use(authMiddleware)`),
+which runs **after** any app-level `app.use()` mount. So `req.user` is always undefined at
+limiter time and the fallback always wins. **The existing bulk limiter has been keying by IP
+this whole time, silently.** Tolerable for bulk deletes; for email it would put every user
+behind one NAT into a single shared bucket.
+
+### The Fix
+Attach the limiter as *route* middleware, inside the router, after auth has run:
+
+```typescript
+router.post('/:id/email', recipeEmailLimiter, asyncHandler(async (req, res) => { ... }));
+```
+
+`server.ts` needs no change at all.
+
+### The Gotchas
+1. **A keyGenerator with a fallback fails silently.** There is no error, no warning — just a
+   quieter limit than intended. If a limiter keys on anything auth-derived, assert the mount
+   point runs after authentication.
+2. **Don't reuse another limiter's instance for a new route.** Sharing
+   `bulkOperationsLimiter` would share its `bulk:${userId}` bucket, so emailing recipes would
+   silently consume the user's bulk-delete budget. New concern, new limiter, new key prefix.
+3. **Express path-param mounts are untested here.** Every existing app-level mount is a
+   literal prefix (`/api/recipes/bulk`). `app.use('/api/recipes/:id/email', ...)` should match
+   under Express 4, but route middleware sidesteps the question entirely.
+
+### Lesson
+Where you attach a middleware is part of its behavior, not a formatting choice. Anything
+reading `req.*` state populated by an earlier middleware has an ordering dependency that the
+type system will not check for you.
+
+---
+
+## 2026-08-04 - Email Attachments: Provider Shapes Diverge
+
+### The Problem
+One `EmailOptions.attachments` contract feeding three providers whose SDKs disagree on what
+"file contents" means.
+
+### The Fix
+The shared type carries base64 as a string (explicitly *without* a `data:` prefix); each
+provider adapts at its own boundary:
+
+```typescript
+// Resend — base64 STRING
+attachments: attachments.map(a => ({ filename: a.filename, content: a.content }))
+
+// Nodemailer — Buffer
+attachments: attachments.map(a => ({
+  filename: a.filename,
+  content: Buffer.from(a.content, 'base64'),
+  contentType: a.contentType,
+}))
+```
+
+### The Gotchas
+1. **This mix-up is invisible until a human opens the attachment.** Both SDKs accept a string
+   without complaint; Resend sends a valid PNG, nodemailer sends a corrupt one. Route tests
+   asserting "sendEmail was called" pass either way. The only cheap guard is a per-provider
+   test asserting the *shape* — `typeof content === 'string'` vs `Buffer.isBuffer(content)`.
+2. **Spread attachments conditionally.** Passing `attachments: undefined` is not the same as
+   omitting the key for some SDKs; `...(attachments?.length ? { attachments } : {})` avoids
+   the question.
+3. **Escape HTML, never plaintext.** `getRecipeShareEmailContent` returns `html`, `text`, and
+   `subject`. Only `html` gets `escapeHtml` — escaping the other two shows the reader a
+   literal `&amp;`. Worth stating explicitly because "escape all user input" is the usual
+   reflex and it is wrong for two of the three fields.
+
+### Lesson
+When one interface fans out to several third-party SDKs, the adapter boundary is where the
+tests belong. A test at the caller proves the call happened, not that it was translated
+correctly.
+
+---
+
 ## 2026-08-01 - Candidate Padding Must Carry Provenance
 
 ### The Problem

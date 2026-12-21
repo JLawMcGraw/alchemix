@@ -1,6 +1,6 @@
 # Project Development Progress
 
-Last updated: 2026-08-01 (Session 33)
+Last updated: 2026-08-04 (Session 34)
 
 ---
 
@@ -12,10 +12,10 @@ Last updated: 2026-08-01 (Session 33)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1013 tests (37 test files)
+- Backend: 1040 tests (37 test files)
 - Frontend: 465 tests (18 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1776 tests**
+- **Total: 1803 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -33,6 +33,82 @@ Last updated: 2026-08-01 (Session 33)
 - Inventory Auto-Classification: **Complete** (9 categories with backfill)
 
 **PostgreSQL Migration**: **Complete** (Phase 1-5 done, Phase 6 Deploy pending)
+
+---
+
+## Recent Session (2026-08-04, Session 34): Send Recipe to Phone via Email
+
+### Summary
+Shipped "To Phone" in the recipe detail modal — emails the logged-in user their own recipe
+(readable HTML body + the styled PNG attached), reusing the existing Resend/SMTP service.
+Chosen over SMS, which would need a paid provider, a stored phone number, and public image
+hosting.
+
+### Work Completed
+
+#### 1. Email service gained a general-purpose send
+**Problem**: Each provider had a *private* `sendEmail(to, subject, html)` — no attachments,
+no plaintext, no way for a caller to supply its own body.
+**Solution**: Promoted to a public options-based `sendEmail(options)` on the `EmailProvider`
+interface, with `text` and `attachments`. Resend takes attachment content as a base64
+string, nodemailer as a Buffer — the divergence is now covered by tests.
+
+#### 2. HTML escaping for user text in emails
+**Problem**: Every prior template interpolated only tokens and URLs we generate. This is the
+first to inject free-form user text, which also arrives via CSV import and AI generation.
+**Solution**: Added `escapeHtml`, applied to every interpolated field in the HTML body and
+deliberately NOT to subject/plaintext. Correctness before security — an unescaped `&` in
+"Bombay & Tonic" already corrupted the markup.
+
+#### 3. POST /api/recipes/:id/email
+**Problem**: Needed an authed, ownership-scoped, abuse-resistant delivery endpoint.
+**Solution**: Recipient is always the caller's own token address, never a body value.
+Ownership via `getById`, so another user's recipe is indistinguishable from a missing one.
+Validates the optional PNG data URL and caps it at 6MB *before* touching the database.
+
+#### 4. Rate limiter keyed per user, not per IP
+**Problem**: The existing `app.use('/api/recipes/bulk', ...)` pattern runs before the
+router's `authMiddleware`, so `req.user` is undefined and the keyGenerator silently falls
+back to IP — everyone behind one NAT shares a bucket.
+**Solution**: Dedicated `recipeEmailLimiter` (10/15min, own key prefix) attached as *route*
+middleware instead. `server.ts` unchanged.
+
+#### 5. renderRecipeImage refactor
+**Problem**: `handleExport` built the canvas and downloaded it in one nested callback chain
+with five exit paths. Reusing it for email meant returning a data URL instead.
+**Solution**: Extracted `renderRecipeImage()` resolving a PNG data URL. Every branch settles
+through one guarded helper with a 10s timeout — an unsettled promise would hang the send
+button with no recovery, since `finally` can't run if the `await` never returns.
+
+#### 6. Footer refit
+**Problem**: A fifth button overflowed the row; CLOSE wrapped to a second line.
+**Solution**: Measured in-browser — 630px available vs 701px needed. Reclaimed 102px via a
+tighter gap (16px → 8px) and shortening "Add to Favorites" to "Favorite". Footer back to
+one row at 71px.
+
+### Files Changed
+```
+api/src/services/email/types.ts                  (EmailAttachment, sendEmail on interface)
+api/src/services/email/index.ts                  (re-export EmailAttachment)
+api/src/services/email/providers/{resend,smtp,console}.ts
+api/src/services/email/templates.ts              (escapeHtml, getRecipeShareEmailContent)
+api/src/services/email/email.test.ts             (+15 tests, RED confirmed first)
+api/src/config/rateLimiter.ts                    (recipeEmailLimiter)
+api/src/routes/recipes.ts                        (POST /:id/email)
+api/src/routes/recipes.test.ts                   (+12 tests, RED confirmed first)
+src/lib/api.ts                                   (recipeApi.emailRecipe)
+src/components/modals/RecipeDetailModal.tsx      (renderRecipeImage, To Phone button)
+src/components/modals/RecipeDetailModal.module.css (footer wrap/gap, :disabled)
+docs/plans/2026-08-03-send-recipe-to-phone-email.md (plan revised from review)
+```
+
+### Next Steps
+- **Payload size unmeasured.** The 6MB cap is enforced but never checked against a real
+  render (canvas is 2160×3840). A live send succeeded, so a typical recipe is under it —
+  but not by a known margin. Check the request size in DevTools; if close, drop the emailed
+  copy's canvas `scale` to 1.
+- `EMAIL_FROM` in `api/.env` is a `@gmail.com` address, which Resend cannot send from
+  without a verified domain. Pre-existing, affects verification/reset mail too.
 
 ---
 
