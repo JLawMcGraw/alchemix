@@ -9,7 +9,6 @@
  */
 
 import dotenv from 'dotenv';
-import path from 'path';
 import { logger } from '../utils/logger';
 
 // Load .env file from the api/ directory
@@ -18,16 +17,9 @@ const result = dotenv.config();
 
 // Debug logging for troubleshooting
 if (result.error) {
-  logger.error('Failed to load .env file', { error: result.error });
-  logger.error('Current working directory: %s', { cwd: process.cwd() });
-  logger.error('Looking for .env at: %s', { path: path.join(process.cwd(), '.env') });
-
-  // CRITICAL: Fail fast in production if .env file is missing
-  if (process.env.NODE_ENV === 'production') {
-    logger.error('FATAL: Cannot start server without .env file in production');
-    logger.error('Create a .env file based on .env.example with your production values.');
-    process.exit(1);
-  }
+  // Normal in containers, where settings come from the environment.
+  // validateEnv stops the server if a required setting is missing.
+  logger.info('No .env file found, using environment variables only');
 } else {
   logger.info('Environment variables loaded');
 

@@ -60,8 +60,10 @@ export const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
-  // SSL required for Railway (production)
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+  // SSL required for Railway (production). DATABASE_SSL=false is for a database on a private network.
+  ssl: process.env.NODE_ENV === 'production' && process.env.DATABASE_SSL !== 'false'
+    ? { rejectUnauthorized: false }
+    : undefined,
 });
 
 // Handle pool errors gracefully (e.g., database shutdown)

@@ -17,7 +17,7 @@
 # =============================================================================
 # STAGE 1: Dependencies
 # =============================================================================
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 
 WORKDIR /app
 
@@ -30,7 +30,7 @@ RUN npm ci
 # =============================================================================
 # STAGE 2: Builder
 # =============================================================================
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -44,13 +44,17 @@ COPY . .
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# Address of the API as seen from this container. Must be set when building.
+ARG API_URL=http://localhost:3000
+ENV API_URL=$API_URL
+
 # Build Next.js application
-RUN npm run build
+RUN npm run build:frontend
 
 # =============================================================================
 # STAGE 3: Production Runtime
 # =============================================================================
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 
@@ -66,6 +70,8 @@ RUN adduser --system --uid 1001 nextjs
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3001
+# Docker sets HOSTNAME to the container's id, and Next.js listens only on that address
+ENV HOSTNAME=0.0.0.0
 
 # Copy only necessary files from builder
 # Next.js standalone output for minimal image size
@@ -91,7 +97,7 @@ EXPOSE 3001
 
 # Health check - verify Next.js is serving requests
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3001/ || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3001/ || exit 1
 
 # Use dumb-init as PID 1 to handle signals properly
 # This ensures graceful shutdown on SIGTERM

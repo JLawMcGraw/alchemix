@@ -26,7 +26,7 @@
 # =============================================================================
 # STAGE 1: Builder
 # =============================================================================
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -57,7 +57,7 @@ RUN npm run build
 # =============================================================================
 # STAGE 2: Production
 # =============================================================================
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 
 WORKDIR /app
 
@@ -84,8 +84,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 # Copy built files from builder
 COPY --from=builder --chown=api:nodejs /app/dist ./dist
 
-# Create data directory for SQLite with proper permissions
-RUN mkdir -p /app/data && chown -R api:nodejs /app/data
+# Folders the app writes to. Mount a volume on /app/uploads to keep bottle photos.
+RUN mkdir -p /app/logs /app/uploads && chown api:nodejs /app/logs /app/uploads
 
 # Set environment variables
 ENV NODE_ENV=production
@@ -119,7 +119,7 @@ CMD ["node", "dist/server.js"]
 # =============================================================================
 # STAGE 3: Test
 # =============================================================================
-FROM node:20-alpine AS test
+FROM node:24-alpine AS test
 
 WORKDIR /app
 

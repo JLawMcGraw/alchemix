@@ -113,6 +113,9 @@ const PORT = config.PORT;
  */
 if (process.env.NODE_ENV === 'production') {
   app.use((req, res, next) => {
+    // Health checks come from inside the container or platform, over plain HTTP
+    if (req.path.startsWith('/health')) return next();
+
     // Check if request came over HTTPS
     if (req.header('x-forwarded-proto') !== 'https') {
       // Redirect to HTTPS version of the URL

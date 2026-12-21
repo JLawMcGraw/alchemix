@@ -27,8 +27,10 @@ import type {
   ShoppingListItem,
 } from '@/types';
 
-// API Base URL (Express backend)
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+// In production the browser calls the website, which passes requests on to the API
+// (see rewrites in next.config.js). That keeps login cookies on one domain.
+const API_BASE_URL =
+  process.env.NODE_ENV === 'production' ? '' : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 /**
  * Get CSRF token from cookie

@@ -68,45 +68,18 @@ describe('corsConfig', () => {
     });
   });
 
-  describe('null/undefined origin handling', () => {
-    describe('in development mode', () => {
-      beforeEach(() => {
-        process.env.NODE_ENV = 'development';
-      });
-
-      it('should allow requests with no origin in development', () => {
-        const callback = vi.fn();
-        const origin = corsOptions.origin as Function;
-
-        origin(undefined, callback);
-
-        expect(callback).toHaveBeenCalledWith(null, true);
-      });
-
-      it('should allow requests with null origin in development', () => {
-        const callback = vi.fn();
-        const origin = corsOptions.origin as Function;
-
-        origin(null, callback);
-
-        expect(callback).toHaveBeenCalledWith(null, true);
-      });
+  describe('requests without an Origin header', () => {
+    it.each(['development', 'production'])('go through without CORS headers in %s', (mode) => {
+      process.env.NODE_ENV = mode;
+      const callback = vi.fn();
+      (corsOptions.origin as Function)(undefined, callback);
+      expect(callback).toHaveBeenCalledWith(null, false);
     });
 
-    describe('in production mode', () => {
-      beforeEach(() => {
-        process.env.NODE_ENV = 'production';
-      });
-
-      it('should reject requests with no origin in production', () => {
-        const callback = vi.fn();
-        const origin = corsOptions.origin as Function;
-
-        origin(undefined, callback);
-
-        expect(callback).toHaveBeenCalledWith(expect.any(Error));
-        expect(callback.mock.calls[0][0].message).toBe('Origin header required in production');
-      });
+    it('refuses the "null" origin sent by file:// pages', () => {
+      const callback = vi.fn();
+      (corsOptions.origin as Function)('null', callback);
+      expect(callback).toHaveBeenCalledWith(expect.any(Error));
     });
   });
 

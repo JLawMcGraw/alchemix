@@ -76,39 +76,18 @@ export const corsOptions: CorsOptions = {
    *
    * Called for every incoming request to determine if it should be allowed.
    *
-   * SECURITY FIX #4: Improved null origin handling
-   * - Development: Allow null origin only for known dev tools (Postman, curl, etc.)
-   * - Production: Reject null origin (prevents file:// protocol attacks)
-   *
    * @param origin - The origin of the incoming request (e.g., "http://localhost:3001")
    * @param callback - Function to call with decision: callback(error, allow)
    */
   origin: function (origin, callback) {
     /**
-     * Handle Requests Without Origin Header
-     *
-     * Requests without an Origin header include:
-     * - Server-to-server requests
-     * - Mobile apps (native, not web)
-     * - Development tools (Postman, curl)
-     * - File-based attacks (file:/// protocol)
-     *
-     * Security Trade-off:
-     * - Allow in development: Only for known dev tools
-     * - Block in production: Prevents file-based and extension attacks
+     * No Origin header: health checks, images, page navigation and other
+     * servers. Let these through without CORS headers, so another site still
+     * can't read the response. Cookies and CSRF tokens protect the data.
+     * A file:// page sends the text "null", which is refused below.
      */
     if (!origin) {
-      // In production, always require an origin header for security
-      if (process.env.NODE_ENV === 'production') {
-        logger.warn('CORS: Rejected request with no origin header (production mode)');
-        return callback(new Error('Origin header required in production'));
-      }
-
-      // In development, allow for easier testing with known dev tools
-      // Note: We can't access req.headers here directly, so we allow in dev mode
-      // The auth middleware provides additional protection
-      logger.debug('CORS: Allowed request with no origin header (development mode)');
-      return callback(null, true);
+      return callback(null, false);
     }
 
     /**
