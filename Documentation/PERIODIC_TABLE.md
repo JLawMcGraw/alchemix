@@ -1,6 +1,6 @@
 # Periodic Table of Mixology
 
-**Location:** `src/lib/periodicTable/` and `src/components/PeriodicTableV2/`
+**Location:** `src/lib/periodicTable/` and `src/components/PeriodicTable.tsx`
 
 ---
 
@@ -398,16 +398,7 @@ function getCellDisplayData(group, period, inventoryItems): CellDisplayData {
 
 ### PeriodicTable Component
 
-**File:** `src/components/PeriodicTableV2/PeriodicTable.tsx`
-
-```typescript
-interface PeriodicTableProps {
-  inventoryItems: InventoryItem[];
-  userOverrides?: Map<number, CellPosition>;
-  onElementSelect?: (element: ElementType) => void;
-  className?: string;
-}
-```
+**File:** `src/components/PeriodicTable.tsx`. See `PeriodicTableProps` in that file.
 
 **Structure:**
 ```
@@ -472,12 +463,7 @@ src/
 │   ├── engine.ts             # Classification & matching
 │   └── index.ts              # Public exports
 │
-└── components/PeriodicTableV2/
-    ├── PeriodicTable.tsx     # Main component
-    ├── PeriodicTable.module.css
-    ├── ElementCell.tsx       # Individual cell
-    ├── ElementCell.module.css
-    └── index.ts              # Component export
+└── components/PeriodicTable.tsx  # Main component
 ```
 
 ---
@@ -485,7 +471,7 @@ src/
 ## Usage Example
 
 ```tsx
-import { PeriodicTable } from '@/components/PeriodicTableV2';
+import { PeriodicTable } from '@/components/PeriodicTable';
 import { classifyInventoryItem, getPeriodicTags } from '@/lib/periodicTable';
 
 // Classify a single item

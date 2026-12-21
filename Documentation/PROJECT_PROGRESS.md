@@ -1,6 +1,6 @@
 # Project Development Progress
 
-Last updated: 2026-12-20 (Session 35)
+Last updated: 2026-12-20 (Session 36)
 
 ---
 
@@ -12,10 +12,10 @@ Last updated: 2026-12-20 (Session 35)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1073 tests (38 test files)
-- Frontend: 469 tests (20 test files)
+- Backend: 996 tests (37 test files)
+- Frontend: 476 tests (21 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1840 tests**
+- **Total: 1770 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -33,6 +33,53 @@ Last updated: 2026-12-20 (Session 35)
 - Inventory Auto-Classification: **Complete** (9 categories with backfill)
 
 **PostgreSQL Migration**: **Complete** (Phase 1-5 done, Phase 6 Deploy pending)
+
+---
+
+## Recent Session (2026-12-20, Session 36): Bartender Rebuild
+
+### Summary
+Replaced the bartender's search pipeline with a prompt that contains the whole collection, gave
+it tools to act for the user, and removed MemMachine, Neo4j and OpenAI.
+
+### Why
+The old pipeline picked about 40 recipes by keyword and sent 6,000 to 7,000 tokens. All 220 test
+recipes fit in about the same space, so the search only hid recipes from the model.
+
+### Bugs Fixed
+- Ordinary messages were blocked by a keyword filter ("show me instructions for a daiquiri",
+  anyone named Dan, the word "database"). The filter also erased the bartender's own replies.
+- Errors during a reply showed an empty message, and text split across network chunks was lost.
+- The bartender could not see recipe instructions or the Notes field on bottles.
+- Starter recipes were misread: "2-3 dashes Angostura bitters", "Club soda to top", "Salt for
+  rim" and "purée" all counted as missing ingredients.
+- Craftable counts dropped to 0 while refreshing.
+
+### Added
+- Bartender actions: look up instructions, add to the shopping list, log a drink, save a recipe,
+  update taste notes.
+- Saved chat, and taste notes the user can edit.
+- "Fill In From Photo" when adding a bottle.
+- `npm run eval`: 20 questions with checked answers.
+- Recipe diagrams are drawn as they come near the screen (12 instead of 221 on load).
+
+### Removed
+- `AIService` (2,930 lines), `MemoryService`, MemMachine sync on every login, and their config.
+- Unused UI: `EditBottleModal`, `PeriodicTableV2`, `recipeLinker`, `aiPersona`.
+- The `recipes.memmachine_uid` column is no longer created or used. Existing databases keep it.
+
+### Evaluation (`npm run eval`, real API)
+| Version | Passed | Median answer | Cost per message |
+|---------|--------|---------------|------------------|
+| Previous (Sonnet 4.6) | 9/20 | 5.6s | not measured |
+| New, Sonnet 5.5 (default) | 20/20 | 3.7s | about $0.007 |
+| New, Opus 5.5 | 20/20 | 4.5s | about $0.014 |
+
+The bartender's answers also exposed a matching bug: an ingredient that was only a brand name
+("1 oz Cointreau") was ignored, so White Lady showed as ready to make. Fixed.
+
+### Next Steps
+- Remove `MEMMACHINE_*` and `OPENAI_API_KEY` from deployed environments.
 
 ---
 

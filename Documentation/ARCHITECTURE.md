@@ -50,8 +50,6 @@ graph TB
 
     subgraph External["External Services"]
         Claude[Claude AI API]
-        MemMachine[MemMachine<br/>Semantic Memory]
-        Neo4j[(Neo4j<br/>Vector Store)]
     end
 
     Browser --> Pages
@@ -63,8 +61,6 @@ graph TB
     Middleware --> Services
     Services --> DB
     Services -->|AI Requests| Claude
-    Services -->|Memory Ops| MemMachine
-    MemMachine --> Neo4j
 ```
 
 ---
@@ -81,9 +77,7 @@ graph TB
 | | TypeScript | Type safety |
 | | pg (node-postgres) | PostgreSQL database driver |
 | **Database** | PostgreSQL 16 | Relational database |
-| **AI** | Claude Sonnet 4.6 + SSE Streaming | AI bartender recommendations |
-| **Memory** | PostgreSQL + MemMachine v2 | Hybrid search (exact + semantic) |
-| | Neo4j 5.23 | Vector embeddings storage |
+| **AI** | Claude Sonnet 5.5 with tools, SSE streaming | AI bartender, label reading |
 | **Auth** | JWT | Token-based authentication |
 | | bcrypt | Password hashing |
 | **Infrastructure** | Docker | Containerization |
@@ -123,7 +117,7 @@ flowchart LR
     subgraph Business["Business Layer"]
         InvS[InventoryService]
         RecS[RecipeService]
-        MemS[MemoryService]
+        BarS[BartenderService]
         ColS[CollectionService]
         FavS[FavoriteService]
     end
@@ -182,7 +176,8 @@ alchemix/
 │   │   │   └── TopNav.tsx
 │   │   ├── BottleCard/          # Inventory item card
 │   │   ├── RecipeCard/          # Recipe card
-│   │   ├── PeriodicTableV2/     # Ingredient periodic table
+│   │   ├── PeriodicTable.tsx    # Ingredient periodic table
+│   │   ├── RecipeText.tsx       # Bartender text with recipe links
 │   │   ├── GlassSelector/       # Glassware picker
 │   │   ├── RecipeMolecule.tsx   # Molecule visualization wrapper
 │   │   ├── FormulaTooltip.tsx   # Interactive formula symbol tooltips
@@ -200,7 +195,7 @@ alchemix/
 │   │   ├── colors.ts            # Shared color constants
 │   │   ├── utils.ts             # Shared utilities (parseIngredients)
 │   │   ├── formatters.ts        # Data formatters
-│   │   ├── recipeLinker.ts     # Recipe name matching & linking logic
+│   │   ├── image.ts             # Shrinks photos before upload
 │   │   └── passwordPolicy.ts    # Password validation
 │   │
 │   ├── hooks/                    # Custom React Hooks
@@ -230,12 +225,11 @@ alchemix/
 │       │   ├── glasses.ts
 │       │   └── classifications.ts
 │       ├── services/            # Business Logic
-│       │   ├── AIService.ts           # Claude AI integration
+│       │   ├── bartender/             # Claude AI: service, prompt, tools, saved chat
 │       │   ├── InventoryService.ts
 │       │   ├── RecipeService.ts
 │       │   ├── CollectionService.ts
 │       │   ├── FavoriteService.ts
-│       │   ├── MemoryService.ts
 │       │   ├── email/                 # Modular email service
 │       │   │   ├── index.ts           # Auto-selects provider (Resend > SMTP > Console)
 │       │   │   ├── types.ts           # EmailProvider interface
@@ -246,7 +240,7 @@ alchemix/
 │       │   ├── ingredientRules.ts     # Citrus, spirit-family and lookalike matching rules
 │       │   └── ClassificationService.ts
 │       ├── data/                # Static Data
-│       │   └── cocktailIngredients.json  # 100+ cocktail recipes for query expansion
+│       │   └── classicRecipes.json    # Starter recipes for new users
 │       ├── middleware/          # Express Middleware
 │       │   ├── auth.ts
 │       │   ├── csrf.ts
@@ -291,9 +285,7 @@ alchemix/
 │
 ├── docker/                       # Docker Configuration
 │   ├── docker-compose.yml
-│   ├── docker-compose.dev.yml
-│   ├── docker-compose.prod.yml
-│   └── memmachine/              # MemMachine config
+│   └── docker-compose.prod.yml
 │
 └── Documentation/                # Project Docs
     ├── ARCHITECTURE.md          # This file
@@ -339,7 +331,7 @@ graph TD
     subgraph FeatureComponents["Feature Components"]
         BottleCard[BottleCard]
         RecipeCard[RecipeCard]
-        PeriodicTable[PeriodicTableV2]
+        PeriodicTable[PeriodicTable]
         RecipeMolecule[RecipeMolecule]
         GlassSelector[GlassSelector]
     end
@@ -470,11 +462,10 @@ graph TB
     subgraph Services
         S1[InventoryService]
         S2[RecipeService]
-        S3[MemoryService]
         S4[CollectionService]
         S5[FavoriteService]
         S6[email/<br/>Resend/SMTP/Console]
-        S7[AIService]
+        S7[BartenderService]
         S8[ShoppingListService]
     end
 
@@ -484,7 +475,6 @@ graph TB
 
     subgraph External
         Claude[Claude API]
-        MM[MemMachine]
     end
 
     R1 --> S1
@@ -501,10 +491,9 @@ graph TB
     S8 --> DB
 
     S7 --> Claude
-    S7 --> S3
+    S7 --> S2
     S7 --> S8
-    S3 --> MM
-    S2 --> S3
+    S7 --> DB
 ```
 
 ---
@@ -520,6 +509,7 @@ erDiagram
     users ||--o{ collections : owns
     users ||--o{ favorites : has
     users ||--o{ shopping_list_items : has
+    users ||--o{ chat_messages : has
     users ||--o{ custom_glasses : has
     users ||--o{ inventory_classifications : has
     collections ||--o{ recipes : contains
@@ -572,7 +562,6 @@ erDiagram
         string instructions
         string glass
         string category
-        string memmachine_uid
         datetime created_at
     }
 
@@ -633,6 +622,7 @@ erDiagram
 | `collections` | Recipe folders | user_id → users |
 | `favorites` | Saved recipes | user_id → users, recipe_id → recipes |
 | `shopping_list_items` | Shopping list | user_id → users |
+| `chat_messages` | Current bartender conversation | user_id → users |
 | `custom_glasses` | User-defined glasses | user_id → users |
 | `inventory_classifications` | Periodic table overrides | user_id, inventory_item_id |
 | `token_blacklist` | Revoked JWTs | Standalone |
@@ -721,129 +711,57 @@ sequenceDiagram
     Store-->>UI: Re-render
 ```
 
-### AI Bartender Chat (with SSE Streaming)
+### AI Bartender Chat
 
 ```mermaid
 sequenceDiagram
     participant UI as AI Page
     participant Store as Chat Slice
-    participant API as API Client
     participant Route as messages.ts
-    participant AISvc as AIService
+    participant Bar as BartenderService
     participant DB as PostgreSQL
-    participant MM as MemMachine
     participant Claude as Claude API
 
     UI->>Store: sendMessageStream(text)
-    Store->>API: aiApi.sendMessageStream(message, history)
-    API->>Route: POST /api/messages/stream
-    Route->>AISvc: processMessageStream()
+    Store->>Route: POST /api/messages/stream
+    Route->>Bar: reply(userId, message)
+    Bar->>DB: Load bar, recipes, taste notes and saved chat
+    Bar->>Bar: Group recipes by what is missing
 
-    Note over AISvc: Hybrid Search (parallel)
-    AISvc->>DB: Search by ingredients (exact match)
-    AISvc->>MM: Search semantically (vector similarity)
-    DB-->>AISvc: PostgreSQL matches
-    MM-->>AISvc: MemMachine matches
-
-    AISvc->>AISvc: Merge & deduplicate results
-    AISvc->>AISvc: Compute craftability markers
-    AISvc->>AISvc: Build context prompt
-    AISvc->>Claude: messages.stream (SSE)
-
-    loop SSE Stream
-        Claude-->>AISvc: Text chunk
-        AISvc-->>Route: Yield chunk
-        Route-->>API: SSE event: {text: "..."}
-        API-->>Store: Append to streamingMessage
-        Store-->>UI: Update display
+    loop Until the reply is finished (at most 6 rounds)
+        Bar->>Claude: Stream request with tools
+        Claude-->>UI: Text, as SSE {text}
+        opt Claude uses a tool
+            Bar->>DB: Run it for this user
+            Bar-->>UI: SSE {action}
+        end
     end
 
-    Route-->>API: SSE event: {done: true}
-    Store->>Store: Move streamingMessage to chatHistory
-    Store-->>UI: Final render
+    Bar->>DB: Save the exchange
+    Route-->>UI: SSE {done}
+    UI->>Store: Refresh whatever the actions changed
 ```
 
 ---
 
 ## External Integrations
 
-### Claude AI Integration (with SSE Streaming)
+### Claude API
 
-```mermaid
-graph LR
-    subgraph Backend
-        AIService[AIService]
-        Persona[AI Persona Config]
-        CocktailData[cocktailIngredients.json]
-    end
+All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the dashboard note and reading a bottle label. `AI_MODEL` sets the model (default `claude-sonnet-5-5`).
 
-    subgraph ClaudeAPI["Claude API"]
-        Models[Claude Sonnet 4.6]
-        Stream[messages.stream]
-    end
+| File | Purpose |
+|------|---------|
+| `prompt.ts` | Instructions, and the user's bar and recipes as text |
+| `tools.ts` | What the bartender can do: look up instructions, add to the shopping list, log a drink, save a recipe, update taste notes |
+| `chatHistory.ts` | Saved chat and taste notes |
 
-    subgraph Context["Context Building"]
-        Inventory[User's Inventory]
-        SearchResults[Hybrid Search Results]
-        History[Chat History]
-        Markers[Craftability Markers]
-    end
-
-    CocktailData -->|Query Expansion| AIService
-    Context --> AIService
-    Persona --> AIService
-    AIService -->|SSE Request| Stream
-    Stream -->|Text Chunks| AIService
-```
-
-**Streaming Implementation:**
-- Backend uses `@anthropic-ai/sdk` `messages.stream()` method
-- Express sends chunks via Server-Sent Events (SSE)
-- Headers: `Content-Type: text/event-stream`, `X-Accel-Buffering: no`
-- Frontend uses `fetch` with `ReadableStream` to parse chunks
-- Zustand `streamingMessage` state updates incrementally
-
-### Hybrid Search Architecture
-
-```mermaid
-graph TB
-    subgraph App["AlcheMix Backend"]
-        AIService[AIService]
-        ShopSvc[ShoppingListService]
-    end
-
-    subgraph PostgreSQLSearch["PostgreSQL (Exact Match)"]
-        RecipeDB[(recipes table)]
-        IngredientMatch[Ingredient Search]
-    end
-
-    subgraph MemMachine["MemMachine v2 (Semantic)"]
-        API[REST API :8080]
-        Engine[Memory Engine]
-    end
-
-    subgraph Neo4j["Neo4j"]
-        VectorDB[(Vector Embeddings)]
-    end
-
-    AIService -->|Query expansion| IngredientMatch
-    IngredientMatch --> RecipeDB
-    AIService -->|Semantic search| API
-    API --> Engine
-    Engine --> VectorDB
-
-    RecipeDB -->|Exact matches| AIService
-    VectorDB -->|Similar recipes| AIService
-
-    AIService -->|Compute craftability| ShopSvc
-```
-
-**Hybrid Search Features:**
-- **PostgreSQL ingredient matching**: Fast exact search with 100+ cocktail query expansions
-- **MemMachine semantic search**: Vector similarity for recipe discovery
-- **Intelligent prioritization**: Specific ingredients (green chartreuse) searched before generic (gin, lime)
-- **Pre-computed craftability markers**: ✅ CRAFTABLE, ⚠️ NEAR-MISS, ❌ MISSING verified against user inventory
-- **Per-user isolation**: `org: alchemix`, `project: user_{id}_recipes`
+- **No search step.** Every recipe goes in the prompt, grouped by what is missing (`ShoppingListService`). Up to 1,500 are listed, closest to craftable first.
+- **Prompt caching** covers the collection and the conversation, so follow-up messages re-read them cheaply. Keep the prompt free of anything that changes between turns, such as the time.
+- **Tools act only on the signed-in user's data and never delete anything.** That is what limits a misleading message or recipe name; there is no keyword filter.
+- **Failures** reach the user as a plain sentence (`BartenderError`). Details are only logged. Failed exchanges are not saved.
+- **Declined requests** are retried by the API on a fallback model.
+- **Quality checks:** `npm run eval` in `api/`. Run it after changing the prompt, the tools or the model.
 
 ---
 
@@ -853,10 +771,7 @@ graph TB
 |---------|------|-------------|
 | Frontend (Next.js) | 3001 | Development server |
 | Backend (Express) | 3000 | API server |
-| MemMachine | 8080 | Semantic memory API |
-| Neo4j HTTP | 7474 | Graph database UI |
-| Neo4j Bolt | 7687 | Graph database protocol |
-| PostgreSQL | 5432 | MemMachine profile storage |
+| PostgreSQL | 5432 | Database |
 
 ---
 
@@ -928,11 +843,11 @@ npm run dev:all          # Start frontend + backend
 npm run type-check       # TypeScript checks (all packages)
 
 # Testing
-cd api && npm test       # Backend tests (948)
-npm test                 # Frontend tests (460)
+cd api && npm test       # Backend tests (996)
+npm test                 # Frontend tests (476)
 cd packages/recipe-molecule && npm test  # Molecule tests (298)
 
-# Docker (for MemMachine)
+# Docker (PostgreSQL)
 docker compose -f docker/docker-compose.yml up -d
 ```
 
@@ -980,8 +895,7 @@ docker compose -f docker/docker-compose.yml up -d
                             │ AppError.ts     │         │ GlassService    │
                             │ index.ts        │         │ ClassificationS │
                             └─────────────────┘         │ ShoppingListSvc │
-                                                        │ AIService ──────│──► Claude API (Anthropic SDK)
-                                                        │ MemoryService ──│──► MemMachine API
+                                                        │ bartender/ ─────│──► Claude API (Anthropic SDK)
                                                         │ email/ ─────────│──► resend/nodemailer
                                                         └─────────────────┘
                                                                 │
@@ -1010,12 +924,11 @@ docker compose -f docker/docker-compose.yml up -d
 | `routes/auth/*` | services/email, database/db | bcryptjs, jsonwebtoken - includes change-password with reuse prevention |
 | `routes/inventoryItems.ts` | services/InventoryService | (pure) - includes backfill-categories for auto-classification |
 | `routes/recipes.ts` | services/RecipeService | (pure) - supports search/mastery filtering, bulk-move |
-| `routes/messages.ts` | services/AIService, MemoryService | (pure) |
+| `routes/messages.ts` | services/bartender | multer |
 | `services/InventoryService.ts` | database/db | (pure) |
-| `services/RecipeService.ts` | database/db, MemoryService | (pure) - server-side search, bulkMove |
-| `services/AIService.ts` | ShoppingListService, data/cocktailIngredients.json | @anthropic-ai/sdk (Claude API) |
+| `services/RecipeService.ts` | database/db | (pure) - server-side search, bulkMove |
+| `services/bartender/*` | database/db, ShoppingListService, RecipeService | @anthropic-ai/sdk (Claude API) |
 | `services/ShoppingListService.ts` | database/db, services/ingredientRules | (pure) |
-| `services/MemoryService.ts` | utils/logger | fetch (built-in) |
 | `services/email/*` | config/validateEnv | resend, nodemailer - sendVerification, sendPasswordReset, sendPasswordChanged |
 | `utils/logger.ts` | - | winston |
 | `database/db.ts` | - | pg (node-postgres) - pure PostgreSQL, no legacy wrappers |
@@ -1044,7 +957,7 @@ docker compose -f docker/docker-compose.yml up -d
 ├─────────────────┤         │  app/pages/     │◄────────────────┘
 │ AddBottleModal  │◄────────├─────────────────┤
 │ AddRecipeModal  │         │ dashboard/      │
-│ EditBottleModal │         │ bar/            │──► PeriodicTableV2, BottleCard
+│ ItemDetailModal │         │ bar/            │──► PeriodicTable, BottleCard
 │ RecipeDetail    │         │ recipes/        │──► RecipeCard, RecipeMolecule
 │ CSVUploadModal  │         │ ai/             │
 │ CollectionModal │         │ favorites/      │
@@ -1076,7 +989,7 @@ docker compose -f docker/docker-compose.yml up -d
 | `lib/utils.ts` | - | (pure) - shared utilities |
 | `lib/periodicTable/*` | - | (pure) |
 | `hooks/useTheme.ts` | - | react - dark mode detection |
-| `app/bar/page.tsx` | lib/store, PeriodicTableV2, modals | react |
+| `app/bar/page.tsx` | lib/store, PeriodicTable, modals | react |
 | `app/recipes/page.tsx` | lib/store, RecipeCard, modals | react |
 | `components/RecipeMolecule.tsx` | @alchemix/recipe-molecule | react |
 | `hooks/useAuthGuard.ts` | lib/store | react, next/navigation |
@@ -1110,34 +1023,12 @@ packages/types/
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              AlcheMix Backend                                │
 └─────────────────────────────────────────────────────────────────────────────┘
-                │                    │                    │
-                ▼                    ▼                    ▼
-        ┌───────────────┐   ┌───────────────┐   ┌───────────────┐
-        │  PostgreSQL   │   │  MemMachine   │   │  Claude API   │
-        │   (Docker)    │   │  (Docker)     │   │ (Anthropic)   │
-        ├───────────────┤   ├───────────────┤   ├───────────────┤
-        │ Users         │   │ POST /store   │   │ Sonnet 4.6    │
-        │ Inventory     │   │ POST /query   │   │ Streaming     │
-        │ Recipes       │   │ DELETE /mem   │   │ max_tokens:   │
-        │ Collections   │   │               │   │ 8192          │
-        │ Favorites     │   └───────┬───────┘   └───────────────┘
-        │ Classifications│          │
-        └───────────────┘          ▼
-                           ┌───────────────┐
-                           │    Neo4j      │
-                           │   (Docker)    │
-                           ├───────────────┤
-                           │ Vector Store  │
-                           │ GDS Plugin    │
-                           └───────────────┘
-                                   │
-                                   ▼
-                           ┌───────────────┐
-                           │  PostgreSQL   │
-                           │   (Docker)    │
-                           ├───────────────┤
-                           │ Profile Store │
-                           └───────────────┘
+                │                    │
+                ▼                    ▼
+        ┌───────────────┐   ┌───────────────┐
+        │  PostgreSQL   │   │  Claude API   │
+        │   (Docker)    │   │ (Anthropic)   │
+        └───────────────┘   └───────────────┘
 ```
 
 ---
@@ -1166,7 +1057,7 @@ Request Flow:
 |---------|--------|--------------|---------|
 | `apiLimiter` | 15 min | 100 | General API protection |
 | `authLimiter` | 15 min | 5 (failed) | Login brute-force prevention |
-| `aiLimiter` | 1 hour | 30 | API cost control |
+| `userRateLimit(30, 60)` in `routes/messages.ts` | 1 hour | 30 per user and route | API cost control |
 | `importLimiter` | 1 hour | 10 | Large file upload DoS |
 | `passwordResetLimiter` | 1 hour | 3 | Reset email spam |
 | `logoutLimiter` | 15 min | 10 | Token blacklist exhaustion |

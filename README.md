@@ -8,16 +8,16 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 1,840
+**Version:** v1.37.0 | **Tests:** 1,770
 
 ## Features
 
-- **My Bar** - Category-organized inventory with 9 tabs, search, auto-classification, CSV import, bottle photo upload
+- **My Bar** - Category-organized inventory with 9 tabs, search, auto-classification, CSV import, bottle photos that can fill in the details from the label
 - **Periodic Table of Mixology** - 90+ elements organized by function and origin, with hidden elements that appear as you add inventory
 - **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, made-it log, missing ingredients shown on every recipe
 - **Recipe Molecule Visualization** - Chemical bond-style molecular diagrams with 80+ classified ingredients and Instagram Story export
 - **Smart Shopping List** - Near-miss algorithm, ingredient recommendations, recipe buckets, one-step move from list to bar
-- **AI Bartender** - Claude-powered (Sonnet 4.6) with SSE streaming, hybrid search (PostgreSQL + MemMachine), concept expansion
+- **AI Bartender** - Knows your whole bar and collection, explains how to make drinks, saves recipes, logs drinks, adds to your shopping list and remembers your taste
 - **Dashboard** - Tonight's three drinks, lab overview with bar composition, recipe mastery stats, AI insights
 - **Onboarding** - 3-step first-time flow: welcome, quick-add bottles, preview makeable cocktails
 - **Mobile** - Bottom tab bar and full-screen recipes on phones
@@ -30,8 +30,8 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 |-------|------------|
 | Frontend | Next.js 14, TypeScript, Zustand, CSS Modules |
 | Backend | Express.js, TypeScript, PostgreSQL (pg), JWT |
-| AI | Claude Sonnet 4.6 (@anthropic-ai/sdk) with SSE streaming |
-| Infrastructure | Docker, Neo4j 5.23, PostgreSQL 16, MemMachine v2 |
+| AI | Claude Sonnet 5.5 (@anthropic-ai/sdk) with tools and SSE streaming |
+| Infrastructure | Docker, PostgreSQL 16 |
 | Email | Resend (recommended) or SMTP via Nodemailer |
 
 ## Quick Start
@@ -40,7 +40,6 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ```bash
 git clone https://github.com/JLawMcGraw/alchemix.git
-git clone https://github.com/JLawMcGraw/memmachine.git
 cd alchemix
 npm run install:all
 ```
@@ -48,13 +47,7 @@ npm run install:all
 ### 2. Configure Environment
 
 ```bash
-cp docker/.env.example docker/.env
 cp api/.env.example api/.env
-```
-
-Edit `docker/.env`:
-```env
-OPENAI_API_KEY=your-openai-api-key
 ```
 
 Edit `api/.env`:
@@ -64,15 +57,15 @@ DATABASE_URL=postgresql://memmachine:memmachinepassword@localhost:5432/alchemix
 FRONTEND_URL=http://localhost:3001
 
 # Optional
-ANTHROPIC_API_KEY=your-anthropic-key     # AI Bartender
+ANTHROPIC_API_KEY=your-anthropic-key     # AI bartender and label reading
+# AI_MODEL=claude-opus-5-5               # Default is claude-sonnet-5-5
 RESEND_API_KEY=re_your_key              # Email verification/reset
-MEMMACHINE_API_URL=http://localhost:8080 # Semantic search
 ```
 
 ### 3. Start Services
 
 ```bash
-# Start PostgreSQL, Neo4j, and MemMachine
+# Start PostgreSQL
 cd docker && docker compose up -d
 
 # Create database (first time only)
@@ -99,12 +92,12 @@ alchemix/
 │   ├── app/               # Pages (login, onboarding, dashboard, bar, recipes, ai, account)
 │   ├── components/        # UI components, modals, BottleCard, RecipeCard, PeriodicTable
 │   ├── hooks/             # useAuthGuard, useSettings, useTheme, useMissingIngredients
-│   ├── lib/               # API client, Zustand store, recipeLinker, utilities
+│   ├── lib/               # API client, Zustand store, utilities
 │   └── styles/            # globals.css (design system tokens)
 ├── api/                    # Express backend
 │   └── src/
 │       ├── routes/        # API endpoints (auth, inventory, recipes, messages, etc.)
-│       ├── services/      # AIService, MemoryService, ShoppingListService, etc.
+│       ├── services/      # bartender/, RecipeService, ShoppingListService, etc.
 │       ├── middleware/    # Auth, CSRF, rate limiting, request logging
 │       ├── config/        # Environment validation, rate limiters
 │       ├── utils/         # Winston logger, validators, token blacklist
@@ -112,7 +105,7 @@ alchemix/
 ├── packages/
 │   ├── recipe-molecule/   # Chemical bond-style recipe visualization
 │   └── types/             # Shared TypeScript definitions
-├── docker/                 # Docker compose + MemMachine config
+├── docker/                 # Docker compose for PostgreSQL
 └── Documentation/          # Architecture, progress, dev notes
 ```
 
@@ -130,16 +123,18 @@ cd api && npm run build         # Backend build
 
 | Suite | Tests |
 |-------|-------|
-| Frontend | 469 |
-| Backend | 1,073 |
+| Frontend | 476 |
+| Backend | 996 |
 | Recipe Molecule | 298 |
-| **Total** | **1,840** |
+| **Total** | **1,770** |
 
 ```bash
 npm test                                          # Frontend
 cd api && npm test                                # Backend
 cd packages/recipe-molecule && npm test           # Molecule
 ```
+
+`cd api && npm run eval` asks a running API 20 questions and checks the bartender's answers. It uses the Claude API, so each run costs a little money.
 
 ## Services
 
@@ -148,12 +143,10 @@ cd packages/recipe-molecule && npm test           # Molecule
 | Frontend (Next.js) | 3001 |
 | Backend (Express) | 3000 |
 | PostgreSQL | 5432 |
-| Neo4j | 17474, 17687 |
-| MemMachine | 8080 |
 
 ## Troubleshooting
 
-**Docker must start first** - If you see `ECONNREFUSED 127.0.0.1:5432`, run `cd docker && docker compose up -d` and wait 30-60 seconds.
+**Docker must start first** - If you see `ECONNREFUSED 127.0.0.1:5432`, run `cd docker && docker compose up -d` and wait a few seconds.
 
 **JWT_SECRET error** - Must be at least 32 characters. Generate one: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
 

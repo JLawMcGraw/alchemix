@@ -6,7 +6,7 @@
 |-------|-------|
 | Version | v1.37.0 |
 | Branch | `main` |
-| Tests | 1840 total (1073 backend, 469 frontend, 298 recipe-molecule) |
+| Tests | 1770 total (996 backend, 476 frontend, 298 recipe-molecule) |
 | Last Updated | December 20, 2026 |
 
 ---
@@ -29,8 +29,7 @@ A full-stack cocktail inventory and recipe management app with AI-powered barten
 |-------|------------|
 | Frontend | Next.js 14, TypeScript, Zustand, CSS Modules |
 | Backend | Express.js, TypeScript, PostgreSQL (pg driver) |
-| AI | Claude Sonnet 4.6 (conversations + dashboard) with SSE streaming |
-| Memory | MemMachine (Neo4j vector store) + PostgreSQL hybrid search |
+| AI | Claude Sonnet 5.5 (chat, dashboard note, label reading) with tools and SSE streaming |
 | Auth | JWT + bcrypt, token blacklist, database-backed versioning |
 | Molecule Viz | `@alchemix/recipe-molecule` (custom d3-force SVG) |
 
@@ -55,7 +54,7 @@ A full-stack cocktail inventory and recipe management app with AI-powered barten
 alchemix/
 ├── src/                        # Frontend (Next.js)
 │   ├── app/                    # Pages: login, onboarding, dashboard, bar, ai, recipes, shopping-list, account
-│   ├── components/             # ui/, layout/, modals/, PeriodicTableV2/, RecipeCard/, BottleCard/
+│   ├── components/             # ui/, layout/, modals/, PeriodicTable, RecipeText, RecipeCard/, BottleCard/
 │   ├── hooks/                  # useAuthGuard.ts, useSettings.ts, useMissingIngredients.ts
 │   ├── lib/                    # api.ts, store/, periodicTable/, formatters.ts
 │   ├── styles/                 # globals.css (design system variables)
@@ -63,7 +62,7 @@ alchemix/
 ├── api/                        # Backend (Express)
 │   ├── src/
 │   │   ├── routes/             # auth/, inventory, recipes, collections, favorites, messages, shoppingList, classifications
-│   │   ├── services/           # AIService, MemoryService, ClassificationService, ShoppingListService (+ ingredientRules)
+│   │   ├── services/           # bartender/, ClassificationService, ShoppingListService (+ ingredientRules)
 │   │   ├── middleware/         # auth.ts, csrf.ts, errorHandler.ts, requestId.ts, requestLogger.ts
 │   │   ├── config/             # env.ts, rateLimiter.ts, validateEnv.ts
 │   │   ├── database/           # db.ts (PostgreSQL pool), schema.sql
@@ -72,7 +71,7 @@ alchemix/
 │   ├── recipe-molecule/        # Chemical bond-style recipe visualization
 │   ├── spirits/                # Shared spirit-family taxonomy (single authority)
 │   └── types/                  # Shared TypeScript definitions
-├── docker/                     # Docker configs for MemMachine, Neo4j
+├── docker/                     # Docker compose for PostgreSQL
 ├── Documentation/              # ARCHITECTURE.md, PROJECT_PROGRESS.md, DEV_NOTES.md
 └── public/                     # Logo assets (icon.svg, logo.svg, logo-text.svg)
 ```
@@ -86,7 +85,7 @@ alchemix/
 npm run dev:all                 # Frontend (3001) + Backend (3000)
 
 # Testing
-cd api && npm test              # All 1073 backend tests
+cd api && npm test              # All 996 backend tests
 cd api && npm run test:unit     # Unit tests only
 cd api && npm run test:routes   # Route tests only
 
@@ -128,9 +127,9 @@ npm run lint
 - **Dashboard**: Three drinks to make tonight (`tonightPicks.ts`), bar and recipe stats, AI notes
 - **My Bar**: 9 category tabs, search, BottleCard grid, ItemDetailModal (view/edit)
 - **Recipes**: Collections, bulk operations, CSV import, mastery filters, missing ingredients, made-it log, molecule visualization
-- **AI Bartender**: MemMachine semantic search + concept expansion, SSE streaming responses
+- **AI Bartender**: Reads the whole bar and collection (no search step), acts through tools, saved chat, editable taste notes
 - **Shopping List**: Persistent items, recipe buckets, near-miss algorithm, move bought items to My Bar
-- **Periodic Table**: V1 (traditional sections) or V2 (6×6 grid by function/origin)
+- **Periodic Table**: Elements in sections, with counts from the user's bar
 
 ---
 
@@ -163,9 +162,6 @@ npm run lint
 | Frontend | 3001 |
 | Backend | 3000 |
 | PostgreSQL | 5432 |
-| MemMachine | 8080 |
-| Neo4j HTTP | 17474 |
-| Neo4j Bolt | 17687 |
 
 ---
 

@@ -4,6 +4,31 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2026-12-20 - Check the Size Before Building Search
+
+The bartender had hybrid keyword and vector search, three extra services and a 2,930-line
+service, all to choose 40 recipes. A recipe is about 25 to 50 tokens, so hundreds of them fit in
+a prompt, and prompt caching makes re-reading them cheap. Measure the data first. Search is worth
+adding back only if collections pass a few thousand recipes.
+
+---
+
+## 2026-12-20 - Limit What the Model Can Do, Not What People Can Say
+
+The keyword filter for prompt injection blocked 8 of 9 ordinary messages chosen to test it, and
+a rephrased attack would pass it. The bartender is limited by its tools instead: each one works
+only on the signed-in user's data, checks its input, and cannot delete anything.
+
+---
+
+## 2026-12-20 - Server-Sent Events Can Arrive in Pieces
+
+A network chunk is not an event. The old reader parsed each chunk on its own and ignored parse
+errors, which lost text, and its catch-all also swallowed the errors the server sent. Buffer until
+the blank line that ends an event, and treat a stream that ends without `done` as a failure.
+
+---
+
 ## 2026-12-20 - Schema Drift Hides Behind an Existing Database
 
 `password_changed_at` was added to the running database, the queries and the types, but never

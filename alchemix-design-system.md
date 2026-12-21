@@ -647,6 +647,8 @@ Card component for displaying inventory items in the My Bar grid view.
 
 **Availability Strip** (recipe detail, above the molecule): "Ready to make with your bar" in `--mastery-craftable`, or "Missing N" followed by chips that add each ingredient to the shopping list
 
+**Bartender Actions**: things the bartender did appear under its message as a check mark and one line, 12px mono in `--mastery-craftable`
+
 **Active Nav Indicator**: 2px underline, positioned 6px from bottom of text (close to the word)
 
 ### Section Spacing
@@ -1161,7 +1163,7 @@ src/
 │   │   └── TopNav.tsx
 │   ├── BottleCard/           # Inventory item card
 │   ├── RecipeCard/           # Recipe card with molecule
-│   ├── PeriodicTableV2/      # 6×6 periodic table
+│   ├── PeriodicTable.tsx     # Periodic table
 │   ├── GlassSelector/        # Glassware picker
 │   ├── RecipeMolecule.tsx    # Molecule wrapper
 │   └── ThemeProvider.tsx     # Global theme application
