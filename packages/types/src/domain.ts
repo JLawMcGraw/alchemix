@@ -235,6 +235,7 @@ export interface NeedFewRecipe {
   name: string;
   ingredients: string[];
   missingCount: number;
+  missingIngredients?: string[];
 }
 
 /**
@@ -245,4 +246,5 @@ export interface MajorGapsRecipe {
   name: string;
   ingredients: string[];
   missingCount: number;
+  missingIngredients?: string[];
 }

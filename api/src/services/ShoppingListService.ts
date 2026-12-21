@@ -20,6 +20,13 @@
 import { queryOne, queryAll, execute } from '../database/db';
 import { Recipe } from '../types';
 import { logger } from '../utils/logger';
+import {
+  bottleProvidesCitrus,
+  getCitrusFruit,
+  resolveBottleFields,
+  singularizeProduce,
+  stripHerbForm,
+} from './ingredientRules';
 
 /**
  * Bottle Data Interface
@@ -87,8 +94,8 @@ export interface SmartShoppingResult {
   stats: ShoppingStats;
   craftableRecipes: ParsedRecipe[];
   nearMissRecipes: (ParsedRecipe & { missingIngredient: string })[];
-  needFewRecipes: (ParsedRecipe & { missingCount: number })[];
-  majorGapsRecipes: (ParsedRecipe & { missingCount: number })[];
+  needFewRecipes: (ParsedRecipe & { missingCount: number; missingIngredients: string[] })[];
+  majorGapsRecipes: (ParsedRecipe & { missingCount: number; missingIngredients: string[] })[];
 }
 
 /**
@@ -175,6 +182,7 @@ const SYNONYMS: Record<string, string[]> = {
   'dry curacao': ['curacao', 'orange curacao'],
 
   // Triple sec / Cointreau
+  'orange liqueur': ['triple sec', 'cointreau', 'grand marnier', 'curacao', 'orange curacao', 'dry curacao'],
   'triple sec': ['cointreau'],
   'cointreau': ['triple sec'],
 
@@ -330,6 +338,12 @@ const PREFIXES_TO_REMOVE = [
 
 class ShoppingListService {
   /**
+   * Answers already worked out for one loaded set of bottles. Recipes repeat the
+   * same few ingredients, and each request loads a fresh array, so entries never go stale.
+   */
+  private readonly matchCache = new WeakMap<BottleData[], Map<string, boolean>>();
+
+  /**
    * Parse ingredient name from full string
    *
    * Extracts the ingredient name from strings like:
@@ -452,6 +466,20 @@ class ShoppingListService {
    * Check if inventory contains ingredient
    */
   hasIngredient(bottles: BottleData[], ingredientName: string): boolean {
+    let answers = this.matchCache.get(bottles);
+    if (!answers) {
+      answers = new Map();
+      this.matchCache.set(bottles, answers);
+    }
+    let answer = answers.get(ingredientName);
+    if (answer === undefined) {
+      answer = this.matchIngredient(bottles, ingredientName);
+      answers.set(ingredientName, answer);
+    }
+    return answer;
+  }
+
+  private matchIngredient(bottles: BottleData[], ingredientName: string): boolean {
     if (!ingredientName || ingredientName.length === 0) {
       return false;
     }
@@ -475,22 +503,33 @@ class ShoppingListService {
       return true;
     }
 
-    // Build candidates with synonyms
-    const candidates = [normalizedIngredient];
-    if (SYNONYMS[normalizedIngredient]) {
-      candidates.push(...SYNONYMS[normalizedIngredient]);
+    const fieldsByBottle = bottles.map(bottle =>
+      [bottle.name, bottle.liquorType, bottle.detailedClassification]
+        .map(field => singularizeProduce(this.normalizeForMatching(field || '')))
+    );
+
+    // Citrus has its own rules: fruit and juice are interchangeable, orange bitters are not oranges
+    const singularIngredient = singularizeProduce(normalizedIngredient);
+    const citrusFruit = getCitrusFruit(singularIngredient);
+    if (citrusFruit) {
+      return fieldsByBottle.some(fields => bottleProvidesCitrus(fields, citrusFruit));
     }
+
+    // Build candidates with synonyms
+    const candidates = Array.from(new Set([
+      normalizedIngredient,
+      singularIngredient,
+      stripHerbForm(singularIngredient),
+      ...(SYNONYMS[normalizedIngredient] ?? []),
+    ])).filter(Boolean);
 
     const result = candidates.some(candidate => {
       const ingredientTokens = candidate
         .split(/[\s\/\-,]+/)
         .filter(t => t.length > 2);
 
-      return bottles.some(bottle => {
-        const normalizedName = this.normalizeForMatching(bottle.name);
-        const normalizedLiquorType = this.normalizeForMatching(bottle.liquorType || '');
-        const normalizedClassification = this.normalizeForMatching(bottle.detailedClassification || '');
-        const fields = [normalizedName, normalizedLiquorType, normalizedClassification];
+      return bottles.some((bottle, index) => {
+        const fields = resolveBottleFields(fieldsByBottle[index], candidate);
 
         // Tier 1: Exact match
         for (const field of fields) {
@@ -515,7 +554,7 @@ class ShoppingListService {
           return false;
         }
 
-        const allBottleTokens = [normalizedName, normalizedLiquorType, normalizedClassification]
+        const allBottleTokens = fields
           .join(' ')
           .split(/[\s\/\-,]+/)
           .filter(t => t.length > 2);
@@ -821,13 +860,15 @@ class ShoppingListService {
         id: r.id,
         name: r.name,
         ingredients: r.ingredients,
-        missingCount: r.missingIngredients.length
+        missingCount: r.missingIngredients.length,
+        missingIngredients: r.missingIngredients
       })),
       majorGapsRecipes: majorGapsRecipes.map(r => ({
         id: r.id,
         name: r.name,
         ingredients: r.ingredients,
-        missingCount: r.missingIngredients.length
+        missingCount: r.missingIngredients.length,
+        missingIngredients: r.missingIngredients
       }))
     };
   }
