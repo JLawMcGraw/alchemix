@@ -79,12 +79,16 @@ The bartender's answers also exposed a matching bug: an ingredient that was only
 ("1 oz Cointreau") was ignored, so White Lady showed as ready to make. Fixed.
 
 ### Dependency Security Update
-Next.js 14 to 15.5.31, bcrypt 5 to 6, and `npm audit fix` in both packages. Known problems in
-production packages went from 25 to 4. The rest need major upgrades: `nodemailer` 10 (only used
-with SMTP), `csv-parse` 7, and the `postcss` inside Next.js.
+`npm audit` reports 0 vulnerabilities in both packages, development tools included. Next.js 14 to
+15.5, bcrypt 5 to 6, nodemailer 7 to 10, csv-parse 6 to 7, Vitest 1 to 4, ESLint 8 to 9, and Node
+20 (end of life) to 24 in CI and Docker. CI now fails on serious problems in live packages; the
+audit step used to pass whatever it found.
 
-Do not update `@vitejs/plugin-react` past 5.1.x until Vitest is upgraded. It breaks the frontend
-tests ("React is not defined").
+### Production Images
+The API image had never started. It could not create its log folder, quit when there was no `.env`
+file, did not include `schema.sql`, and its health check was redirected to HTTPS and then refused
+by CORS. The website's own security policy blocked its calls to the API. Both are fixed and were
+tested together in a browser. CI now starts the API image and waits for it to be healthy.
 
 ### Next Steps
 - Remove `MEMMACHINE_*` and `OPENAI_API_KEY` from deployed environments.

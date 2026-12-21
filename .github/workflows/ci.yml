@@ -24,7 +24,7 @@ on:
     branches: [main]
 
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
 
 jobs:
   # ===========================================================================
@@ -35,10 +35,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -60,10 +60,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -87,10 +87,10 @@ jobs:
       JWT_SECRET: test-secret-key-for-ci-minimum-32-chars
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -119,10 +119,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -151,10 +151,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -186,9 +186,26 @@ jobs:
           file: ./api/Dockerfile
           target: production
           push: false
+          load: true
           tags: alchemix-api:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start the API image and wait until it is healthy
+        run: |
+          docker network create smoke
+          docker run -d --name db --network smoke -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=alchemix postgres:16-alpine
+          until docker exec db pg_isready -U postgres -d alchemix -h 127.0.0.1; do sleep 1; done
+          docker run -d --name api --network smoke --health-interval=3s \
+            -e DATABASE_URL=postgresql://postgres:smoke@db:5432/alchemix -e DATABASE_SSL=false \
+            -e JWT_SECRET=ci-only-secret-at-least-32-characters-long \
+            -e FRONTEND_URL=https://example.com alchemix-api:${{ github.sha }}
+          for i in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' api)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs api
+          exit 1
 
       - name: Build Frontend Docker image
         uses: docker/build-push-action@v7
@@ -209,10 +226,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -220,10 +237,9 @@ jobs:
       - name: Install dependencies
         run: npm ci && cd api && npm ci
 
+      # Fails on serious problems in packages the live app uses
       - name: Run npm audit (frontend)
-        run: npm audit --audit-level=high
-        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run npm audit (backend)
-        run: cd api && npm audit --audit-level=high
-        continue-on-error: true
+        run: cd api && npm audit --omit=dev --audit-level=high
