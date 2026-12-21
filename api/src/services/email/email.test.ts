@@ -35,11 +35,9 @@ vi.mock('nodemailer', () => ({
 
 // Mock resend
 vi.mock('resend', () => ({
-  Resend: vi.fn().mockImplementation(() => ({
-    emails: {
-      send: mockResendSend,
-    },
-  })),
+  Resend: vi.fn(function () {
+    return { emails: { send: mockResendSend } };
+  }),
 }));
 
 describe('Email Service', () => {

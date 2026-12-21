@@ -17,7 +17,7 @@
  * 3. Use app password as SMTP_PASS (not account password)
  */
 
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { EmailProvider, EmailOptions } from '../types';
 import { getVerificationEmailContent, getPasswordResetEmailContent, getPasswordChangedEmailContent } from '../templates';
 import { logger } from '../../../utils/logger';
@@ -25,7 +25,7 @@ import { logger } from '../../../utils/logger';
 export class SmtpProvider implements EmailProvider {
   readonly name = 'SMTP';
 
-  private transporter: nodemailer.Transporter | null = null;
+  private transporter: Transporter | null = null;
   private readonly host: string | undefined;
   private readonly port: number;
   private readonly user: string | undefined;

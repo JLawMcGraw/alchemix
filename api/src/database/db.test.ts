@@ -20,12 +20,14 @@ vi.mock('pg', () => {
     release: mockRelease,
   };
 
-  const MockPool = vi.fn(() => ({
-    query: mockQuery,
-    connect: mockConnect.mockResolvedValue(MockPoolClient),
-    end: vi.fn(),
-    on: vi.fn(), // Handle pool.on('error', ...) calls
-  }));
+  const MockPool = vi.fn(function () {
+    return {
+      query: mockQuery,
+      connect: mockConnect.mockResolvedValue(MockPoolClient),
+      end: vi.fn(),
+      on: vi.fn(), // Handle pool.on('error', ...) calls
+    };
+  });
 
   return {
     Pool: MockPool,
