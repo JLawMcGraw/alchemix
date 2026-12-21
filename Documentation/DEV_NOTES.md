@@ -4,6 +4,18 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2026-12-21 - Match Ingredients by Style, Not Brand
+
+Any bottle of the same style covers a brand a recipe names. `STYLES` in `ingredientRules.ts` lists
+the styles, and what is missing is named by style, so shopping suggestions add up across books.
+Styles that taste clearly different stay apart: reposado and blanco, Islay and other Scotch, Old Tom
+and dry gin, black strap rum, homemade infusions, flavored spirits, Cointreau and curaçao.
+
+When changing these rules, compare the full list of newly covered ingredients on a real collection.
+Tests alone missed "apple juice" matching "pineapple juice".
+
+---
+
 ## 2026-12-21 - Measure Cost With Real Data, and Keep What Changes Out of the Cache
 
 The bartender's cost was first measured with 105 short classic recipes. A real collection of 962,

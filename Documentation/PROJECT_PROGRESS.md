@@ -12,10 +12,10 @@ Last updated: 2026-12-21 (Session 37)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1008 tests (36 test files)
+- Backend: 1048 tests (36 test files)
 - Frontend: 479 tests (21 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1785 tests**
+- **Total: 1825 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -48,6 +48,10 @@ Last updated: 2026-12-21 (Session 37)
 ### Fixed
 - Links in bartender replies opened whichever version of a drink loaded last.
 - On the dashboard, favoriting one version of a drink marked every version.
+- Ingredients wrongly counted as missing. On a real bar with 962 recipes, ready-to-make drinks went
+  from 74 to 116. Causes: books naming one brand ("Plymouth gin"), other names for the same thing
+  ("pimento liqueur"), measurements ("151-proof", "fifths of"), typos, and split-off import notes.
+- "Apple juice" was covered by pineapple juice.
 
 ### Evaluation (Sonnet 5.5, 963 recipes)
 22/22 passed, median answer 3.8s, $0.57 for the run.

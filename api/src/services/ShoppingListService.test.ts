@@ -597,3 +597,80 @@ describe('ShoppingListService', () => {
     });
   });
 });
+
+describe('brands, spelling and odd measurements', () => {
+  const bottle = (name: string, liquorType: string | null = null) => ({ name, liquorType, detailedClassification: null });
+  const bar = [
+    bottle('Beefeater London Dry Gin', 'Gin'),
+    bottle("Maker's Mark", 'Kentucky Straight Bourbon'),
+    bottle('Rittenhouse', 'Rye'),
+    bottle('Casamigos Blanco', 'Tequila'),
+    bottle('Cruzan Light Rum', 'Rum'),
+    bottle('El Dorado Aged 8 Years', 'Demerara Rum'),
+    bottle('Cruzan 151 Proof Rum', 'Overproof Rum'),
+    bottle('Johnnie Walker Black', 'Blended Scotch'),
+    bottle('Pierre Ferrand Dry Curaçao', 'Orange Liqueur'),
+    bottle('St. Elizabeth Allspice Dram', 'Dram'),
+    bottle('Honey Syrup', 'Honey'),
+    bottle('Pineapple Juice', 'Mixer'),
+    bottle('Limes'),
+    bottle('Oranges'),
+    bottle('Green Chartreuse', 'Herbal Liqueur'),
+  ];
+  const missing = (ingredient: string) => shoppingListService.findMissingIngredients([ingredient], bar);
+
+  it.each([
+    // A named brand is covered by the same style
+    '2 ounces Plymouth gin',
+    '1 ounce Rittenhouse 100 Rye',
+    '1½ ounces Buffalo Trace Bourbon',
+    '2 ounces Siembra Azul Blanco Tequila',
+    '2 ounces Flor de Caña extra-dry white rum',
+    '1 dash Bitter Truth aromatic bitters',
+    '1 ounce Famous Grouse Scotch',
+    '2½ ounces Plymouth, Beefeater London Dry, or Tanqueray London Dry Gin',
+    // Other names for the same thing
+    '½ ounce acacia honey syrup',
+    '1/2 ounce honey mix (see page 226)',
+    '1/4 ounce pimento liqueur (see page 230)',
+    // Spelling and punctuation
+    '1 dash Angosutra bitters',
+    '¾ ounce Green Chartruese',
+    '1/2 ounce green Chartreuse*',
+    '¼ teapoon salt',
+    // Measurements
+    '3/4 ounce 151-proof Caribbean rum (Cruzan or Bacardi)',
+    'scant ½ ounce Green Chartreuse',
+    '1 oz. Green Chartreuse',
+    '1 1/2 fifths of light Puerto Rican rum',
+    '1/2 ounce each: gin, bourbon, and light rum',
+    'Juice of half a large lime (around 3/4 ounce)',
+    '1 1/2 ounces chilled club soda',
+    '12 white sugar cubes',
+    // Garnishes and pieces of notes
+    '1 pineapple and brandied cherry flag',
+    'Abricot du Roussillon)',
+  ])('has %s', (ingredient) => expect(missing(ingredient)).toEqual([]));
+
+  it.each([
+    ['1½ ounces El Tesoro Reposado Tequila', 'reposado tequila'],
+    ['1½ ounces Laphroaig 10-Year Scotch', 'islay scotch'],
+    ["2 ounces Hayman's Old Tom Gin", 'old tom gin'],
+    ['2 ounces Plymouth Sloe Gin', 'sloe gin'],
+    ['½ ounce Cruzan Black Strap Rum', 'black strap rum'],
+    ['1 ounce coconut rum', 'coconut rum'],
+    ['1 ounce Chamomile-infused Old Overholt Rye', 'chamomile-infused old overholt rye'],
+    ['¾ ounce Cointreau', 'cointreau'],
+    ['½ ounce blue curaçao', 'blue curacao'],
+    ['1 ounce Fuji apple juice', 'apple juice'],
+    ['3/4 ounce passion fruit puree or juice', 'passion fruit puree or passion fruit juice'],
+    ['1 1/2 to 2 ounces chilled ginger beer (to taste)', 'ginger beer'],
+    ['¾ ounce Carpano Antica Formula Vermouth', 'sweet vermouth'],
+    ['1 orange flag and Fee Brothers whiskey barrel-aged bitters', 'whiskey barrel-aged bitters'],
+  ])('is still missing %s', (ingredient, expected) => expect(missing(ingredient)).toEqual([expected]));
+
+  it('does not mistake one real word for another', () => {
+    expect(shoppingListService.findMissingIngredients(['1 ounce cherry liqueur'], [bottle('Cream Sherry')])).toHaveLength(1);
+    expect(shoppingListService.findMissingIngredients(['1 ounce brandy'], [bottle("Laird's", 'Apple Brandy')])).toEqual(['brandy']);
+  });
+});

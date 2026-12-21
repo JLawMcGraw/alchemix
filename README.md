@@ -124,7 +124,7 @@ cd api && npm run build         # Backend build
 | Suite | Tests |
 |-------|-------|
 | Frontend | 479 |
-| Backend | 1008 |
+| Backend | 1048 |
 | Recipe Molecule | 298 |
 | **Total** | **1,763** |
 

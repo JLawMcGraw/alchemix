@@ -6,7 +6,7 @@
 |-------|-------|
 | Version | v1.37.0 |
 | Branch | `main` |
-| Tests | 1785 total (1008 backend, 479 frontend, 298 recipe-molecule) |
+| Tests | 1825 total (1048 backend, 479 frontend, 298 recipe-molecule) |
 | Last Updated | December 21, 2026 |
 
 ---
@@ -85,7 +85,7 @@ alchemix/
 npm run dev:all                 # Frontend (3001) + Backend (3000)
 
 # Testing
-cd api && npm test              # All 1008 backend tests
+cd api && npm test              # All 1048 backend tests
 cd api && npm run test:unit     # Unit tests only
 cd api && npm run test:routes   # Route tests only
 

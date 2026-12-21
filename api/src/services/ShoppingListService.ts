@@ -22,9 +22,15 @@ import { Recipe } from '../types';
 import { logger } from '../utils/logger';
 import {
   bottleProvidesCitrus,
+  cleanIngredient,
+  correctSpelling,
   getCitrusFruit,
+  getStyle,
+  isGarnish,
+  isPantryForm,
   resolveBottleFields,
   singularizeProduce,
+  splitIngredient,
   stripHerbForm,
 } from './ingredientRules';
 
@@ -139,6 +145,11 @@ const SYNONYMS: Record<string, string[]> = {
   '151-proof demerara rum': ['demerara 151', 'demerara overproof', 'demerara 151-proof rum', 'demerara overproof rum', 'overproof demerara rum'],
   'demerara overproof rum': ['demerara 151', 'demerara overproof', 'demerara 151-proof rum', '151-proof demerara rum', 'overproof demerara rum'],
   'overproof demerara rum': ['demerara 151', 'demerara overproof', 'demerara 151-proof rum', '151-proof demerara rum', 'demerara overproof rum'],
+
+  // Sparkling wine
+  'sparkling wine': ['champagne', 'prosecco', 'cava', 'cremant'],
+  'elderflower liqueur': ['st germain', 'st-germain', 'st. germain'],
+  'apple brandy': ['applejack', 'calvados'],
 
   // Regional rum variants
   'martinique rum': ['rhum agricole', 'agricole', 'amber martinique rum', 'martinique rhum agricole'],
@@ -315,11 +326,14 @@ const UNITS_TO_REMOVE = [
   'dash', 'dashes',
   'drop', 'drops',
   'splash', 'splashes',
-  'pinch',
+  'pinch', 'level',
+  'gram', 'grams',
   'part', 'parts',
   'fresh', 'freshly', 'squeezed', 'crushed', 'blended',
   'proof', '-proof'
 ];
+
+const UNIT_WORDS = new Set(UNITS_TO_REMOVE);
 
 /**
  * Prefixes to remove (brands, qualifiers)
@@ -343,6 +357,7 @@ class ShoppingListService {
    * same few ingredients, and each request loads a fresh array, so entries never go stale.
    */
   private readonly matchCache = new WeakMap<BottleData[], Map<string, boolean>>();
+  private readonly wordCache = new WeakMap<BottleData[], Set<string>>();
 
   /**
    * Parse ingredient name from full string
@@ -358,16 +373,8 @@ class ShoppingListService {
       return '';
     }
 
-    let normalized = ingredientStr.toLowerCase().trim();
-
-    // Strip parenthetical references
-    normalized = normalized.replace(/\s*\([^)]*(\)|$)\s*/g, ' ').trim();
-
-    // Normalize Unicode
-    normalized = normalized
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\u2044/g, '/');
+    let normalized = cleanIngredient(ingredientStr);
+    normalized = correctSpelling(normalized, UNIT_WORDS) ?? normalized;
 
     // Drop how it's used or prepared: "club soda to top", "salt for rim", "lime, quartered"
     if (/\bfor garnish\b/.test(normalized)) return '';
@@ -375,7 +382,15 @@ class ShoppingListService {
       .replace(/,.*$/, '')
       .replace(/\s+(to top|to taste|for (the )?rim|on the side|rinse|float)$/, '')
       .replace(/\bhot (?=(coffee|water|tea|milk)\b)/, '')
-      .replace(/\blightly (?=whipped\b)/, '');
+      .replace(/\blightly (?=whipped\b)/, '')
+      .replace(/^(about|scant|generous|heaping|small|a few|few|chilled|ice-cold|pot of)\s+/, '')
+      .replace(/^pinch of\s+/, '');
+
+    // Ranges with units: "1 1/2 to 2 ounces"
+    normalized = normalized.replace(/^[\d\s/.]+ to [\d\s/.]+(?=ounces?\b|oz\b)/, '1 ');
+
+    // Whole bottles: "1 1/2 fifths of dark rum"
+    normalized = normalized.replace(/^[\d\s/.]*(full |fifth-sized )?(fifths?|bottles?)\s+(of\s+)?/, '');
 
     // Ranges: "2-3 dashes", "8-10 leaves"
     normalized = normalized.replace(/^(\d+)\s*-\s*\d+\s+/, '$1 ');
@@ -388,7 +403,11 @@ class ShoppingListService {
     normalized = normalized.replace(/^\d+\s*(ounces?|oz|ml|cl|l\b|tsp|tbsp|cups?)\s*\([^)]+\)\s*/i, '').trim();
     normalized = normalized.replace(/^\d+\s+(to|or|-)\s+\d+\s*/i, '').trim();
     normalized = normalized.replace(/^\d+\.?\d*\s*(ounces?|oz|ml|cl|liters?|l|tsp|tbsp|cups?|dashes|dash)\b/i, '').trim();
-    normalized = normalized.replace(/^[\d\s]+/, '').trim();
+    normalized = normalized.replace(/^[.\s]+/, '');
+    // A leading number is an amount, unless it's the strength: "151-proof rum"
+    normalized = normalized.replace(/^(?!151\b)\d+(\s+(?!151\b)\d+)*\s+/, '').trim();
+
+    normalized = normalized.replace(/^(chilled|ice-cold)\s+/, '');
 
     // Remove units (multiple passes)
     for (let i = 0; i < 3; i++) {
@@ -489,9 +508,27 @@ class ShoppingListService {
     let answer = answers.get(ingredientName);
     if (answer === undefined) {
       answer = this.matchIngredient(bottles, ingredientName);
+      if (!answer) {
+        const corrected = correctSpelling(this.normalizeForMatching(ingredientName), this.knownWords(bottles));
+        answer = corrected !== null && this.matchIngredient(bottles, corrected);
+      }
       answers.set(ingredientName, answer);
     }
     return answer;
+  }
+
+  /** Words in the user's bottles and the pantry list, to check spelling against */
+  private knownWords(bottles: BottleData[]): Set<string> {
+    let words = this.wordCache.get(bottles);
+    if (!words) {
+      const text = [
+        ...ALWAYS_AVAILABLE_INGREDIENTS,
+        ...bottles.flatMap(bottle => [bottle.name, bottle.liquorType ?? '', bottle.detailedClassification ?? '']),
+      ].join(' ');
+      words = new Set(this.normalizeForMatching(text).match(/[a-z]+/g) ?? []);
+      this.wordCache.set(bottles, words);
+    }
+    return words;
   }
 
   private matchIngredient(bottles: BottleData[], ingredientName: string): boolean {
@@ -514,7 +551,7 @@ class ShoppingListService {
     }
 
     // Check pantry items
-    if (ALWAYS_AVAILABLE_INGREDIENTS.has(normalizedIngredient)) {
+    if (ALWAYS_AVAILABLE_INGREDIENTS.has(normalizedIngredient) || isPantryForm(normalizedIngredient)) {
       return true;
     }
 
@@ -557,7 +594,8 @@ class ShoppingListService {
         // Tier 2: Substring match for multi-word phrases
         if (candidate.includes(' ')) {
           for (const field of fields) {
-            if (field && field.includes(candidate)) {
+            // Whole words only, or "apple juice" would match "pineapple juice"
+            if (` ${field} `.includes(` ${candidate} `)) {
               logger.debug('[MATCH-TRACE] SUCCESS (Substring)', { candidate, bottleName: bottle.name });
               return true;
             }
@@ -643,93 +681,48 @@ class ShoppingListService {
   /**
    * Check if recipe is craftable (all ingredients available)
    */
-  isCraftable(ingredients: string[], bottles: BottleData[], recipeName?: string): boolean {
+  isCraftable(ingredients: string[], bottles: BottleData[]): boolean {
     if (!ingredients || ingredients.length === 0) {
       return false;
     }
 
-    // Debug: log all ingredients being checked for specific recipes
-    const debugRecipes = ['navy grog', 'hurricane', 'zombie', 'daiquiri'];
-    const isDebugRecipe = recipeName && debugRecipes.some(r => recipeName.toLowerCase().includes(r));
-
-    if (isDebugRecipe) {
-      logger.info('[CRAFTABILITY-DEBUG] Checking recipe', {
-        recipeName,
-        ingredientCount: ingredients.length,
-        ingredients: ingredients.slice(0, 10)
-      });
-    }
-
-    return ingredients.every(ingredient => {
-      const ingredientName = this.parseIngredientName(ingredient);
-
-      if (!ingredientName) {
-        return true; // Empty ingredients don't block craftability
-      }
-
-      if (Array.isArray(ingredientName)) {
-        const hasAny = ingredientName.some(alt => this.hasIngredient(bottles, alt));
-        if (isDebugRecipe) {
-          logger.info('[CRAFTABILITY-DEBUG] OR-ingredient check', {
-            original: ingredient,
-            alternatives: ingredientName,
-            hasAny
-          });
-        }
-        return hasAny;
-      }
-
-      if (typeof ingredientName === 'string' && ingredientName.trim() === '') {
-        return true;
-      }
-
-      const hasIt = this.hasIngredient(bottles, ingredientName);
-      if (isDebugRecipe) {
-        logger.info('[CRAFTABILITY-DEBUG] Ingredient check', {
-          original: ingredient,
-          parsed: ingredientName,
-          hasIt
-        });
-      }
-      return hasIt;
-    });
+    return this.findMissingIngredients(ingredients, bottles).length === 0;
   }
 
   /**
    * Find missing ingredients for a recipe
+   *
+   * A brand counts as covered by any bottle of the same style. What is missing is
+   * named by style, so shopping suggestions add up across books.
    */
   findMissingIngredients(ingredients: string[], bottles: BottleData[]): string[] {
-    if (!ingredients || ingredients.length === 0) {
-      return [];
+    return (ingredients ?? [])
+      .filter(ingredient => typeof ingredient === 'string')
+      .flatMap(splitIngredient)
+      .map(ingredient => this.findMissing(ingredient, bottles))
+      .filter((missing): missing is string => missing !== null);
+  }
+
+  /** What is missing for one ingredient, or null if the user has it or doesn't need it */
+  private findMissing(ingredient: string, bottles: BottleData[]): string | null {
+    const parsed = this.parseIngredientName(ingredient);
+    const options = (Array.isArray(parsed) ? parsed : [parsed]).filter(option => option.trim() !== '');
+    if (options.length === 0) return null;
+    // "passion fruit puree or juice" means passion fruit juice, not any juice
+    for (let i = 1; i < options.length; i++) {
+      if (GENERIC_TOKENS.has(options[i])) options[i] = options[0].replace(/\S+$/, options[i]);
     }
 
-    const missing: string[] = [];
+    // The parser drops brands, which can be the only sign of the style ("Appleton Estate rum")
+    const fullText = cleanIngredient(ingredient).replace(/,.*$/, '').trim();
+    if (isGarnish(fullText)) return null;
+    const styles = options.map(option => getStyle(options.length === 1 ? fullText : option));
 
-    for (const ingredient of ingredients) {
-      const ingredientName = this.parseIngredientName(ingredient);
-
-      if (!ingredientName) {
-        continue;
-      }
-
-      if (Array.isArray(ingredientName)) {
-        const hasAny = ingredientName.some(alt => this.hasIngredient(bottles, alt));
-        if (!hasAny) {
-          missing.push(ingredientName.join(' or '));
-        }
-        continue;
-      }
-
-      if (typeof ingredientName === 'string' && ingredientName.trim() === '') {
-        continue;
-      }
-
-      if (!this.hasIngredient(bottles, ingredientName)) {
-        missing.push(ingredientName);
-      }
-    }
-
-    return missing;
+    const hasIt = options.some((option, index) => {
+      const style = styles[index];
+      return this.hasIngredient(bottles, option) || (style !== null && this.hasIngredient(bottles, style));
+    });
+    return hasIt ? null : [...new Set(options.map((option, index) => styles[index] ?? option))].join(' or ');
   }
 
   /**
