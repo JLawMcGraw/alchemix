@@ -133,7 +133,8 @@
 }
 
 .madeBtn {
-  width: 28px;
+  min-width: 28px;
+  gap: 2px;
   height: 28px;
   display: flex;
   align-items: center;
@@ -279,4 +280,9 @@
   .ingredients {
     font-size: 11px;
   }
+}
+
+.madeCount {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
 }

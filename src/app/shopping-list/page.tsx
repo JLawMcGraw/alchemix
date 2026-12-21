@@ -8,8 +8,19 @@ import { Spinner, Button } from '@/components/ui';
 import { ChevronDown, ChevronLeft, ChevronRight, X, Check, RefreshCw, Plus, Award, ShoppingCart } from 'lucide-react';
 import { RecipeDetailModal } from '@/components/modals/RecipeDetailModal';
 import { ItemDetailModal } from '@/components/modals/ItemDetailModal';
-import type { Recipe, InventoryItem } from '@/types';
+import { AddBottleModal } from '@/components/modals/AddBottleModal';
+import { getPeriodicTags } from '@/lib/periodicTableV2';
+import type { Recipe, InventoryItem, InventoryCategory, InventoryItemInput, PeriodicGroup, ShoppingListItem } from '@/types';
 import styles from './shopping-list.module.css';
+
+const GROUP_TO_CATEGORY: Record<PeriodicGroup, InventoryCategory> = {
+  Base: 'spirit',
+  Bridge: 'wine',
+  Modifier: 'liqueur',
+  Sweetener: 'syrup',
+  Reagent: 'mixer',
+  Catalyst: 'bitters',
+};
 
 export default function ShoppingListPage() {
   const router = useRouter();
@@ -27,6 +38,7 @@ export default function ShoppingListPage() {
     toggleShoppingListItem,
     removeShoppingListItem,
     clearCheckedItems,
+    addItem,
     recipes,
     inventoryItems,
     fetchRecipes,
@@ -34,7 +46,6 @@ export default function ShoppingListPage() {
     favorites,
     addFavorite,
     removeFavorite,
-    markRecipeMade,
     fetchFavorites,
     inventoryVersion,
   } = useStore();
@@ -47,7 +58,27 @@ export default function ShoppingListPage() {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [stockingItem, setStockingItem] = useState<ShoppingListItem | null>(null);
   const ITEMS_PER_PAGE = 7;
+
+  // Keep the ingredient as the type, so "Tanqueray" still counts as the "Gin" recipes ask for
+  const stockingPreFill = useMemo(() => {
+    if (!stockingItem) return null;
+    const tags = getPeriodicTags({ name: stockingItem.name });
+    return {
+      name: stockingItem.name,
+      type: stockingItem.name,
+      category: GROUP_TO_CATEGORY[tags.group],
+      periodic_group: tags.group,
+      periodic_period: tags.period,
+    };
+  }, [stockingItem]);
+
+  const handleStock = async (item: InventoryItemInput): Promise<InventoryItem> => {
+    const created = await addItem(item);
+    if (stockingItem) await removeShoppingListItem(stockingItem.id);
+    return created;
+  };
 
   const safeCraftableRecipes = useMemo(() => 
     Array.isArray(craftableRecipes) ? craftableRecipes : [], 
@@ -502,6 +533,9 @@ export default function ShoppingListPage() {
                         <span className={`${styles.itemName} ${styles.checkedName}`}>
                           {item.name}
                         </span>
+                        <button className={styles.stockBtn} onClick={() => setStockingItem(item)}>
+                          + My Bar
+                        </button>
                         <button
                           className={styles.removeBtn}
                           onClick={() => removeFromList(item.id)}
@@ -574,17 +608,14 @@ export default function ShoppingListPage() {
             : false
         }
         onToggleFavorite={handleToggleFavorite}
-        timesMade={selectedRecipe?.times_made ?? 0}
-        onToggleMade={async () => {
-          if (!selectedRecipe?.id) return;
-          const currentlyMade = (selectedRecipe.times_made ?? 0) > 0;
-          await markRecipeMade(selectedRecipe.id, !currentlyMade);
-          setSelectedRecipe((prev) =>
-            prev
-              ? { ...prev, times_made: currentlyMade ? Math.max((prev.times_made ?? 1) - 1, 0) : (prev.times_made ?? 0) + 1 }
-              : prev
-          );
-        }}
+      />
+
+      {/* Move a bought item into the bar */}
+      <AddBottleModal
+        isOpen={stockingItem !== null}
+        onClose={() => setStockingItem(null)}
+        onAdd={handleStock}
+        preFill={stockingPreFill}
       />
 
       {/* Item Detail Modal */}

@@ -22,10 +22,10 @@ export default function AIPage() {
     recipes,
     favorites,
     inventoryItems,
+    inventoryPagination,
     shoppingListStats,
     addFavorite,
     removeFavorite,
-    markRecipeMade,
     fetchRecipes,
     fetchFavorites,
     fetchItems,
@@ -117,7 +117,7 @@ export default function AIPage() {
 
   // Bar context stats
   const barContext = {
-    bottles: inventoryArray.length,
+    bottles: inventoryPagination?.total ?? inventoryArray.length,
     recipes: recipesArray.length,
     craftable: shoppingListStats?.craftable || 0,
   };
@@ -176,12 +176,16 @@ export default function AIPage() {
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || loading) return;
-
+    if (!input.trim()) return;
     const userMessage = input.trim();
     setInput('');
+    void send(userMessage);
+  };
+
+  const send = async (userMessage: string) => {
+    if (loading) return;
     setLoading(true);
     setErrorMessage(null);
 
@@ -202,7 +206,7 @@ export default function AIPage() {
   };
 
   const handleQuickPrompt = (prompt: string) => {
-    setInput(prompt);
+    void send(prompt);
   };
 
   const handleRecipeClick = (recipeName: string) => {
@@ -390,6 +394,13 @@ export default function AIPage() {
                   <p className={styles.emptyText}>
                     I know your bar inventory and recipe collection. Ask me what you can make, get recommendations, or explore new cocktails.
                   </p>
+                  <div className={styles.emptyPrompts}>
+                    {QUICK_PROMPTS.map((prompt) => (
+                      <button key={prompt} type="button" onClick={() => handleQuickPrompt(prompt)} className={styles.promptBtn}>
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <>
@@ -465,18 +476,6 @@ export default function AIPage() {
               await addFavorite(selectedRecipe.name, selectedRecipe.id);
             }
             await fetchFavorites();
-          }}
-          timesMade={selectedRecipe.times_made ?? 0}
-          onToggleMade={async () => {
-            if (!selectedRecipe.id) return;
-            const currentlyMade = (selectedRecipe.times_made ?? 0) > 0;
-            await markRecipeMade(selectedRecipe.id, !currentlyMade);
-            // Keep the open modal in sync (selectedRecipe is a local snapshot).
-            setSelectedRecipe((prev) =>
-              prev
-                ? { ...prev, times_made: currentlyMade ? Math.max((prev.times_made ?? 1) - 1, 0) : (prev.times_made ?? 0) + 1 }
-                : prev
-            );
           }}
         />
       )}

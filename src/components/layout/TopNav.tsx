@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/lib/store';
-import { Settings, LogOut } from 'lucide-react';
+import { Settings, LogOut, LayoutDashboard, Wine, MessageCircle, BookOpen, ShoppingCart } from 'lucide-react';
 import { AlcheMixLogo } from '@/components/ui';
 import styles from './TopNav.module.css';
 
@@ -16,14 +16,20 @@ export const TopNav: React.FC = () => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Use shallow comparison to prevent rerenders from unrelated state changes
-  const { user, isAuthenticated, logout, shoppingListItems } = useStore(
+  const { user, isAuthenticated, logout, shoppingListItems, fetchShoppingListItems } = useStore(
     useShallow((state) => ({
       user: state.user,
       isAuthenticated: state.isAuthenticated,
       logout: state.logout,
       shoppingListItems: state.shoppingListItems,
+      fetchShoppingListItems: state.fetchShoppingListItems,
     }))
   );
+
+  // Load the list once so the badge is right on every page
+  useEffect(() => {
+    if (isAuthenticated) fetchShoppingListItems?.().catch(console.error);
+  }, [isAuthenticated, fetchShoppingListItems]);
 
   // Close menu when clicking outside
   useEffect(() => {
@@ -70,11 +76,11 @@ export const TopNav: React.FC = () => {
     : 0;
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/bar', label: 'My Bar' },
-    { href: '/ai', label: 'Ask the Bartender', indicator: true },
-    { href: '/recipes', label: 'Recipes' },
-    { href: '/shopping-list', label: 'Shopping List', badge: shoppingListCount > 0 ? shoppingListCount : undefined },
+    { href: '/dashboard', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
+    { href: '/bar', label: 'My Bar', short: 'Bar', icon: Wine },
+    { href: '/ai', label: 'Ask the Bartender', short: 'Ask', icon: MessageCircle, indicator: true },
+    { href: '/recipes', label: 'Recipes', short: 'Recipes', icon: BookOpen },
+    { href: '/shopping-list', label: 'Shopping List', short: 'Shop', icon: ShoppingCart, badge: shoppingListCount > 0 ? shoppingListCount : undefined },
   ];
 
   // Don't show nav on login, onboarding, or if not authenticated
@@ -96,12 +102,16 @@ export const TopNav: React.FC = () => {
             <Link
               key={item.href}
               href={item.href}
+              aria-label={item.label}
+              aria-current={pathname === item.href ? 'page' : undefined}
               className={`${styles.navLink} ${
                 pathname === item.href ? styles.active : ''
               }`}
             >
+              <item.icon size={20} className={styles.navIcon} aria-hidden="true" />
               {item.indicator && <span className={styles.aiIndicator} />}
               <span className={styles.navLabel}>{item.label}</span>
+              <span className={styles.navShort} data-label={item.short} aria-hidden="true" />
               {item.badge !== undefined && (
                 <span className={styles.badge}>{item.badge}</span>
               )}

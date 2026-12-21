@@ -582,3 +582,43 @@
   opacity: 0.25;
   filter: grayscale(40%);
 }
+
+/* Phones hide the sidebar, so offer its prompts in the empty chat */
+.emptyPrompts {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mainGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chatArea {
+    height: calc(100dvh - var(--nav-height) - 56px - var(--space-4));
+  }
+
+  .input {
+    min-width: 0;
+  }
+
+  .emptyLogo {
+    display: none;
+  }
+
+  .chatHeader,
+  .messages,
+  .inputForm {
+    padding: var(--space-2);
+  }
+
+  .emptyState {
+    padding: 0;
+  }
+
+  .emptyPrompts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+  }
+}

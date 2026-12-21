@@ -395,3 +395,59 @@
 :global([data-theme="dark"]) .menuItem.danger .menuIcon {
   color: #F87171;
 }
+
+/* Bottom tab bar on phones */
+.navIcon,
+.navShort {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .navLinks {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 100;
+    justify-content: space-around;
+    background: var(--bg-elevated, #FFFFFF);
+    border-top: 1px solid var(--color-border-default, #E2E8F0);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .navLink {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 6px 4px;
+  }
+
+  .navIcon,
+  .navShort {
+    display: block;
+  }
+
+  .navShort {
+    font-size: 11px;
+  }
+
+  .navShort::after {
+    content: attr(data-label);
+  }
+
+  .navLink .aiIndicator,
+  .navLink .badge {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 4px);
+  }
+
+  .navLink.active .badge {
+    background: var(--bond-agave, #0D9488);
+    color: white;
+  }
+
+  .topNav + main {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}

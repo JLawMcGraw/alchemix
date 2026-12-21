@@ -6,6 +6,7 @@ import { Button } from '@/components/ui';
 import { Card } from '@/components/ui/Card';
 import { RecipeCard } from '@/components/RecipeCard';
 import type { Recipe, Collection } from '@/types';
+import { useMissingIngredients } from '@/hooks/useMissingIngredients';
 import styles from './recipes.module.css';
 
 interface RecipeGridProps {
@@ -16,7 +17,7 @@ interface RecipeGridProps {
   onSelectRecipe: (recipe: Recipe) => void;
   onToggleSelection: (recipeId: number) => void;
   onToggleFavorite: (recipe: Recipe) => void;
-  onToggleMade?: (recipe: Recipe) => void;
+  onLogMade?: (recipe: Recipe) => void;
 }
 
 export function RecipeGrid({
@@ -27,8 +28,10 @@ export function RecipeGrid({
   onSelectRecipe,
   onToggleSelection,
   onToggleFavorite,
-  onToggleMade,
+  onLogMade,
 }: RecipeGridProps) {
+  const missingById = useMissingIngredients();
+
   return (
     <div className={styles.recipesGrid}>
       {recipes.map((recipe) => (
@@ -38,11 +41,12 @@ export function RecipeGrid({
           isFavorited={isFavorited(recipe.id!)}
           isSelected={selectedRecipes.has(recipe.id!)}
           isCraftable={isRecipeCraftable(recipe)}
+          missingIngredients={missingById.get(recipe.id!)}
           timesMade={recipe.times_made}
           onSelect={() => onSelectRecipe(recipe)}
           onToggleSelection={() => onToggleSelection(recipe.id!)}
           onToggleFavorite={() => onToggleFavorite(recipe)}
-          onToggleMade={onToggleMade ? () => onToggleMade(recipe) : undefined}
+          onLogMade={onLogMade ? () => onLogMade(recipe) : undefined}
         />
       ))}
     </div>

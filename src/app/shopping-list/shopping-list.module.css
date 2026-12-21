@@ -413,8 +413,26 @@
   border-bottom: none;
 }
 
-.checkedItem {
+.checkedItem .itemName,
+.checkedItem .checkbox {
   opacity: 0.5;
+}
+
+.stockBtn {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--bond-agave);
+  background: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-button, 6px);
+  padding: 4px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stockBtn:hover {
+  border-color: var(--bond-agave);
 }
 
 .checkbox {

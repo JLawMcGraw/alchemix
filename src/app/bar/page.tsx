@@ -67,6 +67,7 @@ function BarPageContent() {
   const [spiritTypeFilter, setSpiritTypeFilter] = useState<SpiritCategory | null>(null);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Store ALL inventory items for the periodic table (not affected by category filters)
   // This ensures the periodic table always shows accurate counts across all categories
@@ -150,13 +151,13 @@ function BarPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchItems is stable, hasInitiallyLoaded intentionally excluded to run only once
   }, [isAuthenticated, isValidating, currentPage, activeCategory]);
 
-  // When viewing 'all' category, store items for the periodic table
-  // This ensures we have complete inventory data for the periodic table even when filtering
+  // The periodic table, search and element filters need the whole bar, not one page of it
   useEffect(() => {
-    if (activeCategory === 'all' && inventoryItems.length > 0) {
-      setAllItemsForPeriodicTable(inventoryItems);
-    }
-  }, [activeCategory, inventoryItems]);
+    if (!isAuthenticated || isValidating) return;
+    inventoryApi.getAll({ page: 1, limit: 500 })
+      .then(({ items }) => setAllItemsForPeriodicTable(items))
+      .catch(console.error);
+  }, [isAuthenticated, isValidating, inventoryItems]);
 
   // Ensure inventoryItems is always an array - must be before useMemo hooks
   const itemsArray = useMemo(() =>
@@ -178,7 +179,12 @@ function BarPageContent() {
   // Apply client-side filters (category filtering is server-side)
   // useMemo must be called before any conditional returns
   const filteredItems = useMemo(() => {
-    let items = itemsArray;
+    const query = searchQuery.trim().toLowerCase();
+    let items = query || selectedElement || spiritTypeFilter ? periodicTableItems : itemsArray;
+
+    if (query) {
+      items = items.filter(item => `${item.name} ${item.type ?? ''}`.toLowerCase().includes(query));
+    }
 
     // Filter by periodic table element if selected
     // Uses whole-word matching to prevent false positives (e.g., "ginger beer" matching "gin")
@@ -195,13 +201,15 @@ function BarPageContent() {
     }
 
     return items;
-  }, [itemsArray, spiritTypeFilter, selectedElement]);
+  }, [itemsArray, periodicTableItems, spiritTypeFilter, selectedElement, searchQuery]);
+
+  const isClientFiltered = Boolean(searchQuery.trim() || selectedElement || spiritTypeFilter);
 
   // Compute spirit type counts for the dropdown
   // When viewing 'all' items, update the stored counts
   useEffect(() => {
-    if (activeCategory === 'all' && itemsArray.length > 0) {
-      const spiritItems = itemsArray.filter(item => item.category === 'spirit');
+    if (periodicTableItems.length > 0) {
+      const spiritItems = periodicTableItems.filter(item => item.category === 'spirit');
       const counts = spiritItems.reduce((acc, item) => {
         const category = categorizeSpirit(item.type, item.name);
         acc[category] = (acc[category] || 0) + 1;
@@ -209,7 +217,7 @@ function BarPageContent() {
       }, {} as Record<SpiritCategory, number>);
       setStoredSpiritTypeCounts(counts);
     }
-  }, [activeCategory, itemsArray]);
+  }, [periodicTableItems]);
 
   // Use stored counts for the dropdown (persists across category changes)
   const spiritTypeCounts = storedSpiritTypeCounts;
@@ -363,7 +371,7 @@ function BarPageContent() {
             <h1 className={styles.title}>My Bar</h1>
             <div className={styles.subtitleContainer}>
               <p className={styles.subtitle}>
-                {filteredItems.length} {filteredItems.length === 1 ? 'item' : 'items'}
+                {isClientFiltered ? filteredItems.length : inventoryPagination?.total ?? filteredItems.length} items
                 {selectedElement
                   ? ` - ${selectedElement.name}`
                   : spiritTypeFilter
@@ -389,6 +397,15 @@ function BarPageContent() {
             </div>
           </div>
           <div className={styles.actions}>
+            <input
+              type="search"
+              className={styles.barSearch}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search your bar..."
+              aria-label="Search your bar"
+            />
+
             {/* Filter Dropdown */}
             <div className={styles.filterDropdown}>
               <button
@@ -513,7 +530,7 @@ function BarPageContent() {
 
         {/* Periodic Table View - Version controlled by PERIODIC_TABLE_VERSION constant above */}
         {/* Uses periodicTableItems for counts, filteredItems for highlighting when filtered */}
-        {viewMode === 'periodic' && (
+        {viewMode === 'periodic' && !searchQuery.trim() && (
           <PeriodicTable
             inventoryItems={periodicTableItems}
             filteredItems={activeCategory !== 'all' || spiritTypeFilter || selectedElement ? filteredItems : undefined}
@@ -638,7 +655,7 @@ function BarPageContent() {
         )}
 
         {/* Pagination Controls */}
-        {inventoryPagination && inventoryPagination.totalPages > 1 && (
+        {!isClientFiltered && inventoryPagination && inventoryPagination.totalPages > 1 && (
           <div className={styles.paginationContainer}>
             <Button
               variant="outline"

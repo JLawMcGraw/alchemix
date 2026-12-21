@@ -487,3 +487,36 @@
 :global([data-theme="dark"]) .listItem:hover {
   background-color: #0F172A;
 }
+
+/* Tonight's picks */
+.tonight {
+  margin-bottom: var(--space-4);
+}
+
+.tonightTitle {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-text-body);
+  margin: 0 0 var(--space-2);
+}
+
+.tonightGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 768px) {
+  .tonightGrid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+
+  .tonightGrid > * {
+    scroll-snap-align: start;
+  }
+}

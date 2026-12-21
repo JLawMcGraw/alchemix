@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone } from 'lucide-react';
+import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone, MoreHorizontal } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { useStore } from '@/lib/store';
+import { useMissingIngredients } from '@/hooks/useMissingIngredients';
 import { recipeApi } from '@/lib/api';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { GlassSelector } from '@/components/GlassSelector';
@@ -66,8 +67,6 @@ interface RecipeDetailModalProps {
   recipe: Recipe | null;
   isFavorited: boolean;
   onToggleFavorite: () => void;
-  timesMade?: number;
-  onToggleMade?: () => void;
   onRecipeUpdated?: (updatedRecipe: Recipe) => void;
 }
 
@@ -99,8 +98,6 @@ export function RecipeDetailModal({
   recipe,
   isFavorited,
   onToggleFavorite,
-  timesMade = 0,
-  onToggleMade,
   onRecipeUpdated
 }: RecipeDetailModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -110,7 +107,11 @@ export function RecipeDetailModal({
   const [showCollectionSelect, setShowCollectionSelect] = useState(false);
   const [selectedCollectionId, setSelectedCollectionId] = useState<number | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const { updateRecipe, deleteRecipe, collections, fetchCollections, fetchShoppingList, user } = useStore();
+  const [showMoreActions, setShowMoreActions] = useState(false);
+  const { updateRecipe, deleteRecipe, collections, fetchCollections, fetchShoppingList, user, shoppingListItems, addShoppingListItem, recipes, markRecipeMade } = useStore();
+  // The recipe prop is a snapshot, so read the live count from the store
+  const timesMade = (recipes ?? []).find((r) => r.id === recipe?.id)?.times_made ?? recipe?.times_made ?? 0;
+  const missingIngredients = useMissingIngredients().get(recipe?.id ?? -1);
   const { showToast } = useToast();
 
   // Helper function to parse ingredients
@@ -138,6 +139,7 @@ export function RecipeDetailModal({
       });
       setIsEditMode(false);
       setShowCollectionSelect(false);
+      setShowMoreActions(false);
       setSelectedCollectionId(recipe.collection_id || null);
       // Fetch collections when modal opens
       fetchCollections().catch(console.error);
@@ -656,6 +658,28 @@ export function RecipeDetailModal({
     }
   }, [recipe, renderRecipeImage, showToast, user]);
 
+  const isOnShoppingList = (name: string) =>
+    (shoppingListItems ?? []).some((item) => item.name.toLowerCase() === name.toLowerCase());
+
+  const handleMade = async (made: boolean) => {
+    if (!recipe?.id) return;
+    try {
+      const count = await markRecipeMade(recipe.id, made);
+      showToast('success', !made ? 'Removed one' : count > 1 ? `Made ${count} times` : 'Marked as made');
+    } catch {
+      showToast('error', 'Failed to update made status');
+    }
+  };
+
+  const handleAddMissing = async (name: string) => {
+    try {
+      await addShoppingListItem(name);
+      showToast('success', `Added ${name} to your shopping list`);
+    } catch {
+      showToast('error', 'Failed to add to shopping list');
+    }
+  };
+
   // Focus management and keyboard shortcuts
   useEffect(() => {
     if (isOpen) {
@@ -765,6 +789,31 @@ export function RecipeDetailModal({
 
         {/* Content */}
         <div className={styles.content}>
+          {/* Availability: can I make this, and if not, what do I need? */}
+          {!isEditMode && missingIngredients && (
+            <section className={styles.availability} aria-label="Availability">
+              {missingIngredients.length === 0 ? (
+                <span className={styles.availabilityReady}>Ready to make with your bar</span>
+              ) : (
+                <>
+                  <span className={styles.availabilityLabel}>Missing {missingIngredients.length}</span>
+                  {missingIngredients.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={styles.missingItem}
+                      disabled={isOnShoppingList(name)}
+                      onClick={() => handleAddMissing(name)}
+                      title={isOnShoppingList(name) ? 'On your shopping list' : 'Add to shopping list'}
+                    >
+                      {isOnShoppingList(name) ? `✓ ${name}` : `+ ${name}`}
+                    </button>
+                  ))}
+                </>
+              )}
+            </section>
+          )}
+
           {/* Molecule Visualization (View Mode Only) */}
           {!isEditMode && ingredientsArray.length > 0 && (
             <section className={styles.moleculeSection}>
@@ -1084,17 +1133,30 @@ export function RecipeDetailModal({
                 />
                 {isFavorited ? 'Favorited' : 'Favorite'}
               </button>
-              {onToggleMade && (
-                <button
-                  onClick={onToggleMade}
-                  className={styles.madeBtn}
-                  title={timesMade > 0 ? `Made${timesMade > 1 ? ` ×${timesMade}` : ''} — click to undo` : 'Mark as made'}
-                >
-                  <Wine size={16} fill={timesMade > 0 ? 'currentColor' : 'none'} />
-                  {timesMade > 0 ? `Made${timesMade > 1 ? ` ×${timesMade}` : ''}` : 'I Made It'}
+              <button
+                onClick={() => handleMade(true)}
+                className={styles.madeBtn}
+                title={timesMade > 0 ? 'Log another' : 'Mark as made'}
+              >
+                <Wine size={16} fill={timesMade > 0 ? 'currentColor' : 'none'} />
+                {timesMade > 0 ? `Made ×${timesMade}` : 'I Made It'}
+              </button>
+              {timesMade > 0 && (
+                <button onClick={() => handleMade(false)} className={styles.undoBtn} aria-label="Undo one made">
+                  Undo
                 </button>
               )}
               <div style={{ flex: 1 }} />
+              <button
+                type="button"
+                className={styles.moreBtn}
+                onClick={() => setShowMoreActions((open) => !open)}
+                aria-expanded={showMoreActions}
+                aria-label="More actions"
+              >
+                <MoreHorizontal size={20} />
+              </button>
+              <div className={`${styles.secondaryActions} ${showMoreActions ? styles.secondaryActionsOpen : ''}`}>
               <button
                 onClick={handleSendToPhone}
                 className={styles.exportBtn}
@@ -1108,9 +1170,7 @@ export function RecipeDetailModal({
                 <Download size={16} />
                 Export
               </button>
-              <button onClick={onClose} className={styles.closeTextBtn}>
-                Close
-              </button>
+              </div>
             </>
           )}
         </div>

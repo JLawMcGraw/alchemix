@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
@@ -59,8 +59,6 @@ export function useRecipesPage() {
   // State
   const [activeTab, setActiveTab] = useState<'collections' | 'all' | 'favorites'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const prevDebouncedSearchRef = useRef<string>('');
   const [filterSpirit, setFilterSpirit] = useState<SpiritCategory | 'all'>('all');
   const [masteryFilter, setMasteryFilter] = useState<string | null>(null);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
@@ -141,32 +139,6 @@ export function useRecipesPage() {
     }
   }, []);
 
-  // Debounce search query
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  // Reload when search changes (server-side filtering)
-  useEffect(() => {
-    if (!isAuthenticated || isValidating || !hasInitiallyLoaded) return;
-
-    const prevSearch = prevDebouncedSearchRef.current;
-    prevDebouncedSearchRef.current = debouncedSearch;
-
-    // Only trigger server-side search when there's a search term and we're in 'all' tab
-    if (activeTab === 'all' && debouncedSearch) {
-      loadRecipes(1, true, { search: debouncedSearch });
-    } else if (activeTab === 'all' && !debouncedSearch && !masteryFilter && prevSearch) {
-      // Clear search - reload ALL recipes, not just first page
-      loadRecipes(1, true);
-    }
-    // Note: loadRecipes is stable (empty deps array) so safe to exclude from deps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, activeTab, isAuthenticated, isValidating, hasInitiallyLoaded, masteryFilter]);
-
   // Handle URL parameters
   useEffect(() => {
     if (!isAuthenticated || isValidating) return;
@@ -187,6 +159,7 @@ export function useRecipesPage() {
       setActiveTab('favorites');
       setActiveCollection(null);
       setMasteryFilter(null);
+      loadRecipes(1, true);
     } else if (tab === 'collections') {
       setActiveTab('collections');
       setActiveCollection(null);
@@ -254,13 +227,10 @@ export function useRecipesPage() {
       const ingredientsArray = parseIngredients(recipe.ingredients);
       const ingredientsText = ingredientsArray.join(' ').toLowerCase();
 
-      // Only apply client-side search if NOT in 'all' tab (server handles 'all' tab search)
-      const matchesSearch = (activeTab === 'all')
-        ? true  // Server already filtered
-        : searchQuery
-          ? recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            ingredientsText.includes(searchQuery.toLowerCase())
-          : true;
+      const matchesSearch = searchQuery
+        ? recipe.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          ingredientsText.includes(searchQuery.toLowerCase())
+        : true;
 
       const recipeSpirits = getIngredientSpirits(ingredientsArray);
       const matchesSpirit =
@@ -451,22 +421,15 @@ export function useRecipesPage() {
     }
   }, [favoritesArray, removeFavorite, addFavorite, showToast]);
 
-  const handleToggleMade = useCallback(async (recipe: Recipe) => {
+  const handleLogMade = useCallback(async (recipe: Recipe) => {
     if (!recipe.id) return;
-    const currentlyMade = (recipe.times_made ?? 0) > 0;
     try {
-      await markRecipeMade(recipe.id, !currentlyMade);
-      // Keep the open detail modal in sync (selectedRecipe is separate from the list).
-      setSelectedRecipe((prev) =>
-        prev && prev.id === recipe.id
-          ? { ...prev, times_made: currentlyMade ? Math.max((prev.times_made ?? 1) - 1, 0) : (prev.times_made ?? 0) + 1 }
-          : prev
-      );
-      showToast('success', currentlyMade ? 'Unmarked as made' : 'Marked as made');
+      const timesMade = await markRecipeMade(recipe.id, true);
+      showToast('success', timesMade > 1 ? `Made ${timesMade} times` : 'Marked as made');
     } catch (error) {
       showToast('error', 'Failed to update made status');
     }
-  }, [markRecipeMade, setSelectedRecipe, showToast]);
+  }, [markRecipeMade, showToast]);
 
   const handleDeleteAll = useCallback(async () => {
     try {
@@ -544,7 +507,7 @@ export function useRecipesPage() {
     try {
       const ids = Array.from(selectedRecipes);
       const deleted = await bulkDeleteRecipes(ids);
-      await loadRecipes(currentPage);
+      await loadRecipes(1, true);
       await fetchCollections();
       await fetchShoppingList();
       setSelectedRecipes(new Set());
@@ -552,7 +515,7 @@ export function useRecipesPage() {
     } catch (error) {
       showToast('error', 'Failed to delete recipes');
     }
-  }, [selectedRecipes, bulkDeleteRecipes, loadRecipes, currentPage, fetchCollections, fetchShoppingList, showToast]);
+  }, [selectedRecipes, bulkDeleteRecipes, loadRecipes, fetchCollections, fetchShoppingList, showToast]);
 
   const handleBulkMove = useCallback(async () => {
     if (selectedRecipes.size === 0) return;
@@ -708,7 +671,7 @@ export function useRecipesPage() {
     handleAddRecipe,
     handleCSVUpload,
     handleToggleFavorite,
-    handleToggleMade,
+    handleLogMade,
     handleDeleteAll,
     handleCollectionSubmit,
     handleDeleteCollection,

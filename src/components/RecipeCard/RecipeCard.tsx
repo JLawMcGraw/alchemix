@@ -18,7 +18,8 @@ interface RecipeCardProps {
   onSelect?: () => void;
   onToggleSelection?: () => void;
   onToggleFavorite?: () => void;
-  onToggleMade?: () => void;
+  /** Records one more time made. Undo lives in the recipe detail modal. */
+  onLogMade?: () => void;
 }
 
 function RecipeCardComponent({
@@ -31,7 +32,7 @@ function RecipeCardComponent({
   onSelect,
   onToggleSelection,
   onToggleFavorite,
-  onToggleMade,
+  onLogMade,
 }: RecipeCardProps) {
   const isMade = timesMade > 0;
   // Memoize expensive parsing/detection operations
@@ -86,17 +87,18 @@ function RecipeCardComponent({
           </div>
 
           {/* Mark as made */}
-          {onToggleMade && (
+          {onLogMade && (
             <button
               className={`${styles.madeBtn} ${isMade ? styles.madeBtnActive : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
-                onToggleMade();
+                onLogMade();
               }}
-              aria-label={isMade ? "Unmark as made" : "Mark as made"}
-              title={isMade ? `Made${timesMade > 1 ? ` ×${timesMade}` : ''} — click to undo` : 'Mark as made'}
+              aria-label={isMade ? `Made ${timesMade} times. Log another` : 'Mark as made'}
+              title={isMade ? 'Log another' : 'Mark as made'}
             >
               <Wine size={16} fill={isMade ? 'currentColor' : 'none'} strokeWidth={2} />
+              {timesMade > 1 && <span className={styles.madeCount}>{timesMade}</span>}
             </button>
           )}
 

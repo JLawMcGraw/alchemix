@@ -129,7 +129,7 @@ function RecipesPageContent() {
                   onSelectRecipe={state.setSelectedRecipe}
                   onToggleSelection={state.toggleRecipeSelection}
                   onToggleFavorite={state.handleToggleFavorite}
-                  onToggleMade={state.handleToggleMade}
+                  onLogMade={state.handleLogMade}
                 />
                 <PaginationControls
                   currentPage={state.uncategorizedPage}
@@ -178,7 +178,7 @@ function RecipesPageContent() {
               onSelectRecipe={state.setSelectedRecipe}
               onToggleSelection={state.toggleRecipeSelection}
               onToggleFavorite={state.handleToggleFavorite}
-              onToggleMade={state.handleToggleMade}
+              onLogMade={state.handleLogMade}
             />
             <PaginationControls
               currentPage={state.collectionPage}
@@ -222,7 +222,7 @@ function RecipesPageContent() {
                 onSelectRecipe={state.setSelectedRecipe}
                 onToggleSelection={state.toggleRecipeSelection}
                 onToggleFavorite={state.handleToggleFavorite}
-                onToggleMade={state.handleToggleMade}
+                onLogMade={state.handleLogMade}
               />
             )}
 
@@ -274,7 +274,7 @@ function RecipesPageContent() {
                 onSelectRecipe={state.setSelectedRecipe}
                 onToggleSelection={state.toggleRecipeSelection}
                 onToggleFavorite={state.handleToggleFavorite}
-                onToggleMade={state.handleToggleMade}
+                onLogMade={state.handleLogMade}
               />
             )}
           </>
@@ -309,8 +309,6 @@ function RecipesPageContent() {
           recipe={state.selectedRecipe}
           isFavorited={state.selectedRecipe ? state.isFavorited(state.selectedRecipe.id!) : false}
           onToggleFavorite={() => { if (state.selectedRecipe) state.handleToggleFavorite(state.selectedRecipe); }}
-          timesMade={state.selectedRecipe?.times_made ?? 0}
-          onToggleMade={() => { if (state.selectedRecipe) state.handleToggleMade(state.selectedRecipe); }}
           onRecipeUpdated={(updatedRecipe) => state.setSelectedRecipe(updatedRecipe)}
         />
 

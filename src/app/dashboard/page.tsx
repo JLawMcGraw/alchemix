@@ -12,6 +12,9 @@ import type { Recipe } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { inventoryApi, recipeApi } from '@/lib/api';
 import { Folder, Plus } from 'lucide-react';
+import { RecipeCard } from '@/components/RecipeCard';
+import { useMissingIngredients } from '@/hooks/useMissingIngredients';
+import { pickTonight } from './tonightPicks';
 import styles from './dashboard.module.css';
 
 /**
@@ -217,7 +220,6 @@ export default function DashboardPage() {
     fetchShoppingList,
     addFavorite,
     removeFavorite,
-    markRecipeMade,
   } = useStore();
   const { showToast } = useToast();
   const [csvModalOpen, setCsvModalOpen] = useState(false);
@@ -239,6 +241,17 @@ export default function DashboardPage() {
     Array.isArray(favorites) ? favorites : [],
     [favorites]
   );
+
+  // Tonight's drinks: craftable ones, or the closest misses when nothing is craftable
+  const missingById = useMissingIngredients();
+  const { picks, picksAreCraftable } = useMemo(() => {
+    const idsMissing = (count: number) =>
+      new Set([...missingById].filter(([, missing]) => missing.length === count).map(([id]) => id));
+    const craftable = pickTonight(recipesArray, idsMissing(0));
+    return craftable.length > 0
+      ? { picks: craftable, picksAreCraftable: true }
+      : { picks: pickTonight(recipesArray, idsMissing(1)), picksAreCraftable: false };
+  }, [recipesArray, missingById]);
 
   // Helper to check if a recipe is favorited
   const isRecipeFavorited = useCallback((recipe: Recipe) => {
@@ -385,6 +398,26 @@ export default function DashboardPage() {
           </div>
         </header>
 
+        {/* ===== TONIGHT ===== */}
+        {picks.length > 0 && (
+          <section className={styles.tonight} aria-labelledby="tonight-title">
+            <h2 id="tonight-title" className={styles.tonightTitle}>
+              {picksAreCraftable ? 'Ready to make tonight' : 'One ingredient away'}
+            </h2>
+            <div className={styles.tonightGrid}>
+              {picks.map((recipe) => (
+                <RecipeCard
+                  key={recipe.id}
+                  recipe={recipe}
+                  isCraftable={picksAreCraftable}
+                  missingIngredients={missingById.get(recipe.id!)}
+                  onSelect={() => setSelectedRecipe(recipe)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* ===== MAIN GRID: TWO COLUMNS ===== */}
         <div className={styles.mainGrid}>
           {/* LEFT COLUMN: Bartender's Notes + My Bar */}
@@ -410,7 +443,9 @@ export default function DashboardPage() {
                   </p>
                 ) : (
                   <p className={styles.emptyState}>
-                    Welcome! Add some bottles to your bar and I&apos;ll help you discover what you can make.
+                    {categoryCounts && totalItems === 0
+                      ? "Welcome! Add some bottles to your bar and I'll help you discover what you can make."
+                      : 'No notes right now. Your bar and recipes are still up to date.'}
                   </p>
                 )}
               </div>
@@ -609,17 +644,6 @@ export default function DashboardPage() {
                 await addFavorite(selectedRecipe.name, selectedRecipe.id);
               }
               await fetchFavorites();
-            }}
-            timesMade={selectedRecipe.times_made ?? 0}
-            onToggleMade={async () => {
-              if (!selectedRecipe.id) return;
-              const currentlyMade = (selectedRecipe.times_made ?? 0) > 0;
-              await markRecipeMade(selectedRecipe.id, !currentlyMade);
-              setSelectedRecipe((prev) =>
-                prev
-                  ? { ...prev, times_made: currentlyMade ? Math.max((prev.times_made ?? 1) - 1, 0) : (prev.times_made ?? 0) + 1 }
-                  : prev
-              );
             }}
           />
         )}
