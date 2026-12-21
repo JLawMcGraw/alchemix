@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import type { Recipe } from '@/types';
+import type { Collection, Recipe } from '@/types';
 import styles from './RecipeText.module.css';
 
 interface RecipeTextProps {
   /** Text from the bartender, with recipe names in **bold** */
   text: string;
   recipes: Recipe[];
+  /** Tells apart versions of a drink from different books: **Negroni (Death & Co.)** */
+  collections: Collection[];
   onRecipeClick: (recipe: Recipe) => void;
 }
 
@@ -17,11 +19,17 @@ function nameKey(name: string): string {
 }
 
 /** Renders bartender text, turning bold recipe names into links. */
-export function RecipeText({ text, recipes, onRecipeClick }: RecipeTextProps) {
-  const recipesByName = useMemo(
-    () => new Map(recipes.map((recipe) => [nameKey(recipe.name), recipe])),
-    [recipes]
-  );
+export function RecipeText({ text, recipes, collections, onRecipeClick }: RecipeTextProps) {
+  const recipesByName = useMemo(() => {
+    const collectionNames = new Map(collections.map(({ id, name }) => [id, name]));
+    const byName = new Map<string, Recipe>();
+    for (const recipe of recipes) {
+      const collection = collectionNames.get(recipe.collection_id ?? undefined) ?? 'Uncategorized';
+      byName.set(nameKey(recipe.name), recipe);
+      byName.set(nameKey(`${recipe.name} (${collection})`), recipe);
+    }
+    return byName;
+  }, [recipes, collections]);
 
   // Odd parts sit between ** markers. A last odd part has no closing marker yet (mid-stream).
   const parts = text.split('**');

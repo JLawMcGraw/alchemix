@@ -25,23 +25,23 @@ vi.mock('../../database/db', () => ({
 
 import { execute, queryAll, queryOne, transaction } from '../../database/db';
 import { BartenderError, bartenderService, trimHistory, type BartenderEvent } from './BartenderService';
-import { buildCollectionPrompt, MAX_PROMPT_RECIPES, type BarData } from './prompt';
+import { buildCollectionPrompt, buildTastePrompt, MAX_PROMPT_RECIPES, shortIngredient, type BarData } from './prompt';
 import { BARTENDER_TOOLS, runBartenderTool } from './tools';
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
 const bar: BarData = {
   recipes: [
-    { name: 'Mai Tai', ingredients: ['2 oz Rum', '1 oz Lime Juice', '0.5 oz Orgeat', '0.5 oz Curacao'], glass: null, timesMade: 0 },
-    { name: 'Aviation', ingredients: ['2 oz Gin', '0.75 oz Lemon Juice', '0.25 oz Creme de Violette'], glass: 'Coupe', timesMade: 0 },
-    { name: 'Gimlet', ingredients: ['2 oz Gin', '1 oz Lime Juice'], glass: 'Coupe', timesMade: 2 },
+    { id: 1, name: 'Mai Tai', collection: null, ingredients: ['2 oz Rum', '1 oz Lime Juice', '0.5 oz Orgeat', '0.5 oz Curacao'], timesMade: 0, favorite: false },
+    { id: 2, name: 'Aviation', collection: 'Classics', ingredients: ['2 oz Gin', '0.75 oz Lemon Juice', '0.25 oz Creme de Violette'], timesMade: 0, favorite: false },
+    { id: 3, name: 'Gimlet', collection: 'Classics', ingredients: ['2 oz Gin', '1 oz Lime Juice'], timesMade: 2, favorite: true },
+    { id: 4, name: 'Gimlet', collection: 'Death & Co.', ingredients: ['2 ounces Gin', '1½ ounces Lime Cordial'], timesMade: 0, favorite: false },
   ],
   bottles: [
     { name: 'Tanqueray', type: 'London Dry', classification: null, abv: '47.3%', notes: 'my favorite\nfor sours' },
     { name: 'Limes', type: null, classification: null, abv: null, notes: null },
     { name: 'Lemons', type: null, classification: null, abv: null, notes: null },
   ],
-  favorites: ['gimlet'],
   tasteNotes: 'Dislikes licorice',
 };
 
@@ -51,16 +51,30 @@ describe('buildCollectionPrompt', () => {
     const [, ready, missingOne, missingMore] = prompt.split('\n## ');
 
     expect(ready).toContain('Ready to make (1)');
-    expect(ready).toContain('- Gimlet | 2 oz Gin; 1 oz Lime Juice | glass: Coupe | made 2x | favorite');
-    expect(missingOne).toContain('- Aviation');
-    expect(missingOne).toContain('MISSING: creme de violette');
-    expect(missingMore).toContain('- Mai Tai');
+    expect(missingOne).toContain('- Aviation | gin; lemon juice; *creme de violette');
+    expect(missingMore).toContain('### Uncategorized\n- Mai Tai');
+  });
+
+  it('names the book when several have a recipe with the same name', () => {
+    const [, ready, missingOne] = buildCollectionPrompt(bar).split('\n## ');
+    expect(ready).toContain('### Classics\n- Gimlet (Classics) | gin; lime juice');
+    expect(missingOne).toContain('### Death & Co.\n- Gimlet (Death & Co.) | gin; *lime cordial');
   });
 
   it("includes the user's own bottle notes and taste notes on one line each", () => {
     const prompt = buildCollectionPrompt(bar);
     expect(prompt).toContain('- Tanqueray | London Dry | 47.3% | notes: my favorite for sours');
-    expect(prompt).toContain('# Taste notes\nDislikes licorice');
+    expect(buildTastePrompt(bar)).toContain('# Taste notes\nDislikes licorice');
+  });
+
+  it('stays the same when only tastes change, so the cached part is kept', () => {
+    const changed = structuredClone(bar);
+    changed.tasteNotes = 'Loves mezcal';
+    changed.recipes[0].timesMade = 1;
+    changed.recipes[1].favorite = true;
+    expect(buildCollectionPrompt(changed)).toBe(buildCollectionPrompt(bar));
+    expect(buildTastePrompt(changed)).toContain('# Favorites\nAviation; Gimlet (Classics)');
+    expect(buildTastePrompt(changed)).toContain('Mai Tai (1x); Gimlet (Classics) (2x)');
   });
 
   it('is identical between turns, so it can be cached', () => {
@@ -69,11 +83,31 @@ describe('buildCollectionPrompt', () => {
 
   it('says so when a huge collection is cut short', () => {
     const recipes = Array.from({ length: MAX_PROMPT_RECIPES + 5 }, (_, i) => ({
-      name: `Drink ${i}`, ingredients: ['1 oz Gin'], glass: null, timesMade: 0,
+      id: i, name: `Drink ${i}`, collection: null, ingredients: ['1 oz Gin'], timesMade: 0, favorite: false,
     }));
     expect(buildCollectionPrompt({ ...bar, recipes })).toContain(`Only the ${MAX_PROMPT_RECIPES} closest`);
     expect(buildCollectionPrompt(bar)).not.toContain('closest to craftable are listed');
   });
+});
+
+describe('shortIngredient', () => {
+  it.each([
+    ['1½ ounces Rittenhouse 100 Rye', 'rittenhouse 100 rye'],
+    ['2 1/2 oz Gin or vodka', 'gin or vodka'],
+    ['8-10 Fresh mint leaves', 'mint leaves'],
+    ['2 to 3 dashes Angostura bitters', 'angostura bitters'],
+    ['1 oz 151 rum', '151 rum'],
+    ['30ml lime juice', 'lime juice'],
+    ['1 tsp. of sugar', 'sugar'],
+    ['Teaspoon Pernod', 'pernod'],
+    ['1 Lime, quartered', 'lime, quartered'],
+    ['Club soda to top', 'club soda to top'],
+    ['Partida tequila', 'partida tequila'],
+    ['4 ounces unsweetened pineapple juice (see page 9)', 'pineapple juice'],
+    ['8 ounces (1 cup) crushed ice', ''],
+    ['1 oz Ice wine', 'ice wine'],
+    ['1 ounce date syrup*', 'date syrup'],
+  ])('%s', (ingredient, expected) => expect(shortIngredient(ingredient)).toBe(expected));
 });
 
 describe('trimHistory', () => {
@@ -101,15 +135,36 @@ describe('runBartenderTool', () => {
   });
 
   it("only looks up the signed-in user's recipes", async () => {
-    mocked(queryOne).mockResolvedValue(null);
+    mocked(queryAll).mockResolvedValue([]);
     const outcome = await runBartenderTool(7, 'log_drink_made', { recipe_name: 'Gimlet' });
     expect(outcome.isError).toBe(true);
-    expect(mocked(queryOne).mock.calls[0][1]).toEqual([7, 'Gimlet']);
+    expect(mocked(queryAll).mock.calls[0][1].slice(0, 2)).toEqual([7, 'Gimlet']);
     expect(execute).not.toHaveBeenCalled();
   });
 
+  const gimlets = [
+    { id: 3, name: 'Gimlet', collection: 'Classics', ingredients: '["2 oz Gin"]', instructions: 'Shake.', glass: 'Coupe' },
+    { id: 4, name: 'Gimlet', collection: 'Death & Co.', ingredients: '["2 oz Gin"]', instructions: null, glass: null },
+  ];
+
+  it('asks which version was made instead of guessing', async () => {
+    mocked(queryAll).mockResolvedValue(gimlets);
+    const outcome = await runBartenderTool(7, 'log_drink_made', { recipe_name: 'Gimlet' });
+    expect(outcome.isError).toBe(true);
+    expect(outcome.content).toContain('Gimlet (Classics); Gimlet (Death & Co.)');
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('looks up several recipes at once, with every version and the names it could not find', async () => {
+    mocked(queryAll).mockResolvedValueOnce(gimlets).mockResolvedValueOnce([gimlets[1]]).mockResolvedValueOnce([]);
+    const outcome = await runBartenderTool(7, 'get_recipes', { recipe_names: ['Gimlet', 'Gimlet (Death & Co.)', 'Nope'] });
+    const { recipes, not_found } = JSON.parse(outcome.content);
+    expect(recipes.map((recipe: { book: string }) => recipe.book)).toEqual(['Classics', 'Death & Co.']);
+    expect(not_found).toEqual(['Nope']);
+  });
+
   it('will not save a recipe that already exists', async () => {
-    mocked(queryOne).mockResolvedValue({ id: 1, name: 'Gimlet' });
+    mocked(queryAll).mockResolvedValue([{ id: 1, name: 'Gimlet', collection: 'Classics' }]);
     const outcome = await runBartenderTool(7, 'save_recipe', { name: 'gimlet', ingredients: ['2 oz Gin'], instructions: '', glass: '' });
     expect(outcome.isError).toBe(true);
     expect(execute).not.toHaveBeenCalled();
@@ -121,7 +176,7 @@ describe('runBartenderTool', () => {
     ['save_recipe', null],
     ['drop_tables', {}],
   ])('rejects bad input for %s', async (name, input) => {
-    mocked(queryOne).mockResolvedValue(null);
+    mocked(queryAll).mockResolvedValue([]);
     expect((await runBartenderTool(7, name, input)).isError).toBe(true);
     expect(execute).not.toHaveBeenCalled();
   });
@@ -202,7 +257,7 @@ describe('bartenderService.reply', () => {
       sql.includes('chat_messages') ? [{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'Evening!' }] : []
     );
     streamMock
-      .mockReturnValueOnce(fakeResponse([], [{ name: 'get_recipe_instructions', input: { recipe_name: 'x' } }]))
+      .mockReturnValueOnce(fakeResponse([], [{ name: 'get_recipes', input: { recipe_names: ['x'] } }]))
       .mockReturnValueOnce(fakeResponse(['ok']));
     await collect('next');
     const [first, second] = streamMock.mock.calls.map((call) => call[0]);
@@ -211,7 +266,7 @@ describe('bartenderService.reply', () => {
   });
 
   it('stops after a fixed number of tool rounds', async () => {
-    streamMock.mockImplementation(() => fakeResponse([], [{ name: 'get_recipe_instructions', input: { recipe_name: 'x' } }]));
+    streamMock.mockImplementation(() => fakeResponse([], [{ name: 'get_recipes', input: { recipe_names: ['x'] } }]));
     await expect(collect()).rejects.toThrow('went quiet');
     expect(streamMock).toHaveBeenCalledTimes(6);
     expect(clientQuery).not.toHaveBeenCalled();

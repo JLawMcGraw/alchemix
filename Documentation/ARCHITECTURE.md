@@ -753,7 +753,7 @@ All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the
 | File | Purpose |
 |------|---------|
 | `prompt.ts` | Instructions, and the user's bar and recipes as text |
-| `tools.ts` | What the bartender can do: look up instructions, add to the shopping list, log a drink, save a recipe, update taste notes |
+| `tools.ts` | What the bartender can do: look up amounts and methods, add to the shopping list, log a drink, save a recipe, update taste notes |
 | `chatHistory.ts` | Saved chat and taste notes |
 
 - **No search step.** Every recipe goes in the prompt, grouped by what is missing (`ShoppingListService`). Up to 1,500 are listed, closest to craftable first.
@@ -843,7 +843,7 @@ npm run dev:all          # Start frontend + backend
 npm run type-check       # TypeScript checks (all packages)
 
 # Testing
-cd api && npm test       # Backend tests (989)
+cd api && npm test       # Backend tests (1008)
 npm test                 # Frontend tests (476)
 cd packages/recipe-molecule && npm test  # Molecule tests (298)
 

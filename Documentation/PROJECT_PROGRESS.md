@@ -1,6 +1,6 @@
 # Project Development Progress
 
-Last updated: 2026-12-20 (Session 36)
+Last updated: 2026-12-21 (Session 37)
 
 ---
 
@@ -12,10 +12,10 @@ Last updated: 2026-12-20 (Session 36)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 989 tests (36 test files)
-- Frontend: 476 tests (21 test files)
+- Backend: 1008 tests (36 test files)
+- Frontend: 479 tests (21 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1763 tests**
+- **Total: 1785 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -33,6 +33,29 @@ Last updated: 2026-12-20 (Session 36)
 - Inventory Auto-Classification: **Complete** (9 categories with backfill)
 
 **PostgreSQL Migration**: **Complete** (Phase 1-5 done, Phase 6 Deploy pending)
+
+---
+
+## Recent Session (2026-12-21, Session 37): Cheaper Bartender, and Versions by Book
+
+### Changed
+- The bartender's recipe list leaves out amounts, which it looks up when needed. For a real
+  collection of 962 recipes the prompt went from 136,000 to 64,000 tokens.
+- Logging a drink or updating taste notes no longer means paying to cache the whole list again.
+- Recipes with the same name in different books are named with the book, "Negroni (Death & Co.)", in
+  chat, links and the dashboard note. Logging a drink asks which version if it isn't clear.
+
+### Fixed
+- Links in bartender replies opened whichever version of a drink loaded last.
+- On the dashboard, favoriting one version of a drink marked every version.
+
+### Evaluation (Sonnet 5.5, 963 recipes)
+22/22 passed, median answer 3.8s, $0.57 for the run.
+
+| | Before (estimated from token counts) | After |
+|---|---|---|
+| First message of a chat | about $0.34 | about $0.16 |
+| Later messages within 5 minutes | about $0.02 | about $0.01 to $0.02 |
 
 ---
 

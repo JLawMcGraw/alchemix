@@ -6,10 +6,11 @@
  */
 
 import type Anthropic from '@anthropic-ai/sdk';
-import { queryOne } from '../../database/db';
+import { queryAll } from '../../database/db';
 import { recipeService } from '../RecipeService';
 import { shoppingListService } from '../ShoppingListService';
 import { MAX_TASTE_NOTES_LENGTH, setTasteNotes } from './chatHistory';
+import { UNCATEGORIZED } from './prompt';
 
 /** Shown in the chat, and tells the app which data to refresh. */
 export interface BartenderAction {
@@ -41,9 +42,9 @@ function defineTool(
 
 export const BARTENDER_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   defineTool(
-    'get_recipe_instructions',
-    "Look up the saved method for a recipe in the user's collection. Use it before explaining how to make one.",
-    { recipe_name: text('Recipe name, exactly as listed') }
+    'get_recipes',
+    "Look up the amounts, glass and method for recipes in the user's collection. A name shared by several books returns every version.",
+    { recipe_names: textList('Recipe names, exactly as listed') }
   ),
   defineTool(
     'add_to_shopping_list',
@@ -87,27 +88,53 @@ function readTextList(input: Record<string, unknown>, key: string): string[] {
     .map((item) => item.trim());
 }
 
-async function findRecipe(userId: number, name: string) {
-  return queryOne<{ id: number; name: string; ingredients: string; instructions: string | null; glass: string | null }>(
-    `SELECT id, name, ingredients, instructions, glass FROM recipes
-     WHERE user_id = $1 AND LOWER(name) = LOWER($2) ORDER BY id LIMIT 1`,
-    [userId, name]
+interface FoundRecipe {
+  id: number;
+  name: string;
+  collection: string;
+  ingredients: string;
+  instructions: string | null;
+  glass: string | null;
+}
+
+/** Finds recipes by "Name", which can match several books, or by "Name (Book)". */
+async function findRecipes(userId: number, name: string): Promise<FoundRecipe[]> {
+  return queryAll<FoundRecipe>(
+    `SELECT * FROM (
+       SELECT r.id, r.name, COALESCE(c.name, $3) AS collection, r.ingredients, r.instructions, r.glass
+       FROM recipes r LEFT JOIN collections c ON c.id = r.collection_id
+       WHERE r.user_id = $1
+     ) found
+     WHERE TRANSLATE(LOWER($2), '‘’', '''''') IN (
+       TRANSLATE(LOWER(name), '‘’', ''''''),
+       TRANSLATE(LOWER(name || ' (' || collection || ')'), '‘’', '''''')
+     )
+     ORDER BY id LIMIT 10`,
+    [userId, name, UNCATEGORIZED]
   );
 }
+
+const fullName = (recipe: FoundRecipe) => `${recipe.name} (${recipe.collection})`;
 
 export async function runBartenderTool(userId: number, name: string, rawInput: unknown): Promise<ToolOutcome> {
   const input = (rawInput && typeof rawInput === 'object' ? rawInput : {}) as Record<string, unknown>;
 
   switch (name) {
-    case 'get_recipe_instructions': {
-      const recipe = await findRecipe(userId, readText(input, 'recipe_name'));
-      if (!recipe) return fail('No recipe with that name. Use the name exactly as listed.');
+    case 'get_recipes': {
+      const names = readTextList(input, 'recipe_names').slice(0, 10);
+      const found = await Promise.all(names.map((recipeName) => findRecipes(userId, recipeName)));
+      const recipes = [...new Map(found.flat().map((recipe) => [recipe.id, recipe])).values()];
+      if (recipes.length === 0) return fail('No recipe with that name. Use the name exactly as listed.');
       return {
         content: JSON.stringify({
-          name: recipe.name,
-          ingredients: recipe.ingredients,
-          glass: recipe.glass,
-          instructions: recipe.instructions || 'No instructions saved. Use general knowledge and say so.',
+          recipes: recipes.map((recipe) => ({
+            name: recipe.name,
+            book: recipe.collection,
+            ingredients: recipe.ingredients,
+            glass: recipe.glass,
+            instructions: recipe.instructions || 'No instructions saved. Use general knowledge and say so.',
+          })),
+          not_found: names.filter((_, index) => found[index].length === 0),
         }),
       };
     }
@@ -127,18 +154,24 @@ export async function runBartenderTool(userId: number, name: string, rawInput: u
     }
 
     case 'log_drink_made': {
-      const recipe = await findRecipe(userId, readText(input, 'recipe_name'));
+      const versions = await findRecipes(userId, readText(input, 'recipe_name'));
+      if (versions.length > 1) {
+        return fail(
+          `There are several versions: ${versions.map(fullName).join('; ')}. Use the full name if the chat makes clear which one they made. Otherwise ask.`
+        );
+      }
+      const [recipe] = versions;
       const result = recipe && (await recipeService.markMade(recipe.id, userId));
-      if (!recipe || !result) return fail('No recipe with that name. Use the name exactly as listed.');
+      if (!result) return fail('No recipe with that name. Use the name exactly as listed.');
       return {
-        content: `Logged. ${recipe.name} has been made ${result.times_made} time(s).`,
-        action: { type: 'recipe_made', label: `Logged ${recipe.name} as made` },
+        content: `Logged. ${fullName(recipe)} has been made ${result.times_made} time(s).`,
+        action: { type: 'recipe_made', label: `Logged ${fullName(recipe)} as made` },
       };
     }
 
     case 'save_recipe': {
       const recipeName = readText(input, 'name');
-      if (await findRecipe(userId, recipeName)) return fail('A recipe with that name is already in the collection.');
+      if ((await findRecipes(userId, recipeName)).length > 0) return fail('A recipe with that name is already in the collection.');
       const checked = await recipeService.sanitizeCreateInput(
         {
           name: recipeName,

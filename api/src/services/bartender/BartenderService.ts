@@ -11,7 +11,14 @@ import { logger } from '../../utils/logger';
 import { VALID_CATEGORIES } from '../InventoryService';
 import { shoppingListService } from '../ShoppingListService';
 import { getChat, getTasteNotes, saveExchange } from './chatHistory';
-import { BARTENDER_INSTRUCTIONS, buildCollectionPrompt, type BarData, type PromptBottle } from './prompt';
+import {
+  BARTENDER_INSTRUCTIONS,
+  buildCollectionPrompt,
+  buildTastePrompt,
+  labelRecipes,
+  type BarData,
+  type PromptBottle,
+} from './prompt';
 import { BARTENDER_TOOLS, runBartenderTool, type BartenderAction } from './tools';
 
 /**
@@ -115,9 +122,23 @@ function parseIngredients(value: string): string[] {
 }
 
 export async function loadBarData(userId: number): Promise<BarData> {
-  const [recipes, bottles, favorites, tasteNotes] = await Promise.all([
-    queryAll<{ name: string; ingredients: string; glass: string | null; times_made: number }>(
-      'SELECT name, ingredients, glass, times_made FROM recipes WHERE user_id = $1 ORDER BY id',
+  const [recipes, bottles, tasteNotes] = await Promise.all([
+    queryAll<{
+      id: number;
+      name: string;
+      collection: string | null;
+      ingredients: string;
+      times_made: number;
+      favorite: boolean;
+    }>(
+      `SELECT r.id, r.name, c.name AS collection, r.ingredients, r.times_made,
+              EXISTS (
+                SELECT 1 FROM favorites f
+                WHERE f.user_id = r.user_id
+                  AND (f.recipe_id = r.id OR (f.recipe_id IS NULL AND LOWER(f.recipe_name) = LOWER(r.name)))
+              ) AS favorite
+       FROM recipes r LEFT JOIN collections c ON c.id = r.collection_id
+       WHERE r.user_id = $1 ORDER BY r.id`,
       [userId]
     ),
     queryAll<PromptBottle>(
@@ -126,19 +147,19 @@ export async function loadBarData(userId: number): Promise<BarData> {
        FROM inventory_items WHERE user_id = $1 AND stock_number > 0 ORDER BY id`,
       [userId]
     ),
-    queryAll<{ recipe_name: string }>('SELECT recipe_name FROM favorites WHERE user_id = $1 ORDER BY id', [userId]),
     getTasteNotes(userId),
   ]);
 
   return {
     recipes: recipes.map((recipe) => ({
+      id: recipe.id,
       name: recipe.name,
+      collection: recipe.collection,
       ingredients: parseIngredients(recipe.ingredients),
-      glass: recipe.glass,
       timesMade: recipe.times_made,
+      favorite: recipe.favorite,
     })),
     bottles,
-    favorites: favorites.map((favorite) => favorite.recipe_name),
     tasteNotes,
   };
 }
@@ -162,6 +183,7 @@ class BartenderService {
       const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [
         { type: 'text', text: BARTENDER_INSTRUCTIONS },
         { type: 'text', text: buildCollectionPrompt(barData), cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: buildTastePrompt(barData) },
       ];
       const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
         ...trimHistory(history).map(({ role, content }) => ({ role, content })),
@@ -234,11 +256,15 @@ class BartenderService {
 
   /** A short suggestion for the dashboard, based on what the user can make now. */
   async getDashboardNote(userId: number, now: Date = new Date()): Promise<string> {
-    const { craftableRecipes, recommendations } = await shoppingListService.getSmartRecommendations(userId);
+    const [{ craftableRecipes, recommendations }, { recipes }] = await Promise.all([
+      shoppingListService.getSmartRecommendations(userId),
+      loadBarData(userId),
+    ]);
     if (craftableRecipes.length === 0 && recommendations.length === 0) return '';
 
     const month = now.toLocaleString('en-US', { month: 'long' });
-    const craftable = craftableRecipes.slice(0, 60).map((recipe) => recipe.name).join('; ');
+    const labels = labelRecipes(recipes);
+    const craftable = craftableRecipes.slice(0, 60).map(({ id, name }) => labels.get(id) ?? name).join('; ');
     const nextBottle = recommendations[0];
 
     try {

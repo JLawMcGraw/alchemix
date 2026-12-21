@@ -55,12 +55,14 @@ export default function AIPage() {
     sendMessageStream,
     clearChat,
     recipes,
+    collections,
     favorites,
     inventoryPagination,
     shoppingListStats,
     addFavorite,
     removeFavorite,
     fetchRecipes,
+    fetchCollections,
     fetchFavorites,
     fetchItems,
     fetchShoppingList,
@@ -86,11 +88,12 @@ export default function AIPage() {
   useEffect(() => {
     if (!isAuthenticated || isValidating) return;
     fetchRecipes().catch(console.error);
+    fetchCollections().catch(console.error);
     fetchFavorites().catch(console.error);
     fetchItems(1, 50, 'all').catch(console.error);
     fetchShoppingList().catch(console.error);
     loadChatAndNotes().catch(() => setErrorMessage("Couldn't load your last chat. Refresh to try again."));
-  }, [isAuthenticated, isValidating, fetchRecipes, fetchFavorites, fetchItems, fetchShoppingList, loadChatAndNotes]);
+  }, [isAuthenticated, isValidating, fetchRecipes, fetchCollections, fetchFavorites, fetchItems, fetchShoppingList, loadChatAndNotes]);
 
   useEffect(() => {
     // Scroll only the conversation, not the whole page
@@ -252,7 +255,7 @@ export default function AIPage() {
                         {message.role === 'user' ? (
                           message.content
                         ) : (
-                          <RecipeText text={message.content} recipes={recipes} onRecipeClick={setSelectedRecipe} />
+                          <RecipeText text={message.content} recipes={recipes} collections={collections} onRecipeClick={setSelectedRecipe} />
                         )}
                       </div>
                       <ActionList actions={message.actions} />
@@ -264,7 +267,7 @@ export default function AIPage() {
                     <div className={styles.messageAi} aria-live="polite">
                       {streamingMessage ? (
                         <div className={styles.messageText}>
-                          <RecipeText text={streamingMessage} recipes={recipes} onRecipeClick={setSelectedRecipe} />
+                          <RecipeText text={streamingMessage} recipes={recipes} collections={collections} onRecipeClick={setSelectedRecipe} />
                         </div>
                       ) : (
                         <ThinkingText />

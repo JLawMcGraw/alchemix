@@ -4,10 +4,24 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2026-12-21 - Measure Cost With Real Data, and Keep What Changes Out of the Cache
+
+The bartender's cost was first measured with 105 short classic recipes. A real collection of 962,
+mostly from books with long ingredient names, was 136,000 tokens (about 140 a recipe). Use
+`npm run eval -- --recipes=file.json` to test with a large collection.
+
+- The prompt lists ingredients without amounts. The model gets amounts from `get_recipes`.
+- Favorites, drinks made and taste notes come after the cached block, because the bartender changes
+  them mid-chat and each change would otherwise mean paying to cache every recipe again.
+- Different books have their own version of the same drink, so shared names are written
+  "Negroni (Death & Co.)". `labelRecipes`, `findRecipes` and `RecipeText` must agree on this format.
+
+---
+
 ## 2026-12-20 - Check the Size Before Building Search
 
 The bartender had hybrid keyword and vector search, three extra services and a 2,930-line
-service, all to choose 40 recipes. A recipe is about 25 to 50 tokens, so hundreds of them fit in
+service, all to choose 40 recipes. A recipe is about 60 to 140 tokens, so hundreds of them fit in
 a prompt, and prompt caching makes re-reading them cheap. Measure the data first. Search is worth
 adding back only if collections pass a few thousand recipes.
 

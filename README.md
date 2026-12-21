@@ -123,8 +123,8 @@ cd api && npm run build         # Backend build
 
 | Suite | Tests |
 |-------|-------|
-| Frontend | 476 |
-| Backend | 989 |
+| Frontend | 479 |
+| Backend | 1008 |
 | Recipe Molecule | 298 |
 | **Total** | **1,763** |
 
@@ -134,7 +134,7 @@ cd api && npm test                                # Backend
 cd packages/recipe-molecule && npm test           # Molecule
 ```
 
-`cd api && npm run eval` asks a running API 20 questions and checks the bartender's answers. It uses the Claude API, so each run costs a little money.
+`cd api && npm run eval` asks a running API 22 questions and checks the bartender's answers. It uses the Claude API, so each run costs a little money.
 
 ## Services
 

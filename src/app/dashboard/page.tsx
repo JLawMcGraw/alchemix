@@ -130,15 +130,16 @@ export default function DashboardPage() {
       : { picks: pickTonight(recipesArray, idsMissing(1)), picksAreCraftable: false };
   }, [recipesArray, missingById]);
 
-  // Helper to check if a recipe is favorited
-  const isRecipeFavorited = useCallback((recipe: Recipe) => {
-    return favoritesArray.some(f => f.recipe_id === recipe.id || f.recipe_name === recipe.name);
+  // Helper to find the favorite record for a recipe. Names are only a fallback,
+  // because different books can have a recipe with the same name.
+  const findFavoriteForRecipe = useCallback((recipe: Recipe) => {
+    return favoritesArray.find(f => (f.recipe_id ? f.recipe_id === recipe.id : f.recipe_name === recipe.name));
   }, [favoritesArray]);
 
-  // Helper to find the favorite record for a recipe
-  const findFavoriteForRecipe = useCallback((recipe: Recipe) => {
-    return favoritesArray.find(f => f.recipe_id === recipe.id || f.recipe_name === recipe.name);
-  }, [favoritesArray]);
+  // Helper to check if a recipe is favorited
+  const isRecipeFavorited = useCallback((recipe: Recipe) => {
+    return findFavoriteForRecipe(recipe) !== undefined;
+  }, [findFavoriteForRecipe]);
 
   // CSV Import handlers
   const handleCSVUpload = useCallback(async (file: File, collectionId?: number) => {
@@ -311,7 +312,7 @@ export default function DashboardPage() {
                   <InsightSkeleton />
                 ) : dashboardInsight ? (
                   <p className={styles.insightText}>
-                    <RecipeText text={dashboardInsight} recipes={recipesArray} onRecipeClick={setSelectedRecipe} />
+                    <RecipeText text={dashboardInsight} recipes={recipesArray} collections={collectionsArray} onRecipeClick={setSelectedRecipe} />
                   </p>
                 ) : (
                   <p className={styles.emptyState}>

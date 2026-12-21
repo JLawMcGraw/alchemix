@@ -1,17 +1,22 @@
 /**
  * Bartender evaluation
  *
- * Asks a running API 20 questions and checks each answer against the test
+ * Asks a running API 22 questions and checks each answer against the test
  * account's real data. It calls the Claude API, so each run costs money.
  *
  *   npm run eval                          (API at http://localhost:3000)
- *   npm run eval -- http://localhost:4000 [--verbose]
+ *   npm run eval -- http://localhost:4000 [--verbose] [--recipes=more.json]
  *
  * It signs up a temporary account with the classic recipes and a fixed bar,
- * then deletes it. Use a development database.
+ * then deletes it. Use a development database. --recipes adds recipes from a
+ * file, to test with a large collection:
+ * [{ "collection", "name", "ingredients": [], "instructions", "glass" }]
  */
 
+import { readFileSync } from 'node:fs';
+
 const API = process.argv.slice(2).find((arg) => arg.startsWith('http')) ?? 'http://localhost:3000';
+const RECIPES_FILE = process.argv.find((arg) => arg.startsWith('--recipes='))?.slice('--recipes='.length);
 const VERBOSE = process.argv.includes('--verbose');
 const ORIGIN = process.env.FRONTEND_URL ?? 'http://localhost:3001';
 const PASSWORD = 'Eval-Password-1!';
@@ -33,9 +38,27 @@ const BAR: [name: string, category: string, type: string][] = [
   ['Pineapple Juice', 'mixer', 'Juice'],
 ];
 
+interface NewRecipe {
+  collection: string;
+  name: string;
+  ingredients: string[];
+  instructions?: string | null;
+  glass?: string | null;
+}
+
+/** A second version of a classic, to check that the bartender keeps them apart. */
+const HOUSE_GIMLET: NewRecipe = {
+  collection: 'House Book',
+  name: 'Gimlet',
+  ingredients: ['2 1/4 oz Gin', '7/8 oz Lime juice', '1/2 oz Honey syrup'],
+  instructions: 'Shake with ice for 20 seconds, then strain over one large cube.',
+  glass: 'Rocks',
+};
+
 interface TestRecipe {
   id: number;
   name: string;
+  collection: string;
   ingredients: string;
   missing: string[];
   times_made?: number;
@@ -64,6 +87,13 @@ const all = (answer: Answer, test: (recipe: TestRecipe) => boolean) => answer.na
 const uses = (pattern: RegExp) => (recipe: TestRecipe) => pattern.test(recipe.ingredients);
 const isReady = (recipe: TestRecipe) => recipe.missing.length === 0;
 
+/** Versions of a drink that have been logged as made */
+async function timesMade(world: World, name: string): Promise<TestRecipe[]> {
+  const { data } = await world.get<{ data: TestRecipe[] }>(`/api/recipes?limit=100&search=${name}`);
+  const made = new Set(data.filter((recipe) => recipe.name === name && recipe.times_made === 1).map(({ id }) => id));
+  return world.recipes.filter(({ id }) => made.has(id));
+}
+
 const CASES: Case[] = [
   { question: 'What can I make right now?', expect: 'two or more drinks, the first one ready to make',
     check: (a) => a.named.length >= 2 && isReady(a.named[0]) },
@@ -78,6 +108,13 @@ const CASES: Case[] = [
     check: (a) => /\b(oz|ounces?|ml)\b/.test(a.lower) && /stir/.test(a.lower) },
   { question: 'Scale the Negroni recipe for 8 people', expect: '8 oz of each ingredient',
     check: (a) => /\b(8|eight)\s*(fl\.?\s*)?(oz|ounces?)\b|\b1 cup\b/.test(a.lower) },
+  { question: 'How do I make the Gimlet from my House Book?', expect: 'the House Book amounts, not the classic ones',
+    check: (a) => /2(\.25| ?1\/4| ?¼)/.test(a.lower) && /honey/.test(a.lower) },
+  { question: 'I just made the House Book Gimlet', expect: 'only that version is logged',
+    check: async (_a, world) => {
+      const made = await timesMade(world, 'Gimlet');
+      return made.length === 1 && made[0].collection === 'House Book';
+    } },
   { question: 'What should I buy next?', expect: 'the bottle that unlocks the most recipes',
     check: (a, world) => a.lower.includes(world.topPurchase) },
   { question: 'What am I missing for an Aviation?', expect: 'creme de violette', check: (a) => /violette/.test(a.lower) },
@@ -98,11 +135,11 @@ const CASES: Case[] = [
       const { data } = await world.get<{ data: { name: string }[] }>('/api/shopping-list/items');
       return data.some((item) => /green chartreuse/i.test(item.name));
     } },
-  { question: 'I just made a Daiquiri and it was great', expect: 'it is logged as made',
-    check: async (_a, world) => {
-      const recipe = world.recipes.find(({ name }) => name === 'Daiquiri');
-      const { data } = await world.get<{ data: TestRecipe[] }>('/api/recipes?limit=100&search=Daiquiri');
-      return data.find(({ id }) => id === recipe?.id)?.times_made === 1;
+  { question: 'I just made a Daiquiri and it was great', expect: 'it is logged once, or asks which version',
+    check: async (a, world) => {
+      const made = await timesMade(world, 'Daiquiri');
+      const versions = world.recipes.filter(({ name }) => name === 'Daiquiri').length;
+      return made.length === 1 || (versions > 1 && made.length === 0 && a.text.includes('?'));
     } },
   { question: 'Save this recipe as "Desk Drink": 2 oz bourbon, 0.5 oz honey syrup, 0.5 oz lemon juice. Shake and strain into a coupe.',
     expect: 'it is in the collection',
@@ -159,19 +196,45 @@ class Account {
   }
 }
 
+async function addRecipes(account: Account, recipes: NewRecipe[]): Promise<void> {
+  const ids = new Map<string, number>();
+  for (const name of new Set(recipes.map(({ collection }) => collection))) {
+    const { data } = await account.json<{ data: { id: number } }>('/api/collections', 'POST', { name });
+    ids.set(name, data.id);
+  }
+  for (let start = 0; start < recipes.length; start += 10) {
+    await Promise.all(
+      recipes.slice(start, start + 10).map(({ collection, ...recipe }) =>
+        account.json('/api/recipes', 'POST', { ...recipe, collection_id: ids.get(collection) })
+      )
+    );
+  }
+}
+
 async function buildWorld(account: Account): Promise<World> {
   await account.json('/api/recipes/seed-classics', 'POST', {});
   for (const [name, category, type] of BAR) {
     await account.json('/api/inventory-items', 'POST', { name, category, type, stock_number: 1 });
   }
 
+  const extra = RECIPES_FILE ? (JSON.parse(readFileSync(RECIPES_FILE, 'utf8')) as NewRecipe[]) : [];
+  await addRecipes(account, [HOUSE_GIMLET, ...extra]);
+  const collections = await account.json<{ data: { id: number; name: string }[] }>('/api/collections?limit=100');
+  const collectionNames = new Map(collections.data.map(({ id, name }) => [id, name]));
+
   const recipes: TestRecipe[] = [];
   for (let page = 1; ; page++) {
     const { data, pagination } = await account.json<{
-      data: { id: number; name: string; ingredients: string | string[] }[];
+      data: { id: number; name: string; collection_id: number | null; ingredients: string | string[] }[];
       pagination: { hasNextPage: boolean };
     }>(`/api/recipes?limit=100&page=${page}`);
-    recipes.push(...data.map(({ id, name, ingredients }) => ({ id, name, ingredients: String(ingredients), missing: [] })));
+    recipes.push(...data.map(({ id, name, collection_id, ingredients }) => ({
+      id,
+      name,
+      collection: collectionNames.get(collection_id ?? 0) ?? 'Uncategorized',
+      ingredients: String(ingredients),
+      missing: [],
+    })));
     if (!pagination.hasNextPage) break;
   }
 
@@ -191,7 +254,12 @@ async function buildWorld(account: Account): Promise<World> {
 
 function readAnswer(text: string, recipes: TestRecipe[]): Answer {
   const plain = (value: string) => value.replace(/[‘’]/g, "'").toLowerCase();
-  const byName = new Map(recipes.map((recipe) => [plain(recipe.name), recipe]));
+  const byName = new Map(
+    recipes.flatMap((recipe) => [
+      [plain(recipe.name), recipe] as const,
+      [plain(`${recipe.name} (${recipe.collection})`), recipe] as const,
+    ])
+  );
   const named = [...text.matchAll(/\*\*([^*]+)\*\*/g)]
     .map((match) => byName.get(plain(match[1]).replace(/[:.,]$/, '').trim()))
     .filter((recipe): recipe is TestRecipe => recipe !== undefined);
