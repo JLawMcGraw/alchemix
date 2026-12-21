@@ -25,12 +25,8 @@ export interface Config {
   DATABASE_URL: string;
 
   // Optional - AI Services
-  OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
 
-  // Optional - MemMachine
-  MEMMACHINE_API_URL?: string;
-  MEMMACHINE_ENABLED: boolean;
 
   // Optional - Frontend
   FRONTEND_URL?: string;
@@ -97,16 +93,11 @@ export function validateEnv(): Config {
   // ============ Optional Variables ============
 
   // AI Services
-  const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
   const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 
   if (!ANTHROPIC_API_KEY && NODE_ENV === 'production') {
     warnings.push('ANTHROPIC_API_KEY not set - AI bartender will be disabled');
   }
-
-  // MemMachine
-  const MEMMACHINE_API_URL = process.env.MEMMACHINE_API_URL;
-  const MEMMACHINE_ENABLED = process.env.MEMMACHINE_ENABLED === 'true';
 
   // Frontend URL - REQUIRED in production for CORS
   const FRONTEND_URL = process.env.FRONTEND_URL;
@@ -173,10 +164,7 @@ export function validateEnv(): Config {
     NODE_ENV,
     PORT,
     DATABASE_URL,
-    OPENAI_API_KEY,
     ANTHROPIC_API_KEY,
-    MEMMACHINE_API_URL,
-    MEMMACHINE_ENABLED,
     FRONTEND_URL,
     SMTP_HOST,
     SMTP_PORT,

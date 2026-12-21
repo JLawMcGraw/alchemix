@@ -106,6 +106,7 @@ export const createAuthSlice: StateCreator<
       // Clear chat history to prevent leaking to next user
       chatHistory: [],
       streamingMessage: null,
+      streamingActions: [],
       // Clear inventory and recipes
       inventoryItems: [],
       recipes: [],
@@ -119,7 +120,6 @@ export const createAuthSlice: StateCreator<
       nearMissRecipes: [],
       needFewRecipes: [],
       majorGapsRecipes: [],
-      dashboardGreeting: 'Ready for your next experiment?',
       dashboardInsight: '',
     });
 

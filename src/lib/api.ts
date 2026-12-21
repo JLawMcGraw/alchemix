@@ -19,6 +19,9 @@ import type {
   Collection,
   Favorite,
   ApiResponse,
+  BartenderAction,
+  ChatMessage,
+  IdentifiedBottle,
   ShoppingListResponse,
   ShoppingListStats,
   ShoppingListItem,
@@ -626,33 +629,13 @@ export const favoritesApi = {
 
 // AI API
 export const aiApi = {
-  async sendMessage(
-    message: string,
-    conversationHistory: { role: string; content: string }[]
-  ): Promise<string> {
-    const { data } = await apiClient.post<{ success: boolean; data: { message: string } }>('/api/messages', {
-      message,
-      history: Array.isArray(conversationHistory)
-        ? conversationHistory.map((entry) => ({
-            role: entry.role,
-            content: entry.content,
-          }))
-        : [],
-    });
-
-    return data.data.message;
-  },
-
   /**
-   * Stream a message to the AI bartender
-   * Uses Server-Sent Events for real-time response streaming
+   * Send a message and stream the reply (Server-Sent Events).
+   * Resolves when the reply is complete; rejects with a user-friendly message.
    */
   async sendMessageStream(
     message: string,
-    conversationHistory: { role: string; content: string }[],
-    onChunk: (text: string) => void,
-    onComplete: () => void,
-    onError: (error: string) => void
+    handlers: { onText: (text: string) => void; onAction: (action: BartenderAction) => void }
   ): Promise<void> {
     const csrfToken = getCSRFToken();
 
@@ -663,74 +646,75 @@ export const aiApi = {
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
       },
       credentials: 'include',
-      body: JSON.stringify({
-        message,
-        history: Array.isArray(conversationHistory)
-          ? conversationHistory.map((entry) => ({
-              role: entry.role,
-              content: entry.content,
-            }))
-          : [],
-      }),
+      body: JSON.stringify({ message }),
     });
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ error: 'Request failed' }));
-      onError(errorData.error || `HTTP ${response.status}`);
-      return;
-    }
-
-    if (!response.body) {
-      onError('No response body');
-      return;
+    if (!response.ok || !response.body) {
+      const errorData = await response.json().catch(() => null);
+      throw new Error(errorData?.error || "Couldn't reach the bartender. Please try again.");
     }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    let buffer = '';
 
     while (true) {
       const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
+      if (done) break;
 
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split('\n');
+      // Events end with a blank line and can be split across network chunks
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop() ?? '';
 
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const jsonStr = line.slice(6).trim();
-          if (jsonStr) {
-            try {
-              const data = JSON.parse(jsonStr);
-              if (data.error) {
-                onError(data.error);
-                return;
-              }
-              if (data.done) {
-                onComplete();
-                return;
-              }
-              if (data.text) {
-                onChunk(data.text);
-              }
-            } catch {
-              // Skip malformed JSON
-            }
-          }
-        }
+      for (const event of events) {
+        const data = JSON.parse(event.replace(/^data: /, ''));
+        if (data.error) throw new Error(data.error);
+        if (data.done) return;
+        if (data.text) handlers.onText(data.text);
+        if (data.action) handlers.onAction(data.action);
       }
     }
 
-    onComplete();
+    throw new Error('The connection dropped before the bartender finished. Please try again.');
   },
 
-  async getDashboardInsight(): Promise<{ greeting: string; insight: string }> {
-    const { data } = await apiClient.get<{ success: boolean; data: { greeting: string; insight: string } }>(
-      '/api/messages/dashboard-insight'
-    );
-
+  async getChat(): Promise<{ messages: ChatMessage[]; tasteNotes: string }> {
+    const { data } = await apiClient.get<{ data: { messages: ChatMessage[]; tasteNotes: string } }>('/api/messages/history');
     return data.data;
+  },
+
+  async clearChat(): Promise<void> {
+    await apiClient.delete('/api/messages/history');
+  },
+
+  async saveTasteNotes(notes: string): Promise<string> {
+    const { data } = await apiClient.put<{ data: { tasteNotes: string } }>('/api/messages/taste-notes', { notes });
+    return data.data.tasteNotes;
+  },
+
+  async getDashboardInsight(): Promise<string> {
+    const { data } = await apiClient.get<{ data: { insight: string } }>('/api/messages/dashboard-insight');
+    return data.data.insight;
+  },
+
+  /** Read a bottle's details from a photo of its label. */
+  async identifyBottle(photo: Blob): Promise<IdentifiedBottle> {
+    const formData = new FormData();
+    formData.append('image', photo, 'label.jpg');
+    const csrfToken = getCSRFToken();
+
+    const response = await fetch(`${API_BASE_URL}/api/messages/identify-bottle`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+      headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.data) {
+      throw new Error(result?.error || "Couldn't read that photo. Please try again.");
+    }
+    return result.data;
   },
 };
 

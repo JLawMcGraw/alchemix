@@ -16,7 +16,6 @@ export type {
   Recipe,
   Favorite,
   ChatMessage,
-  ChatSession,
   ShoppingListItem,
   ShoppingListSuggestion,
   ShoppingListStats,

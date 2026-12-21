@@ -226,44 +226,6 @@ describe('validateEnv', () => {
 
       expect(config.ANTHROPIC_API_KEY).toBe('sk-ant-test-key');
     });
-
-    it('should accept OPENAI_API_KEY', async () => {
-      process.env.OPENAI_API_KEY = 'sk-test-key';
-
-      const { validateEnv } = await import('./validateEnv');
-      const config = validateEnv();
-
-      expect(config.OPENAI_API_KEY).toBe('sk-test-key');
-    });
-  });
-
-  describe('MemMachine configuration', () => {
-    it('should accept MEMMACHINE_API_URL', async () => {
-      process.env.MEMMACHINE_API_URL = 'http://localhost:8080';
-
-      const { validateEnv } = await import('./validateEnv');
-      const config = validateEnv();
-
-      expect(config.MEMMACHINE_API_URL).toBe('http://localhost:8080');
-    });
-
-    it('should parse MEMMACHINE_ENABLED boolean', async () => {
-      process.env.MEMMACHINE_ENABLED = 'true';
-
-      const { validateEnv } = await import('./validateEnv');
-      const config = validateEnv();
-
-      expect(config.MEMMACHINE_ENABLED).toBe(true);
-    });
-
-    it('should default MEMMACHINE_ENABLED to false', async () => {
-      delete process.env.MEMMACHINE_ENABLED;
-
-      const { validateEnv } = await import('./validateEnv');
-      const config = validateEnv();
-
-      expect(config.MEMMACHINE_ENABLED).toBe(false);
-    });
   });
 
   describe('SMTP configuration', () => {

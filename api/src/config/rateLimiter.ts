@@ -98,41 +98,6 @@ export const authLimiter = rateLimit({
 });
 
 /**
- * AI Service Rate Limiter
- *
- * Applies to /api/messages route (AI bartender).
- * Stricter limits due to API cost.
- * Limit: 30 messages per hour per user.
- *
- * Use case: Control AI API costs and prevent abuse
- */
-export const aiLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 30, // 30 messages per hour
-  message: 'AI service rate limit exceeded.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInTest,
-  handler: (req: Request, res: Response) => {
-    const retryAfter = req.rateLimit?.resetTime
-      ? Math.ceil((req.rateLimit.resetTime.getTime() - Date.now()) / 1000)
-      : 3600;
-
-    res.status(429).json({
-      success: false,
-      error: 'AI service rate limit exceeded',
-      message: 'You have reached the maximum number of AI requests per hour',
-      retryAfter,
-    });
-  },
-  keyGenerator: (req) => {
-    // Always use user ID for AI rate limiting (requires auth)
-    const userId = req.user?.userId;
-    return userId ? `ai:${userId}` : `ai:${req.ip || 'unknown'}`;
-  },
-});
-
-/**
  * CSV Import Rate Limiter
  *
  * Applies to CSV import endpoints.

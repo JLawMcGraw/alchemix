@@ -107,7 +107,6 @@ CREATE TABLE IF NOT EXISTS collections (
 -- Stores user's cocktail recipe collection.
 --
 -- Ingredients are stored as JSON string for flexibility.
--- memmachine_uid tracks the recipe in MemMachine for semantic search.
 
 CREATE TABLE IF NOT EXISTS recipes (
   id SERIAL PRIMARY KEY,
@@ -120,9 +119,6 @@ CREATE TABLE IF NOT EXISTS recipes (
   instructions TEXT,
   glass TEXT,
   category TEXT,
-
-  -- MemMachine integration (semantic search)
-  memmachine_uid TEXT,
 
   -- Mark-as-made tracking (drives "haven't tried" filtering in the AI bartender)
   times_made INTEGER NOT NULL DEFAULT 0,
@@ -259,7 +255,6 @@ CREATE INDEX IF NOT EXISTS idx_inventory_items_category ON inventory_items(categ
 CREATE INDEX IF NOT EXISTS idx_collections_user_id ON collections(user_id);
 CREATE INDEX IF NOT EXISTS idx_recipes_user_id ON recipes(user_id);
 CREATE INDEX IF NOT EXISTS idx_recipes_collection_id ON recipes(collection_id);
-CREATE INDEX IF NOT EXISTS idx_recipes_memmachine_uid ON recipes(memmachine_uid);
 CREATE INDEX IF NOT EXISTS idx_favorites_user_id ON favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_favorites_recipe_id ON favorites(recipe_id);
 CREATE INDEX IF NOT EXISTS idx_shopping_list_items_user_id ON shopping_list_items(user_id);
@@ -285,3 +280,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_favorites_user_recipe ON favorites(user_id
 
 -- Password change tracking (read by login and /auth/me)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP;
+
+-- What the bartender remembers about the user's taste (user-editable)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS taste_notes TEXT;
+
+-- ============================================================================
+-- CHAT MESSAGES TABLE
+-- ============================================================================
+-- The user's current conversation with the bartender. "New Chat" deletes it.
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  content TEXT NOT NULL,
+  actions JSONB NOT NULL DEFAULT '[]',  -- things the bartender did, e.g. "Added Campari"
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id ON chat_messages(user_id, id);

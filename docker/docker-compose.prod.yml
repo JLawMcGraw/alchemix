@@ -15,37 +15,11 @@
 #
 # Environment Variables Required:
 # - JWT_SECRET: 32+ character secret for JWT tokens
-# - GEMINI_API_KEY: API key for AI bartender
-# - NEO4J_PASSWORD: Password for Neo4j database
+# - ANTHROPIC_API_KEY: API key for AI bartender
 # - POSTGRES_PASSWORD: Password for PostgreSQL
 # =============================================================================
 
 services:
-  # ===========================================================================
-  # Neo4j Graph Database (MemMachine backend)
-  # ===========================================================================
-  neo4j:
-    restart: always
-    environment:
-      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
-      - NEO4J_dbms_memory_heap_max__size=1500m
-      - NEO4J_dbms_memory_pagecache_size=512m
-    # Production: Only expose to internal network
-    ports: []
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '1'
-          memory: 1G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   # ===========================================================================
   # PostgreSQL Database
   # ===========================================================================
@@ -70,28 +44,6 @@ services:
         max-file: "3"
 
   # ===========================================================================
-  # MemMachine Vector Search Service
-  # ===========================================================================
-  memmachine:
-    restart: always
-    # Production: Only expose to localhost
-    ports:
-      - "127.0.0.1:8080:8080"
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
-        reservations:
-          cpus: '1'
-          memory: 1G
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # ===========================================================================
   # AlcheMix API Backend
   # ===========================================================================
   api:
@@ -104,9 +56,7 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - JWT_SECRET=${JWT_SECRET}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - MEMMACHINE_API_URL=http://memmachine:8080
-      - MEMMACHINE_ENABLED=false
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3001}
     # Production: Only expose to localhost (use reverse proxy)
     ports:
@@ -134,8 +84,6 @@ services:
         max-file: "3"
     depends_on:
       postgres:
-        condition: service_healthy
-      memmachine:
         condition: service_healthy
 
   # ===========================================================================

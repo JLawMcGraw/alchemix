@@ -30,7 +30,9 @@ vi.mock('./api', () => ({
     remove: vi.fn(),
   },
   aiApi: {
-    sendMessage: vi.fn(),
+    sendMessageStream: vi.fn(),
+    getChat: vi.fn(),
+    clearChat: vi.fn(),
   },
   shoppingListApi: {
     getItems: vi.fn(),
@@ -39,15 +41,6 @@ vi.mock('./api', () => ({
     removeItem: vi.fn(),
     clearChecked: vi.fn(),
   },
-}));
-
-// Mock aiPersona
-vi.mock('./aiPersona', () => ({
-  parseAIResponse: vi.fn((text: string) => ({
-    explanation: text,
-    recommendations: [],
-    state: null,
-  })),
 }));
 
 describe('Zustand Store', () => {
@@ -518,69 +511,57 @@ describe('Zustand Store', () => {
   });
 
   describe('AI Chat Actions', () => {
-    describe('sendMessage', () => {
-      it('should send message and update chat history', async () => {
-        const { aiApi } = await import('./api');
-        const aiResponse = 'You can make a Martini!';
+    const earlier = [{ role: 'user' as const, content: 'Hello' }, { role: 'assistant' as const, content: 'Hi!' }];
+    const action = { type: 'shopping_list' as const, label: 'Added Campari' };
 
-        (aiApi.sendMessage as any).mockResolvedValue(aiResponse);
+    beforeEach(() => useStore.setState({ chatHistory: earlier, streamingMessage: null, streamingActions: [] }));
 
-        useStore.setState({
-          inventoryItems: [{ id: 1, name: 'Gin', category: 'spirit' }] as InventoryItem[],
-          recipes: [{ id: 1, name: 'Martini' }] as Recipe[],
-          favorites: [],
-          chatHistory: [],
-        });
-
-        const userMessage = 'What can I make?';
-        const response = await useStore.getState().sendMessage(userMessage);
-
-        expect(response).toBe(aiResponse);
-
-        const state = useStore.getState();
-        expect(state.chatHistory).toHaveLength(2);
-        expect(state.chatHistory[0]).toEqual(
-          expect.objectContaining({ role: 'user', content: userMessage })
-        );
-        expect(state.chatHistory[1]).toEqual(
-          expect.objectContaining({ role: 'assistant', content: aiResponse })
-        );
+    it('streams a reply into the chat and returns the actions taken', async () => {
+      const { aiApi } = await import('./api');
+      const seen: (string | null)[] = [];
+      (aiApi.sendMessageStream as any).mockImplementation(async (_message: string, handlers: any) => {
+        handlers.onText('Try a ');
+        seen.push(useStore.getState().streamingMessage);
+        handlers.onAction(action);
+        handlers.onText('Negroni');
       });
 
-      it('should append to existing chat history', async () => {
-        const { aiApi } = await import('./api');
-        const aiResponse = 'Sure, here is the recipe!';
+      const actions = await useStore.getState().sendMessageStream('What can I make?');
 
-        (aiApi.sendMessage as any).mockResolvedValue(aiResponse);
-
-        useStore.setState({
-          chatHistory: [
-            { role: 'user', content: 'Hello' },
-            { role: 'assistant', content: 'Hi there!' },
-          ],
-        });
-
-        await useStore.getState().sendMessage('Can you give me a recipe?');
-
-        const state = useStore.getState();
-        expect(state.chatHistory).toHaveLength(4);
-      });
+      const state = useStore.getState();
+      expect(seen).toEqual(['Try a ']);
+      expect(actions).toEqual([action]);
+      expect(state.chatHistory.slice(2)).toEqual([
+        expect.objectContaining({ role: 'user', content: 'What can I make?' }),
+        expect.objectContaining({ role: 'assistant', content: 'Try a Negroni', actions: [action] }),
+      ]);
+      expect(state.streamingMessage).toBeNull();
     });
 
-    describe('clearChat', () => {
-      it('should clear chat history', () => {
-        useStore.setState({
-          chatHistory: [
-            { role: 'user', content: 'Hello' },
-            { role: 'assistant', content: 'Hi!' },
-          ],
-        });
+    it('removes the message and passes on the error when a reply fails', async () => {
+      const { aiApi } = await import('./api');
+      (aiApi.sendMessageStream as any).mockRejectedValue(new Error('The bartender is swamped'));
 
-        useStore.getState().clearChat();
+      await expect(useStore.getState().sendMessageStream('Hi')).rejects.toThrow('swamped');
 
-        const state = useStore.getState();
-        expect(state.chatHistory).toEqual([]);
-      });
+      expect(useStore.getState().chatHistory).toEqual(earlier);
+      expect(useStore.getState().streamingMessage).toBeNull();
+    });
+
+    it('loads the saved chat', async () => {
+      const { aiApi } = await import('./api');
+      (aiApi.getChat as any).mockResolvedValue({ messages: [earlier[0]], tasteNotes: 'No licorice' });
+      expect(await useStore.getState().loadChat()).toBe('No licorice');
+      expect(useStore.getState().chatHistory).toEqual([earlier[0]]);
+    });
+
+    it('only clears the chat once the server has', async () => {
+      const { aiApi } = await import('./api');
+      (aiApi.clearChat as any).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+      await expect(useStore.getState().clearChat()).rejects.toThrow('offline');
+      expect(useStore.getState().chatHistory).toEqual(earlier);
+      await useStore.getState().clearChat();
+      expect(useStore.getState().chatHistory).toEqual([]);
     });
   });
 

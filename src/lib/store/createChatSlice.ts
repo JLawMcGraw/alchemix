@@ -5,6 +5,7 @@
 
 import { StateCreator } from 'zustand';
 import type {
+  BartenderAction,
   ChatMessage,
   ShoppingListSuggestion,
   ShoppingListStats,
@@ -31,7 +32,9 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export interface ChatSlice {
   // State
   chatHistory: ChatMessage[];
-  streamingMessage: string | null; // Current streaming message content
+  /** Reply text so far, or null when the bartender isn't replying */
+  streamingMessage: string | null;
+  streamingActions: BartenderAction[];
   shoppingListSuggestions: ShoppingListSuggestion[];
   shoppingListStats: ShoppingListStats | null;
   shoppingListItems: ShoppingListItem[];
@@ -39,15 +42,16 @@ export interface ChatSlice {
   nearMissRecipes: NearMissRecipe[];
   needFewRecipes: NeedFewRecipe[];
   majorGapsRecipes: MajorGapsRecipe[];
-  dashboardGreeting: string;
   dashboardInsight: string;
   isLoadingShoppingList: boolean;
   isDashboardInsightLoading: boolean;
 
   // Actions
-  sendMessage: (message: string) => Promise<string>;
-  sendMessageStream: (message: string) => Promise<void>;
-  clearChat: () => void;
+  /** Loads the saved conversation and returns the bartender's taste notes */
+  loadChat: () => Promise<string>;
+  /** Resolves with the actions the bartender took */
+  sendMessageStream: (message: string) => Promise<BartenderAction[]>;
+  clearChat: () => Promise<void>;
   fetchShoppingList: () => Promise<void>;
   fetchDashboardInsight: () => Promise<void>;
   // Shopping List Items CRUD
@@ -67,6 +71,7 @@ export const createChatSlice: StateCreator<
   // Initial State
   chatHistory: [],
   streamingMessage: null,
+  streamingActions: [],
   shoppingListSuggestions: [],
   shoppingListStats: null,
   shoppingListItems: [],
@@ -74,108 +79,58 @@ export const createChatSlice: StateCreator<
   nearMissRecipes: [],
   needFewRecipes: [],
   majorGapsRecipes: [],
-  dashboardGreeting: 'Ready for your next experiment?',
   dashboardInsight: '',
   isLoadingShoppingList: false,
   isDashboardInsightLoading: false,
 
   // Actions
-  sendMessage: async (message) => {
-    try {
-      // Add user message to history with timestamp
-      const userMessage: ChatMessage = {
-        role: 'user',
-        content: message,
-        timestamp: new Date().toISOString()
-      };
-      const historyWithUser = [...get().chatHistory, userMessage];
-      set({ chatHistory: historyWithUser });
-
-      // Get AI response (backend builds the system prompt from database)
-      const response = await aiApi.sendMessage(
-        message,
-        historyWithUser,
-      );
-
-      // Add AI response to history with timestamp
-      const aiMessage: ChatMessage = {
-        role: 'assistant',
-        content: response,
-        timestamp: new Date().toISOString()
-      };
-      set((state) => ({
-        chatHistory: [...state.chatHistory, aiMessage],
-      }));
-
-      return response;
-    } catch (error) {
-      // Re-throw the original error for upstream handling
-      throw error;
-    }
+  loadChat: async () => {
+    const { messages, tasteNotes } = await aiApi.getChat();
+    // Don't replace the conversation while a reply is coming in
+    if (get().streamingMessage === null) set({ chatHistory: messages });
+    return tasteNotes;
   },
 
   sendMessageStream: async (message) => {
-    try {
-      // Add user message to history with timestamp
-      const userMessage: ChatMessage = {
-        role: 'user',
-        content: message,
-        timestamp: new Date().toISOString()
-      };
-      const historyWithUser = [...get().chatHistory, userMessage];
-      set({ chatHistory: historyWithUser, streamingMessage: '' });
+    const previousHistory = get().chatHistory;
+    const now = () => new Date().toISOString();
+    set({
+      chatHistory: [...previousHistory, { role: 'user', content: message, timestamp: now() }],
+      streamingMessage: '',
+      streamingActions: [],
+    });
 
-      // Stream AI response
-      await aiApi.sendMessageStream(
-        message,
-        historyWithUser,
-        // onChunk - append text to streaming message
-        (text) => {
-          set((state) => ({
-            streamingMessage: (state.streamingMessage || '') + text
-          }));
-        },
-        // onComplete - move streaming message to history
-        () => {
-          const finalMessage = get().streamingMessage || '';
-          const aiMessage: ChatMessage = {
-            role: 'assistant',
-            content: finalMessage,
-            timestamp: new Date().toISOString()
-          };
-          set((state) => ({
-            chatHistory: [...state.chatHistory, aiMessage],
-            streamingMessage: null
-          }));
-        },
-        // onError
-        (error) => {
-          console.error('Streaming error:', error);
-          set({ streamingMessage: null });
-          throw new Error(error);
-        }
-      );
+    try {
+      await aiApi.sendMessageStream(message, {
+        onText: (text) => set((state) => ({ streamingMessage: (state.streamingMessage ?? '') + text })),
+        onAction: (action) => set((state) => ({ streamingActions: [...state.streamingActions, action] })),
+      });
+      const { streamingMessage, streamingActions: actions } = get();
+      set((state) => ({
+        chatHistory: [
+          ...state.chatHistory,
+          { role: 'assistant', content: streamingMessage ?? '', actions, timestamp: now() },
+        ],
+      }));
+      return actions;
     } catch (error) {
-      set({ streamingMessage: null });
+      // The server doesn't save a failed exchange, so don't show it as sent
+      set({ chatHistory: previousHistory });
       throw error;
+    } finally {
+      set({ streamingMessage: null, streamingActions: [] });
     }
   },
 
-  clearChat: () => {
-    set({ chatHistory: [], streamingMessage: null });
+  clearChat: async () => {
+    await aiApi.clearChat();
+    set({ chatHistory: [], streamingMessage: null, streamingActions: [] });
   },
 
   fetchShoppingList: async () => {
     try {
-      set({
-        isLoadingShoppingList: true,
-        shoppingListSuggestions: [],
-        shoppingListStats: null,
-        craftableRecipes: [],
-        nearMissRecipes: [],
-        needFewRecipes: [],
-        majorGapsRecipes: [],
-      });
+      // Keep showing the current results until the new ones arrive
+      set({ isLoadingShoppingList: true });
       const response = await shoppingListApi.getSmart();
       set({
         shoppingListSuggestions: response.data,
@@ -195,15 +150,9 @@ export const createChatSlice: StateCreator<
   fetchDashboardInsight: async () => {
     try {
       set({ isDashboardInsightLoading: true });
-      const response = await aiApi.getDashboardInsight();
-      set({
-        dashboardGreeting: response.greeting,
-        dashboardInsight: response.insight,
-        isDashboardInsightLoading: false,
-      });
+      set({ dashboardInsight: await aiApi.getDashboardInsight(), isDashboardInsightLoading: false });
     } catch (error) {
       console.error('Failed to fetch dashboard insight:', error);
-      // Keep default greeting on error
       set({ isDashboardInsightLoading: false });
     }
   },

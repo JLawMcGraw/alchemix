@@ -69,7 +69,6 @@ export interface RecipeRow {
   category: string | null;
   spirit_type: string | null;
   formula: string | null;
-  memmachine_uid: string | null;
   created_at: string;
 }
 

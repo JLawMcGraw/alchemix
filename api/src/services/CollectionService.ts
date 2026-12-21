@@ -10,7 +10,6 @@
 
 import { queryOne, queryAll, execute } from '../database/db';
 import { sanitizeString } from '../utils/inputValidator';
-import { memoryService } from './MemoryService';
 import { logger } from '../utils/logger';
 
 /**
@@ -181,14 +180,6 @@ export class CollectionService {
     );
 
     const collection = result.rows[0] as Collection;
-
-    // Store in MemMachine (fire-and-forget)
-    memoryService.storeUserCollection(userId, {
-      name: sanitizedName,
-      description: sanitizedDescription || undefined,
-    }).catch(err => {
-      logger.warn('Failed to store collection in MemMachine (non-critical)', { error: err.message });
-    });
 
     return collection;
   }

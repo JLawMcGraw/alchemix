@@ -15,7 +15,6 @@ import { UserRow } from '../../types';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { generateCSRFToken, getAuthCookieOptions, getCSRFCookieOptions, getClearCookieOptions } from './utils';
 import { logger } from '../../utils/logger';
-import { recipeService } from '../../services/RecipeService';
 
 const router = Router();
 
@@ -103,22 +102,6 @@ router.post('/login', asyncHandler(async (req: Request, res: Response) => {
 
   // Set CSRF token in a separate non-httpOnly cookie
   res.cookie('csrf_token', csrfToken, getCSRFCookieOptions());
-
-  // Background: Full MemMachine sync (clear + upload) to prevent duplicates
-  recipeService.syncMemMachine(user.id).then(stats => {
-    if (stats.uploaded > 0) {
-      logger.info('Login sync: synced recipes to MemMachine', {
-        userId: user.id,
-        uploaded: stats.uploaded,
-        failed: stats.failed
-      });
-    }
-  }).catch(err => {
-    logger.error('Login sync: failed to sync recipes to MemMachine', {
-      userId: user.id,
-      error: err instanceof Error ? err.message : 'Unknown error'
-    });
-  });
 
   res.json({
     success: true,

@@ -564,52 +564,43 @@ describe('API Client', () => {
     });
   });
 
-  describe('aiApi', () => {
-    it('should send a message and return response', async () => {
-      const message = 'What cocktails can I make?';
-      const conversationHistory = [
-        { role: 'user', content: 'Hello' },
-        { role: 'assistant', content: 'Hi there!' },
-      ];
-
-      const mockResponse = {
-        data: {
-          success: true,
-          data: {
-            message: 'You can make a Martini!',
-          },
+  describe('aiApi.sendMessageStream', () => {
+    const stream = async (...chunks: string[]) => {
+      const encoder = new TextEncoder();
+      const body = new ReadableStream({
+        start(controller) {
+          chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
+          controller.close();
         },
-      };
-
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
-
-      const result = await aiApi.sendMessage(message, conversationHistory);
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/messages', {
-        message,
-        history: conversationHistory,
       });
-      expect(result).toBe('You can make a Martini!');
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+      const received: unknown[] = [];
+      await aiApi.sendMessageStream('hi', {
+        onText: (text) => received.push(text),
+        onAction: (action) => received.push(action),
+      });
+      return received;
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
     });
 
-    it('should handle empty conversation history', async () => {
-      const message = 'Hello';
-      const conversationHistory: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+    it('keeps text that is split across network chunks', async () => {
+      const received = await stream('data: {"text":"Try a "}\n\ndata: {"te', 'xt":"Daiquiri"}\n', '\ndata: {"done":true}\n\n');
+      expect(received.join('')).toBe('Try a Daiquiri');
+    });
 
-      const mockResponse = {
-        data: {
-          success: true,
-          data: {
-            message: 'Hello! How can I help?',
-          },
-        },
-      };
+    it('passes on actions', async () => {
+      const action = { type: 'shopping_list', label: 'Added Campari' };
+      expect(await stream(`data: ${JSON.stringify({ action })}\n\ndata: {"done":true}\n\n`)).toEqual([action]);
+    });
 
-      mockAxiosInstance.post.mockResolvedValue(mockResponse);
+    it('reports errors sent mid-reply', async () => {
+      await expect(stream('data: {"text":"Try"}\n\n', 'data: {"error":"The bartender is swamped"}\n\n')).rejects.toThrow('swamped');
+    });
 
-      const result = await aiApi.sendMessage(message, conversationHistory);
-
-      expect(result).toBe('Hello! How can I help?');
+    it('reports a dropped connection', async () => {
+      await expect(stream('data: {"text":"Try"}\n\n')).rejects.toThrow('connection dropped');
     });
   });
 

@@ -3,29 +3,12 @@
  *
  * Business logic for user's cocktail recipe collection.
  * Extracted from routes/recipes.ts for testability and reusability.
- *
- * @version 1.1.0 - Added dependency injection for testability
- * @date December 2025
  */
 
 import { queryOne, queryAll, execute, transaction } from '../database/db';
 import { sanitizeString } from '../utils/inputValidator';
 import { Recipe } from '../types';
-import { memoryService as defaultMemoryService } from './MemoryService';
 import { logger } from '../utils/logger';
-
-/**
- * MemoryService interface for dependency injection
- */
-export interface IMemoryService {
-  isEnabled(): boolean;
-  storeUserRecipe(userId: number, recipe: { name: string; ingredients: string[] | string; instructions?: string; glass?: string; category?: string }): Promise<string | null>;
-  storeUserRecipesBatch(userId: number, recipes: Array<{ name: string; ingredients: string[] | string; instructions?: string; glass?: string; category?: string }>): Promise<{ success: number; failed: number; uidResults: Array<{ name: string; uid: string | null }> }>;
-  deleteUserRecipe(userId: number, recipeName: string): Promise<void>;
-  deleteUserRecipeByUid(userId: number, uid: string, recipeName?: string): Promise<boolean>;
-  deleteUserRecipesBatch(userId: number, uids: string[]): Promise<{ success: number; failed: number }>;
-  deleteAllRecipeMemories(userId: number): Promise<boolean>;
-}
 
 /**
  * Pagination options
@@ -134,16 +117,6 @@ export interface ImportResult {
 }
 
 /**
- * Sync stats
- */
-export interface SyncStats {
-  cleared: boolean;
-  recipesInDB: number;
-  uploaded: number;
-  failed: number;
-}
-
-/**
  * Bulk move result
  */
 export interface BulkMoveResult {
@@ -156,19 +129,8 @@ export interface BulkMoveResult {
  * Recipe Service
  *
  * Handles all recipe business logic independent of HTTP layer.
- * Supports dependency injection for testability.
  */
 export class RecipeService {
-  private memoryService: IMemoryService;
-
-  /**
-   * Create a RecipeService instance
-   * @param memService - MemoryService instance (defaults to production memoryService)
-   */
-  constructor(memService?: IMemoryService) {
-    this.memoryService = memService || defaultMemoryService;
-  }
-
   /**
    * Get paginated recipes for a user with optional search/filter
    */
@@ -393,13 +355,7 @@ export class RecipeService {
       data.category
     ]);
 
-    const recipe = result.rows[0] as Recipe;
-    const recipeId = recipe.id!;
-
-    // Store in MemMachine (fire-and-forget)
-    this.storeInMemMachine(userId, recipeId, data);
-
-    return this.parseRecipeIngredients(recipe);
+    return this.parseRecipeIngredients(result.rows[0] as Recipe);
   }
 
   /**
@@ -503,8 +459,8 @@ export class RecipeService {
    * Delete a single recipe
    */
   async delete(recipeId: number, userId: number): Promise<{ success: boolean; error?: string }> {
-    const recipe = await queryOne<{ id: number; name: string; memmachine_uid: string | null }>(
-      'SELECT id, name, memmachine_uid FROM recipes WHERE id = $1 AND user_id = $2',
+    const recipe = await queryOne<{ id: number }>(
+      'SELECT id FROM recipes WHERE id = $1 AND user_id = $2',
       [recipeId, userId]
     );
 
@@ -515,15 +471,6 @@ export class RecipeService {
     // Delete from database
     await execute('DELETE FROM recipes WHERE id = $1', [recipeId]);
 
-    // Delete from MemMachine
-    if (recipe.memmachine_uid) {
-      this.memoryService.deleteUserRecipeByUid(userId, recipe.memmachine_uid, recipe.name).catch(err => {
-        logger.error('Failed to delete recipe from MemMachine', { error: err instanceof Error ? err.message : 'Unknown error' });
-      });
-    } else {
-      this.memoryService.deleteUserRecipe(userId, recipe.name);
-    }
-
     return { success: true };
   }
 
@@ -532,9 +479,6 @@ export class RecipeService {
    */
   async deleteAll(userId: number): Promise<number> {
     const result = await execute('DELETE FROM recipes WHERE user_id = $1', [userId]);
-
-    // Trigger auto-sync in background
-    this.autoSyncMemMachine(userId, 'delete all recipes');
 
     return result.rowCount ?? 0;
   }
@@ -546,31 +490,12 @@ export class RecipeService {
     // Build parameterized query for bulk delete
     const placeholders = ids.map((_, i) => `$${i + 2}`).join(', ');
 
-    // Get UIDs before deletion
-    const recipesToDelete = await queryAll<{ memmachine_uid: string }>(`
-      SELECT memmachine_uid FROM recipes
-      WHERE user_id = $1 AND id IN (${placeholders}) AND memmachine_uid IS NOT NULL
-    `, [userId, ...ids]);
-
-    const uidsToDelete = recipesToDelete.map(r => r.memmachine_uid).filter(Boolean);
-
     // Delete from database
     const result = await execute(`
       DELETE FROM recipes WHERE user_id = $1 AND id IN (${placeholders})
     `, [userId, ...ids]);
 
-    const deletedCount = result.rowCount ?? 0;
-
-    // Handle MemMachine cleanup
-    if (deletedCount >= 10) {
-      this.autoSyncMemMachine(userId, `bulk delete ${deletedCount} recipes`);
-    } else if (uidsToDelete.length > 0) {
-      this.memoryService.deleteUserRecipesBatch(userId, uidsToDelete).catch(err => {
-        logger.error('Failed to batch delete recipes from MemMachine', { error: err instanceof Error ? err.message : 'Unknown error' });
-      });
-    }
-
-    return deletedCount;
+    return result.rowCount ?? 0;
   }
 
   /**
@@ -626,14 +551,6 @@ export class RecipeService {
   async importFromCSV(userId: number, records: Record<string, unknown>[], collectionId: number | null): Promise<ImportResult> {
     let imported = 0;
     const errors: Array<{ row: number; error: string }> = [];
-    const recipesForMemMachine: Array<{
-      id: number;
-      name: string;
-      ingredients: string[];
-      instructions: string | null;
-      glass: string | null;
-      category: string | null;
-    }> = [];
     const validatedRecipes: Array<{
       rowNumber: number;
       name: string;
@@ -693,14 +610,6 @@ export class RecipeService {
             ]);
             const recipeId = result.rows[0].id as number;
             imported++;
-            recipesForMemMachine.push({
-              id: recipeId,
-              name: recipe.name,
-              ingredients: recipe.ingredients,
-              instructions: recipe.instructions,
-              glass: recipe.glass,
-              category: recipe.category,
-            });
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to import row';
             errors.push({ row: recipe.rowNumber, error: message });
@@ -709,135 +618,7 @@ export class RecipeService {
       });
     }
 
-    // Batch upload to MemMachine
-    if (recipesForMemMachine.length > 0) {
-      this.batchStoreInMemMachine(userId, recipesForMemMachine);
-    }
-
     return { imported, failed: errors.length, errors };
-  }
-
-  /**
-   * Sync MemMachine with database
-   */
-  async syncMemMachine(userId: number): Promise<SyncStats> {
-    if (!this.memoryService.isEnabled()) {
-      return { cleared: true, recipesInDB: 0, uploaded: 0, failed: 0 };
-    }
-
-    // Clear MemMachine
-    const cleared = await this.memoryService.deleteAllRecipeMemories(userId);
-
-    if (!cleared) {
-      throw new Error('Failed to clear MemMachine memories');
-    }
-
-    // Fetch recipes
-    const recipes = await queryAll<{ name: string; ingredients: string; instructions: string | null; glass: string | null; category: string | null }>(`
-      SELECT name, ingredients, instructions, glass, category
-      FROM recipes WHERE user_id = $1 ORDER BY created_at DESC
-    `, [userId]);
-
-    if (recipes.length === 0) {
-      return { cleared: true, recipesInDB: 0, uploaded: 0, failed: 0 };
-    }
-
-    // Upload recipes
-    const recipesForUpload = recipes.map(recipe => ({
-      name: recipe.name,
-      ingredients: this.safeParseJSON(recipe.ingredients),
-      instructions: recipe.instructions || undefined,
-      glass: recipe.glass || undefined,
-      category: recipe.category || undefined,
-    }));
-
-    const uploadResult = await this.memoryService.storeUserRecipesBatch(userId, recipesForUpload);
-
-    return {
-      cleared: true,
-      recipesInDB: recipes.length,
-      uploaded: uploadResult.success,
-      failed: uploadResult.failed
-    };
-  }
-
-  /**
-   * Clear all MemMachine memories for user
-   */
-  async clearMemMachine(userId: number): Promise<boolean> {
-    return this.memoryService.deleteAllRecipeMemories(userId);
-  }
-
-  /**
-   * Sync recipes missing from MemMachine (resilience check)
-   *
-   * Called on login to catch any recipes that failed to upload.
-   * Only uploads recipes that don't have a memmachine_uid.
-   *
-   * @param userId - The user ID to sync
-   * @returns Object with sync stats
-   */
-  async syncMissingToMemMachine(userId: number): Promise<{ synced: number; failed: number; total: number }> {
-    // Find recipes without memmachine_uid
-    const missingRecipes = await queryAll<{
-      id: number;
-      name: string;
-      ingredients: string;
-      instructions: string | null;
-      glass: string | null;
-      category: string | null
-    }>(`
-      SELECT id, name, ingredients, instructions, glass, category
-      FROM recipes
-      WHERE user_id = $1 AND memmachine_uid IS NULL
-      ORDER BY created_at DESC
-    `, [userId]);
-
-    if (missingRecipes.length === 0) {
-      return { synced: 0, failed: 0, total: 0 };
-    }
-
-    logger.info('Syncing missing recipes to MemMachine', { userId, count: missingRecipes.length });
-
-    // Prepare recipes for upload
-    const recipesForUpload = missingRecipes.map(recipe => ({
-      name: recipe.name,
-      ingredients: this.safeParseJSON(recipe.ingredients),
-      instructions: recipe.instructions || undefined,
-      glass: recipe.glass || undefined,
-      category: recipe.category || undefined,
-    }));
-
-    // Upload to MemMachine
-    const uploadResult = await this.memoryService.storeUserRecipesBatch(userId, recipesForUpload);
-
-    // Update database with UIDs (using index-based matching)
-    const updates: Array<{ id: number; uid: string }> = [];
-    for (let i = 0; i < uploadResult.uidResults.length && i < missingRecipes.length; i++) {
-      const uid = uploadResult.uidResults[i].uid;
-      if (uid) {
-        updates.push({ id: missingRecipes[i].id, uid });
-      }
-    }
-
-    if (updates.length > 0) {
-      try {
-        await transaction(async (client) => {
-          for (const { id, uid } of updates) {
-            await client.query('UPDATE recipes SET memmachine_uid = $1 WHERE id = $2', [uid, id]);
-          }
-        });
-        logger.info('Updated MemMachine UIDs after sync', { userId, count: updates.length });
-      } catch (err) {
-        logger.error('Failed to update MemMachine UIDs after sync', { error: err instanceof Error ? err.message : 'Unknown error' });
-      }
-    }
-
-    return {
-      synced: uploadResult.success,
-      failed: uploadResult.failed,
-      total: missingRecipes.length
-    };
   }
 
   /**
@@ -889,14 +670,6 @@ export class RecipeService {
 
     // Insert recipes in a transaction
     let insertedCount = 0;
-    const recipesForMemMachine: Array<{
-      id: number;
-      name: string;
-      ingredients: string[];
-      instructions: string | null;
-      glass: string | null;
-      category: string | null;
-    }> = [];
 
     await transaction(async (client) => {
       // Create "Classic Cocktails" collection first (or get existing one)
@@ -941,14 +714,6 @@ export class RecipeService {
           const recipeId = result.rows[0].id as number;
           insertedCount++;
 
-          recipesForMemMachine.push({
-            id: recipeId,
-            name: recipe.name,
-            ingredients: recipe.ingredients,
-            instructions: recipe.instructions,
-            glass: recipe.glass,
-            category: recipe.spirit_type || null
-          });
         } catch (err) {
           logger.error('Failed to insert classic recipe', { 
             recipe: recipe.name,
@@ -963,11 +728,6 @@ export class RecipeService {
         [userId]
       );
     });
-
-    // Store in MemMachine (fire-and-forget)
-    if (recipesForMemMachine.length > 0) {
-      this.batchStoreInMemMachine(userId, recipesForMemMachine);
-    }
 
     logger.info('Seeded classic recipes for user', { userId, count: insertedCount });
 
@@ -1082,85 +842,6 @@ export class RecipeService {
     } catch {
       return str;
     }
-  }
-
-  /**
-   * Store recipe in MemMachine (fire-and-forget)
-   */
-  private storeInMemMachine(userId: number, recipeId: number, data: SanitizedRecipeData): void {
-    this.memoryService.storeUserRecipe(userId, {
-      name: data.name,
-      ingredients: JSON.parse(data.ingredientsStr),
-      instructions: data.instructions || undefined,
-      glass: data.glass || undefined,
-      category: data.category || undefined,
-    }).then(uid => {
-      if (uid) {
-        execute('UPDATE recipes SET memmachine_uid = $1 WHERE id = $2', [uid, recipeId]).catch(err => {
-          logger.error('Failed to store MemMachine UID in database', { error: err instanceof Error ? err.message : 'Unknown error' });
-        });
-        logger.debug('Stored MemMachine UID for recipe', { recipeId, uid });
-      }
-    }).catch(err => {
-      logger.error('Failed to store recipe in MemMachine (non-critical)', { error: err instanceof Error ? err.message : 'Unknown error' });
-    });
-  }
-
-  /**
-   * Batch store recipes in MemMachine
-   * Uses index-based UID matching to handle duplicate recipe names correctly
-   */
-  private batchStoreInMemMachine(userId: number, recipes: Array<{ id: number; name: string; ingredients: string[]; instructions: string | null; glass: string | null; category: string | null }>): void {
-    // Transform null to undefined for MemMachine API compatibility
-    const recipesForApi = recipes.map(r => ({
-      name: r.name,
-      ingredients: r.ingredients,
-      instructions: r.instructions ?? undefined,
-      glass: r.glass ?? undefined,
-      category: r.category ?? undefined,
-    }));
-
-    this.memoryService.storeUserRecipesBatch(userId, recipesForApi).then(async result => {
-      // Match UIDs to recipe IDs by index (uidResults is in same order as input recipes)
-      const updates: Array<{ id: number; uid: string }> = [];
-      for (let i = 0; i < result.uidResults.length && i < recipes.length; i++) {
-        const uid = result.uidResults[i].uid;
-        if (uid) {
-          updates.push({ id: recipes[i].id, uid });
-        }
-      }
-
-      if (updates.length > 0) {
-        logger.debug('Storing MemMachine UIDs in database', { count: updates.length });
-
-        // Update UIDs in transaction
-        try {
-          await transaction(async (client) => {
-            for (const { id, uid } of updates) {
-              await client.query('UPDATE recipes SET memmachine_uid = $1 WHERE id = $2', [uid, id]);
-            }
-          });
-          logger.info('Stored MemMachine UIDs in database', { count: updates.length });
-        } catch (err) {
-          logger.error('Failed to store MemMachine UIDs in database', { error: err instanceof Error ? err.message : 'Unknown error' });
-        }
-      }
-    }).catch(err => {
-      logger.error('Failed to batch upload recipes to MemMachine', { error: err instanceof Error ? err.message : 'Unknown error' });
-    });
-  }
-
-  /**
-   * Auto-sync MemMachine after significant changes
-   */
-  private autoSyncMemMachine(userId: number, reason: string): void {
-    logger.info('Auto-triggering MemMachine sync', { userId, reason });
-
-    this.syncMemMachine(userId).then(stats => {
-      logger.info('Auto-sync complete', { userId, uploaded: stats.uploaded, failed: stats.failed });
-    }).catch(err => {
-      logger.error('Auto-sync error', { userId, error: err instanceof Error ? err.message : 'Unknown error' });
-    });
   }
 
   /**

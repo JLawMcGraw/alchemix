@@ -25,40 +25,12 @@ vi.mock('../utils/logger', () => ({
   },
 }));
 
-// Mock MemoryService
-vi.mock('./MemoryService', () => ({
-  memoryService: {
-    storeUserRecipe: vi.fn().mockResolvedValue('mock-uid'),
-    storeUserRecipesBatch: vi.fn().mockResolvedValue({ success: 0, failed: 0, uidResults: [] }),
-    deleteUserRecipe: vi.fn().mockResolvedValue(undefined),
-    deleteUserRecipeByUid: vi.fn().mockResolvedValue(true),
-    deleteUserRecipesBatch: vi.fn().mockResolvedValue({ success: 0, failed: 0 }),
-    deleteAllRecipeMemories: vi.fn().mockResolvedValue(true),
-  },
-}));
-
 import { queryOne, queryAll, execute, transaction } from '../database/db';
-import { RecipeService, IMemoryService } from './RecipeService';
+import { RecipeService } from './RecipeService';
 import { Recipe } from '../types';
-
-/**
- * Mock MemoryService for testing
- */
-function createMockMemoryService(): IMemoryService {
-  return {
-    isEnabled: vi.fn().mockReturnValue(true),
-    storeUserRecipe: vi.fn().mockResolvedValue('mock-uid'),
-    storeUserRecipesBatch: vi.fn().mockResolvedValue({ success: 0, failed: 0, uidResults: [] }),
-    deleteUserRecipe: vi.fn().mockResolvedValue(undefined),
-    deleteUserRecipeByUid: vi.fn().mockResolvedValue(true),
-    deleteUserRecipesBatch: vi.fn().mockResolvedValue({ success: 0, failed: 0 }),
-    deleteAllRecipeMemories: vi.fn().mockResolvedValue(true),
-  };
-}
 
 describe('RecipeService', () => {
   let recipeService: RecipeService;
-  let mockMemoryService: IMemoryService;
   const userId = 1;
   const otherUserId = 2;
   const collectionId = 1;
@@ -73,7 +45,6 @@ describe('RecipeService', () => {
     glass: 'Cocktail Glass',
     category: 'Classic',
     collection_id: null,
-    memmachine_uid: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     ...overrides,
@@ -81,8 +52,7 @@ describe('RecipeService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockMemoryService = createMockMemoryService();
-    recipeService = new RecipeService(mockMemoryService);
+    recipeService = new RecipeService();
 
     // Default mock implementations
     (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(null);
@@ -417,7 +387,6 @@ describe('RecipeService', () => {
 
       expect(recipe.id).toBeDefined();
       expect(recipe.name).toBe('Martini');
-      expect(mockMemoryService.storeUserRecipe).toHaveBeenCalled();
     });
 
     it('should create recipe with minimal fields', async () => {
@@ -572,7 +541,7 @@ describe('RecipeService', () => {
 
   describe('delete', () => {
     it('should delete existing recipe', async () => {
-      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1, memmachine_uid: 'uid-1' });
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1 });
       (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rowCount: 1 });
 
       const result = await recipeService.delete(1, userId);
@@ -601,8 +570,8 @@ describe('RecipeService', () => {
   describe('deleteAll', () => {
     it('should delete all recipes for user', async () => {
       (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([
-        { id: 1, memmachine_uid: 'uid-1' },
-        { id: 2, memmachine_uid: 'uid-2' },
+        { id: 1 },
+        { id: 2 },
       ]);
       (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rowCount: 2 });
 
@@ -627,9 +596,9 @@ describe('RecipeService', () => {
   describe('bulkDelete', () => {
     it('should delete multiple recipes', async () => {
       (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([
-        { id: 1, memmachine_uid: 'uid-1' },
-        { id: 2, memmachine_uid: 'uid-2' },
-        { id: 3, memmachine_uid: 'uid-3' },
+        { id: 1 },
+        { id: 2 },
+        { id: 3 },
       ]);
       (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rowCount: 3 });
 
@@ -639,7 +608,7 @@ describe('RecipeService', () => {
     });
 
     it('should only delete recipes belonging to user', async () => {
-      (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([{ id: 1, memmachine_uid: 'uid-1' }]);
+      (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([{ id: 1 }]);
       (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rowCount: 1 });
 
       const deleted = await recipeService.bulkDelete([1, 2], userId);
@@ -728,7 +697,6 @@ describe('RecipeService', () => {
       expect(result.imported).toBe(3);
       expect(result.failed).toBe(0);
       expect(result.errors).toHaveLength(0);
-      expect(mockMemoryService.storeUserRecipesBatch).toHaveBeenCalled();
     });
 
     it('should track failed records', async () => {

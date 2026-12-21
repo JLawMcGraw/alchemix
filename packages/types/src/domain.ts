@@ -156,22 +156,32 @@ export interface Favorite {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * Something the bartender did for the user during a reply
+ */
+export interface BartenderAction {
+  type: 'shopping_list' | 'recipe_made' | 'recipe_saved' | 'taste_notes';
+  label: string;
+}
+
+/**
  * Chat message in AI conversation
  */
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  actions?: BartenderAction[];
   timestamp?: string;
 }
 
 /**
- * Chat session containing message history
+ * Bottle details read from a photo of its label. Unknown fields are empty.
  */
-export interface ChatSession {
-  id: string;
-  title: string;
-  messages: ChatMessage[];
-  created_at: string;
+export interface IdentifiedBottle {
+  name: string;
+  category: InventoryCategory;
+  type: string;
+  abv: string;
+  origin: string;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

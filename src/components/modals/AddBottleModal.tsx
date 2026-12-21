@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, ChevronDown, ChevronUp, AlertCircle, Plus, Minus } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, AlertCircle, Plus, Minus, Sparkles } from 'lucide-react';
 import { SuccessCheckmark } from '@/components/ui';
 import { ConfirmModal } from './ConfirmModal';
-import { inventoryApi } from '@/lib/api';
+import { aiApi, inventoryApi } from '@/lib/api';
+import { shrinkImage } from '@/lib/image';
 import { useStore } from '@/lib/store';
 import type { InventoryCategory, InventoryItem, InventoryItemInput, PeriodicGroup, PeriodicPeriod } from '@/types';
 import { getPeriodicTags, PERIODIC_GROUPS, PERIODIC_PERIODS } from '@/lib/periodicTableV2';
@@ -84,6 +85,7 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
   const [showDetails, setShowDetails] = useState(false);
   const [addAnother, setAddAnother] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
+  const [isReadingLabel, setIsReadingLabel] = useState(false);
   const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
@@ -223,6 +225,30 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
     setPendingImage({ file, previewUrl: URL.createObjectURL(file) });
     setIsDirty(true);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  /** Fill in the form from the label. The user reviews it before adding. */
+  const handleReadLabel = async () => {
+    if (!pendingImage) return;
+    setIsReadingLabel(true);
+    setError(null);
+    try {
+      const bottle = await aiApi.identifyBottle(await shrinkImage(pendingImage.file));
+      setFormData((prev) => ({
+        ...prev,
+        name: bottle.name,
+        category: bottle.category,
+        type: bottle.type || prev.type,
+        abv: bottle.abv || prev.abv,
+        distillery_location: bottle.origin || prev.distillery_location,
+      }));
+      setShowDetails(Boolean(bottle.abv || bottle.origin));
+      setIsDirty(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+    } finally {
+      setIsReadingLabel(false);
+    }
   };
 
   const handleRemoveImage = () => {
@@ -418,6 +444,15 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                       className={styles.photoImage}
                     />
                     <div className={styles.photoActions}>
+                      <button
+                        type="button"
+                        className={styles.photoBtn}
+                        onClick={handleReadLabel}
+                        disabled={isReadingLabel}
+                      >
+                        <Sparkles size={12} aria-hidden="true" />
+                        {isReadingLabel ? 'Reading label...' : 'Fill In From Photo'}
+                      </button>
                       <button
                         type="button"
                         className={styles.photoBtn}

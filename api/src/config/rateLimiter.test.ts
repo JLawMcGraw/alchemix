@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   apiLimiter,
   authLimiter,
-  aiLimiter,
   importLimiter,
   passwordResetLimiter,
   logoutLimiter,
@@ -34,11 +33,6 @@ describe('Rate Limiter Configuration', () => {
     it('authLimiter should be a middleware function', () => {
       expect(typeof authLimiter).toBe('function');
       expect(authLimiter.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('aiLimiter should be a middleware function', () => {
-      expect(typeof aiLimiter).toBe('function');
-      expect(aiLimiter.length).toBeGreaterThanOrEqual(2);
     });
 
     it('importLimiter should be a middleware function', () => {
@@ -77,7 +71,6 @@ describe('Rate Limiter Configuration', () => {
       const limiters = [
         apiLimiter,
         authLimiter,
-        aiLimiter,
         importLimiter,
         passwordResetLimiter,
         logoutLimiter,
@@ -86,7 +79,7 @@ describe('Rate Limiter Configuration', () => {
         bulkOperationsLimiter,
       ];
 
-      expect(limiters).toHaveLength(9);
+      expect(limiters).toHaveLength(8);
       limiters.forEach((limiter) => {
         expect(typeof limiter).toBe('function');
       });
@@ -96,7 +89,6 @@ describe('Rate Limiter Configuration', () => {
       const limiters = [
         apiLimiter,
         authLimiter,
-        aiLimiter,
         importLimiter,
         passwordResetLimiter,
         logoutLimiter,

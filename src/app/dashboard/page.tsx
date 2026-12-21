@@ -13,133 +13,10 @@ import { useToast } from '@/components/ui/Toast';
 import { inventoryApi, recipeApi } from '@/lib/api';
 import { Folder, Plus } from 'lucide-react';
 import { RecipeCard } from '@/components/RecipeCard';
+import { RecipeText } from '@/components/RecipeText';
 import { useMissingIngredients } from '@/hooks/useMissingIngredients';
 import { pickTonight } from './tonightPicks';
 import styles from './dashboard.module.css';
-
-/**
- * Safely render HTML content as React elements
- * Only allows: strong, em, b, i, br tags - all other HTML is stripped
- * Also converts markdown bold (**text**) and italic (*text*) to HTML
- * If recipes and onRecipeClick are provided, bold text matching recipe names becomes clickable
- */
-const renderHTMLContent = (
-  html: string,
-  keyPrefix: string,
-  fallback?: string,
-  recipes?: Recipe[],
-  onRecipeClick?: (recipe: Recipe) => void
-): React.ReactNode => {
-  if (!html) return fallback || null;
-
-  // Helper to find matching recipe by name (case-insensitive)
-  const findRecipeByName = (name: string): Recipe | undefined => {
-    if (!recipes) return undefined;
-    const normalizedName = name.toLowerCase().trim();
-    return recipes.find(r => r.name.toLowerCase().trim() === normalizedName);
-  };
-
-  // Convert markdown to HTML before processing
-  // **text** -> <strong>text</strong>
-  // *text* -> <em>text</em> (but not inside **)
-  let processed = html
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
-
-  // Split on allowed tags, capturing them
-  const tagPattern = /(<\/?(?:strong|em|b|i)>|<br\s*\/?>)/gi;
-  const tokens = processed.split(tagPattern);
-
-  const nodes: React.ReactNode[] = [];
-  const tagStack: string[] = [];
-  let key = 0;
-
-  tokens.forEach((token) => {
-    if (!token) return;
-
-    const lowerToken = token.toLowerCase();
-
-    // Handle opening tags
-    if (lowerToken === '<strong>' || lowerToken === '<b>') {
-      tagStack.push('strong');
-      return;
-    }
-    if (lowerToken === '<em>' || lowerToken === '<i>') {
-      tagStack.push('em');
-      return;
-    }
-
-    // Handle closing tags
-    if (lowerToken === '</strong>' || lowerToken === '</b>') {
-      const idx = tagStack.lastIndexOf('strong');
-      if (idx !== -1) tagStack.splice(idx, 1);
-      return;
-    }
-    if (lowerToken === '</em>' || lowerToken === '</i>') {
-      const idx = tagStack.lastIndexOf('em');
-      if (idx !== -1) tagStack.splice(idx, 1);
-      return;
-    }
-
-    // Handle <br> tags
-    if (lowerToken === '<br>' || lowerToken === '<br/>' || lowerToken === '<br />') {
-      key += 1;
-      nodes.push(<br key={`${keyPrefix}-br-${key}`} />);
-      return;
-    }
-
-    // Strip any remaining HTML tags from text content
-    const text = token.replace(/<\/?[^>]+>/g, '');
-    if (!text) return;
-
-    key += 1;
-
-    // Check if this is bold text that matches a recipe name
-    const isInStrong = tagStack.includes('strong');
-    const matchingRecipe = isInStrong && onRecipeClick ? findRecipeByName(text) : undefined;
-
-    // Wrap in active tags (innermost first)
-    let element: React.ReactNode = text;
-    const activeTags = [...tagStack].reverse();
-
-    activeTags.forEach((tag, i) => {
-      if (tag === 'strong') {
-        if (matchingRecipe && onRecipeClick) {
-          // Make it a clickable link
-          element = (
-            <strong
-              key={`${keyPrefix}-strong-${key}-${i}`}
-              onClick={() => onRecipeClick(matchingRecipe)}
-              style={{ cursor: 'pointer', textDecoration: 'underline' }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onRecipeClick(matchingRecipe);
-                }
-              }}
-            >
-              {element}
-            </strong>
-          );
-        } else {
-          element = <strong key={`${keyPrefix}-strong-${key}-${i}`}>{element}</strong>;
-        }
-      } else if (tag === 'em') {
-        element = <em key={`${keyPrefix}-em-${key}-${i}`}>{element}</em>;
-      }
-    });
-
-    if (activeTags.length === 0) {
-      nodes.push(<span key={`${keyPrefix}-text-${key}`}>{text}</span>);
-    } else {
-      nodes.push(element);
-    }
-  });
-
-  return nodes.length > 0 ? nodes : (fallback || null);
-};
 
 /**
  * Get time and season-aware greeting with bartender personality
@@ -262,11 +139,6 @@ export default function DashboardPage() {
   const findFavoriteForRecipe = useCallback((recipe: Recipe) => {
     return favoritesArray.find(f => f.recipe_id === recipe.id || f.recipe_name === recipe.name);
   }, [favoritesArray]);
-
-  // Handle recipe click from insight text
-  const handleRecipeClick = useCallback((recipe: Recipe) => {
-    setSelectedRecipe(recipe);
-  }, []);
 
   // CSV Import handlers
   const handleCSVUpload = useCallback(async (file: File, collectionId?: number) => {
@@ -439,7 +311,7 @@ export default function DashboardPage() {
                   <InsightSkeleton />
                 ) : dashboardInsight ? (
                   <p className={styles.insightText}>
-                    {renderHTMLContent(dashboardInsight, 'insight', undefined, recipesArray, handleRecipeClick)}
+                    <RecipeText text={dashboardInsight} recipes={recipesArray} onRecipeClick={setSelectedRecipe} />
                   </p>
                 ) : (
                   <p className={styles.emptyState}>

@@ -21,8 +21,6 @@ vi.mock('../services/RecipeService', () => ({
     sanitizeCreateInput: vi.fn(),
     validateCollection: vi.fn(),
     importFromCSV: vi.fn(),
-    syncMemMachine: vi.fn(),
-    clearMemMachine: vi.fn(),
     seedClassics: vi.fn(),
     markMade: vi.fn(),
     unmarkMade: vi.fn(),
@@ -55,15 +53,6 @@ vi.mock('../utils/tokenBlacklist', () => ({
   },
 }));
 
-// Mock MemoryService
-vi.mock('../services/MemoryService', () => ({
-  memoryService: {
-    deleteUserRecipeByUid: vi.fn().mockResolvedValue(undefined),
-    storeUserRecipe: vi.fn().mockResolvedValue('mock-uid'),
-    isEnabled: vi.fn().mockReturnValue(true),
-  },
-}));
-
 // Mock logger
 vi.mock('../utils/logger', () => ({
   logger: {
@@ -88,7 +77,6 @@ const createMockRecipe = (overrides: Partial<{
   instructions: string;
   glass: string;
   category: string;
-  memmachine_uid: string | null;
   created_at: string;
   updated_at: string;
 }> = {}) => ({
@@ -99,7 +87,6 @@ const createMockRecipe = (overrides: Partial<{
   instructions: 'Shake and strain',
   glass: 'Coupe',
   category: 'Cocktail',
-  memmachine_uid: null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
   ...overrides,
@@ -488,95 +475,6 @@ describe('Recipes Routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.deleted).toBe(0);
-    });
-  });
-
-  describe('MemMachine Integration', () => {
-    describe('POST /api/recipes/memmachine/sync', () => {
-      it('should sync recipes to MemMachine', async () => {
-        (recipeService.syncMemMachine as ReturnType<typeof vi.fn>).mockResolvedValue({
-          uploaded: 5,
-          skipped: 0,
-          errors: [],
-        });
-
-        const res = await request(app).post('/api/recipes/memmachine/sync');
-
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-        expect(res.body.message).toContain('5 recipes uploaded');
-      });
-
-      it('should handle sync errors', async () => {
-        (recipeService.syncMemMachine as ReturnType<typeof vi.fn>).mockRejectedValue(
-          new Error('MemMachine service unavailable')
-        );
-
-        const res = await request(app).post('/api/recipes/memmachine/sync');
-
-        expect(res.status).toBe(500);
-        expect(res.body.success).toBe(false);
-        expect(res.body.error).toContain('MemMachine');
-      });
-    });
-
-    describe('DELETE /api/recipes/memmachine/clear', () => {
-      it('should clear MemMachine memories', async () => {
-        (recipeService.clearMemMachine as ReturnType<typeof vi.fn>).mockResolvedValue(true);
-
-        const res = await request(app).delete('/api/recipes/memmachine/clear');
-
-        expect(res.status).toBe(200);
-        expect(res.body.success).toBe(true);
-        expect(res.body.message).toContain('Cleared');
-      });
-
-      it('should handle clear failure', async () => {
-        (recipeService.clearMemMachine as ReturnType<typeof vi.fn>).mockResolvedValue(false);
-
-        const res = await request(app).delete('/api/recipes/memmachine/clear');
-
-        expect(res.status).toBe(500);
-        expect(res.body.success).toBe(false);
-      });
-    });
-  });
-
-  describe('memmachine_uid tracking', () => {
-    it('should return memmachine_uid in GET response', async () => {
-      const mockRecipe = createMockRecipe({
-        id: 1,
-        name: 'UUID Recipe',
-        memmachine_uid: 'test-uid-123',
-      });
-
-      (recipeService.getAll as ReturnType<typeof vi.fn>).mockResolvedValue({
-        items: [mockRecipe],
-        pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
-      });
-
-      const res = await request(app).get('/api/recipes');
-
-      expect(res.status).toBe(200);
-      expect(res.body.data[0].memmachine_uid).toBe('test-uid-123');
-    });
-
-    it('should allow recipe without memmachine_uid', async () => {
-      const mockRecipe = createMockRecipe({
-        id: 1,
-        name: 'No UUID Recipe',
-        memmachine_uid: null,
-      });
-
-      (recipeService.getAll as ReturnType<typeof vi.fn>).mockResolvedValue({
-        items: [mockRecipe],
-        pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
-      });
-
-      const res = await request(app).get('/api/recipes');
-
-      expect(res.status).toBe(200);
-      expect(res.body.data[0].memmachine_uid).toBeNull();
     });
   });
 

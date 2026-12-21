@@ -30,9 +30,3 @@ export const QUICK_PROMPTS = [
   "I want something refreshing",
   "What should I buy next?",
 ] as const;
-
-/** Date labels for chat history grouping */
-export const DATE_LABELS = {
-  TODAY: 'Today',
-  YESTERDAY: 'Yesterday',
-} as const;

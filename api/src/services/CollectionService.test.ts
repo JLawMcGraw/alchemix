@@ -14,13 +14,6 @@ vi.mock('../database/db', () => ({
   execute: vi.fn(),
 }));
 
-// Mock MemoryService
-vi.mock('./MemoryService', () => ({
-  memoryService: {
-    storeUserCollection: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 import { queryOne, queryAll, execute } from '../database/db';
 import { CollectionService, Collection, CollectionWithCount } from './CollectionService';
 

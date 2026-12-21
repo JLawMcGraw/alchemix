@@ -139,22 +139,18 @@
   border-color: var(--color-text-body);
 }
 
-/* History Card */
-.historyCard {
+/* What the bartender remembers */
+.notesCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   background: white;
   border: 1px solid var(--color-border-default, #E0E8F3);
   border-radius: var(--radius-card, 8px);
   padding: var(--space-3);
 }
 
-.historyHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-3);
-}
-
-.historyLabel {
+.notesLabel {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
@@ -163,62 +159,48 @@
   color: var(--color-text-muted);
 }
 
-.clearBtn {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: color 0.1s ease;
-}
-
-.clearBtn:hover {
-  color: var(--color-error);
-}
-
-.historyEmpty {
+.notesInput {
+  width: 100%;
+  padding: var(--space-2);
   font-family: var(--font-sans);
   font-size: 0.8125rem;
-  color: var(--color-text-muted);
-}
-
-.historyList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.historyItem {
-  padding: var(--space-2);
+  line-height: 1.5;
+  color: var(--color-text-body);
   background: var(--color-ui-bg-base);
+  border: 1px solid var(--color-border-default, #E0E8F3);
+  border-radius: var(--radius-sm, 4px);
+  resize: vertical;
+}
+
+.notesSave {
+  align-self: flex-end;
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: white;
+  background: var(--bond-agave, #0D9488);
+  border: none;
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
-  transition: background 0.1s ease;
 }
 
-.historyItem:hover {
-  background: #F1F5F9;
-}
-
-.historyPreview {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  color: var(--color-text-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.historyDate {
+/* Things the bartender did */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--color-text-muted);
-  margin-top: 2px;
+  color: var(--mastery-craftable, #0EBB84);
+}
+
+.actions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Chat Area */
@@ -336,20 +318,6 @@
   font-size: 0.75rem;
   color: var(--color-text-muted);
   margin-top: var(--space-2);
-}
-
-/* Recipe Link */
-.recipeLink {
-  color: var(--bond-agave);
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
-  transition: color 0.1s ease;
-}
-
-.recipeLink:hover {
-  color: #0A7A7A;
 }
 
 /* Typing Indicator - Typewriter Animation */
@@ -491,7 +459,13 @@
     grid-template-columns: 1fr;
   }
 
+  /* Only the notes card stays, below the chat */
   .sidebar {
+    order: 1;
+  }
+
+  .contextCard,
+  .promptsCard {
     display: none;
   }
 
@@ -504,7 +478,7 @@
 /* Dark Mode */
 :global([data-theme="dark"]) .contextCard,
 :global([data-theme="dark"]) .promptsCard,
-:global([data-theme="dark"]) .historyCard,
+:global([data-theme="dark"]) .notesCard,
 :global([data-theme="dark"]) .chatArea {
   background: var(--bg-elevated);
   border-color: var(--border-hairline);
@@ -520,12 +494,9 @@
   border-color: var(--fg-secondary);
 }
 
-:global([data-theme="dark"]) .historyItem {
+:global([data-theme="dark"]) .notesInput {
   background: var(--bg-base);
-}
-
-:global([data-theme="dark"]) .historyItem:hover {
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-hairline);
 }
 
 :global([data-theme="dark"]) .chatHeader {
@@ -570,10 +541,6 @@
   background: rgba(239, 68, 68, 0.15);
 }
 
-:global([data-theme="dark"]) .clearBtn:hover {
-  color: #F87171;
-}
-
 :global([data-theme="dark"]) .newChatBtn:hover {
   color: var(--fg-primary);
 }
@@ -583,7 +550,7 @@
   filter: grayscale(40%);
 }
 
-/* Phones hide the sidebar, so offer its prompts in the empty chat */
+/* Phones hide the prompts card, so offer the prompts in the empty chat */
 .emptyPrompts {
   display: none;
 }

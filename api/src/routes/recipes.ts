@@ -14,8 +14,6 @@
  * - DELETE /api/recipes/all - Delete all recipes
  * - DELETE /api/recipes/bulk - Bulk delete recipes
  * - POST /api/recipes/bulk-move - Bulk move recipes to collection
- * - POST /api/recipes/memmachine/sync - Sync MemMachine
- * - DELETE /api/recipes/memmachine/clear - Clear MemMachine
  *
  * Security:
  * - Most routes require JWT authentication (authMiddleware)
@@ -371,70 +369,6 @@ router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
     success: true,
     data: result.recipe
   });
-}));
-
-/**
- * POST /api/recipes/memmachine/sync - Sync MemMachine
- */
-router.post('/memmachine/sync', asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.user?.userId;
-
-  if (!userId) {
-    return res.status(401).json({
-      success: false,
-      error: 'Authentication required'
-    });
-  }
-
-  logger.info('MemMachine sync requested', { userId });
-
-  try {
-    const stats = await recipeService.syncMemMachine(userId);
-
-    logger.info('MemMachine sync complete', { userId });
-
-    res.json({
-      success: true,
-      message: `MemMachine synced successfully - ${stats.uploaded} recipes uploaded`,
-      stats
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to sync MemMachine';
-    res.status(500).json({
-      success: false,
-      error: message
-    });
-  }
-}));
-
-/**
- * DELETE /api/recipes/memmachine/clear - Clear MemMachine
- */
-router.delete('/memmachine/clear', asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.user?.userId;
-
-  if (!userId) {
-    return res.status(401).json({
-      success: false,
-      error: 'Authentication required'
-    });
-  }
-
-  logger.info('MemMachine recipe memory cleanup requested', { userId });
-
-  const success = await recipeService.clearMemMachine(userId);
-
-  if (success) {
-    res.json({
-      success: true,
-      message: 'Cleared all recipe memories from MemMachine'
-    });
-  } else {
-    res.status(500).json({
-      success: false,
-      error: 'Failed to clear MemMachine memories'
-    });
-  }
 }));
 
 /**

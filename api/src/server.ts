@@ -59,7 +59,6 @@ import { logger } from './utils/logger';
 // Import rate limiters from centralized config
 import {
   authLimiter,
-  aiLimiter,
   passwordResetLimiter,
   logoutLimiter,
   changePasswordLimiter,
@@ -346,7 +345,7 @@ app.use(helmet({
  *
  * Available limiters:
  * - authLimiter: 5 attempts per 15 min (login/signup - brute-force protection)
- * - aiLimiter: 30 messages per hour per user (AI bartender - cost control)
+ * - AI bartender: 30 messages per hour per user, set in routes/messages.ts after auth
  * - passwordResetLimiter: 3 requests per hour (password reset - abuse prevention)
  *
  * Note: General API rate limiting is disabled per user request.
@@ -545,7 +544,7 @@ app.use('/api/collections', csrfMiddleware, collectionsRoutes);
 app.use('/api/glasses', csrfMiddleware, glassesRoutes);                 // Custom glassware types
 app.use('/api/shopping-list', csrfMiddleware, shoppingListRoutes);
 app.use('/api/favorites', csrfMiddleware, favoritesRoutes);
-app.use('/api/messages', aiLimiter, csrfMiddleware, messagesRoutes);    // 30 messages/hour (AI cost control)
+app.use('/api/messages', csrfMiddleware, messagesRoutes);               // AI bartender (rate limited per user in the router)
 
 /**
  * 404 Not Found Handler
@@ -669,7 +668,7 @@ const server = app.listen(PORT, () => {
   console.log('  GET  /api/inventory-items       - List user inventory');
   console.log('  GET  /api/recipes               - List recipes');
   console.log('  GET  /api/favorites             - List favorites');
-  console.log('  POST /api/messages              - AI bartender (30/hr)');
+  console.log('  POST /api/messages/stream       - AI bartender (30/hr)');
   console.log('');
   console.log('🔒 Security: All /api/* routes require JWT authentication');
   console.log('⏱️  Rate Limits:');
