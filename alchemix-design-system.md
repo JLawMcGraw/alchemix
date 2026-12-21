@@ -645,6 +645,8 @@ Card component for displaying inventory items in the My Bar grid view.
 
 **TopNav Navigation**: Dashboard, My Bar, Ask the Bartender (with green indicator dot), Recipes, Shop List
 
+**Availability Strip** (recipe detail, above the molecule): "Ready to make with your bar" in `--mastery-craftable`, or "Missing N" followed by chips that add each ingredient to the shopping list
+
 **Active Nav Indicator**: 2px underline, positioned 6px from bottom of text (close to the word)
 
 ### Section Spacing
@@ -878,7 +880,11 @@ xl: 1280px
 
 **TopNav**:
 - Desktop: Full horizontal navigation
-- Mobile: Hamburger menu or reduced nav
+- Mobile (≤768px): Fixed bottom tab bar, 56px, icon over 11px label: Home, Bar, Ask, Recipes, Shop
+
+**Recipe Detail Footer** (≤640px):
+- One row: Favorite, Made, Undo, and a "more" menu holding To Phone and Export
+- No text Close button at any size; the header X, backdrop and Esc close the modal
 
 **Touch Targets**:
 - All interactive elements: minimum 44px touch target

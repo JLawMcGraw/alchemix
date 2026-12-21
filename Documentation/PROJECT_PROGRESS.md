@@ -1,6 +1,6 @@
 # Project Development Progress
 
-Last updated: 2026-08-04 (Session 34)
+Last updated: 2026-12-20 (Session 35)
 
 ---
 
@@ -12,10 +12,10 @@ Last updated: 2026-08-04 (Session 34)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1040 tests (37 test files)
-- Frontend: 465 tests (18 test files)
+- Backend: 1073 tests (38 test files)
+- Frontend: 469 tests (20 test files)
 - Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1803 tests**
+- **Total: 1840 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -33,6 +33,56 @@ Last updated: 2026-08-04 (Session 34)
 - Inventory Auto-Classification: **Complete** (9 categories with backfill)
 
 **PostgreSQL Migration**: **Complete** (Phase 1-5 done, Phase 6 Deploy pending)
+
+---
+
+## Recent Session (2026-12-20, Session 35): UX Review and Ingredient Matching
+
+### Summary
+Reviewed the whole product by running it with 64 bottles and 220 recipes. Fixed six bugs the
+test suite did not cover, connected the recipe, shopping list and bar screens, and made
+ingredient matching more accurate.
+
+### Bugs Fixed
+- **Login failed on a fresh database.** `password_changed_at` was queried but missing from
+  `schema.sql`. It is now added with `ADD COLUMN IF NOT EXISTS`.
+- **CSV imports without a stock column** left stock null, so every bottle counted as out of
+  stock. They now default to 1. Bottles imported before this fix still need a quantity.
+- **My Bar only used the first 50 bottles** for the periodic table and spirit filters.
+- **Phone navigation was blank**: labels were hidden and there were no icons.
+- **Favorites were empty** when opened directly or after a search.
+- **Clearing a search with a mastery filter on** kept the old results. Recipe search now runs
+  in memory instead of replacing the shared recipe list.
+
+### Improvements
+- Missing ingredients appear on recipe cards and in the detail modal, and can be added to the
+  shopping list from there.
+- Checked shopping list items have a "+ My Bar" button that opens the add form pre-filled.
+- My Bar has search. Bartender quick prompts send in one tap and appear on phones.
+- The dashboard opens with three drinks: never made first, then least recently made. It falls
+  back to recipes one ingredient away.
+- "I Made It" adds one per tap, with a separate Undo in the detail modal.
+- Matching handles citrus forms, spirit families, lookalikes such as sloe gin, herbs and
+  plurals. Results are cached per request (about 190ms to 115ms for 220 recipes).
+
+### Key Files
+```
+api/src/database/schema.sql
+api/src/services/InventoryService.ts
+api/src/services/ShoppingListService.ts
+api/src/services/ingredientRules.ts          (new, 33 tests)
+src/hooks/useMissingIngredients.ts           (new, 1 test)
+src/app/dashboard/tonightPicks.ts            (new, 3 tests)
+src/app/{dashboard,recipes,bar,ai,shopping-list}/
+src/components/layout/TopNav.tsx
+src/components/modals/RecipeDetailModal.tsx
+```
+
+### Next Steps
+- Check real AI replies and email sending; both were disabled during this session's testing.
+- The CSV stock default and schema fix were verified against a live database but have no
+  automated tests.
+- The recipes page renders every molecule at once (about 9,000 SVG nodes for 220 recipes).
 
 ---
 

@@ -8,18 +8,19 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 1,716
+**Version:** v1.37.0 | **Tests:** 1,840
 
 ## Features
 
-- **My Bar** - Category-organized inventory with 9 tabs, auto-classification, CSV import, bottle photo upload
+- **My Bar** - Category-organized inventory with 9 tabs, search, auto-classification, CSV import, bottle photo upload
 - **Periodic Table of Mixology** - 90+ elements organized by function and origin, with hidden elements that appear as you add inventory
-- **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites
+- **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, made-it log, missing ingredients shown on every recipe
 - **Recipe Molecule Visualization** - Chemical bond-style molecular diagrams with 80+ classified ingredients and Instagram Story export
-- **Smart Shopping List** - Near-miss algorithm, ingredient recommendations, recipe buckets
+- **Smart Shopping List** - Near-miss algorithm, ingredient recommendations, recipe buckets, one-step move from list to bar
 - **AI Bartender** - Claude-powered (Sonnet 4.6) with SSE streaming, hybrid search (PostgreSQL + MemMachine), concept expansion
-- **Dashboard** - Lab overview with bar composition, recipe mastery stats, AI insights
+- **Dashboard** - Tonight's three drinks, lab overview with bar composition, recipe mastery stats, AI insights
 - **Onboarding** - 3-step first-time flow: welcome, quick-add bottles, preview makeable cocktails
+- **Mobile** - Bottom tab bar and full-screen recipes on phones
 - **Dark Mode** - Full theme support (light/dark/system) with persistence
 - **Secure Auth** - HttpOnly JWT cookies, CSRF protection, email verification, password reset
 
@@ -97,7 +98,7 @@ alchemix/
 ├── src/                    # Next.js frontend
 │   ├── app/               # Pages (login, onboarding, dashboard, bar, recipes, ai, account)
 │   ├── components/        # UI components, modals, BottleCard, RecipeCard, PeriodicTable
-│   ├── hooks/             # useAuthGuard, useSettings, useTheme
+│   ├── hooks/             # useAuthGuard, useSettings, useTheme, useMissingIngredients
 │   ├── lib/               # API client, Zustand store, recipeLinker, utilities
 │   └── styles/            # globals.css (design system tokens)
 ├── api/                    # Express backend
@@ -129,10 +130,10 @@ cd api && npm run build         # Backend build
 
 | Suite | Tests |
 |-------|-------|
-| Frontend | 466 |
-| Backend | 952 |
+| Frontend | 469 |
+| Backend | 1,073 |
 | Recipe Molecule | 298 |
-| **Total** | **1,716** |
+| **Total** | **1,840** |
 
 ```bash
 npm test                                          # Frontend

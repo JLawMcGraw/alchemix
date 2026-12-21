@@ -4,6 +4,41 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2026-12-20 - Schema Drift Hides Behind an Existing Database
+
+`password_changed_at` was added to the running database, the queries and the types, but never
+to `schema.sql`. Existing databases worked and the route tests passed, while login returned a
+500 on any new database. When adding a column, update `schema.sql` in the same change and
+start the API once against an empty database.
+
+---
+
+## 2026-12-20 - Ingredient Matching Rules
+
+`ingredientRules.ts` holds the bar knowledge; `ShoppingListService` applies it.
+
+- **Citrus is matched separately.** Fruit, juice, peel and wheels cover each other. Anything
+  that is another product (bitters, curacao, cordial, flavored spirits) does not count.
+- **Styles imply a spirit.** "London Dry" implies gin and "Reposado" implies tequila, unless
+  the bottle also says mezcal, rum, vermouth and so on. Bourbon satisfies "whiskey", but
+  whiskey does not satisfy "bourbon".
+- **Lookalikes lose the base word.** Sloe gin, apricot brandy and whiskey liqueur only match
+  recipes that ask for them by name.
+- **Do not singularize "bitters".** It would match "Bitter Liqueur", which is how Campari is
+  often typed. Plurals are an explicit produce list for this reason.
+- **Results are cached per bottles array** in a `WeakMap`. Do not mutate the array returned by
+  `getUserBottles` after matching against it.
+
+---
+
+## 2026-12-20 - The Molecule Overlaps What Is Above It
+
+`.moleculeSection` in the recipe modal has `margin-top: -60px`, so its transparent SVG covers
+the element before it and swallows clicks. Anything interactive placed above needs
+`position: relative; z-index: 1`, as `.availability` has.
+
+---
+
 ## 2026-08-04 - Middleware Mount Point Decides Your Rate-Limit Key
 
 ### The Problem

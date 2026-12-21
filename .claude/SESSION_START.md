@@ -6,8 +6,8 @@
 |-------|-------|
 | Version | v1.37.0 |
 | Branch | `main` |
-| Tests | 1803 total (1040 backend, 465 frontend, 298 recipe-molecule) |
-| Last Updated | August 4, 2026 |
+| Tests | 1840 total (1073 backend, 469 frontend, 298 recipe-molecule) |
+| Last Updated | December 20, 2026 |
 
 ---
 
@@ -56,14 +56,14 @@ alchemix/
 ├── src/                        # Frontend (Next.js)
 │   ├── app/                    # Pages: login, onboarding, dashboard, bar, ai, recipes, shopping-list, account
 │   ├── components/             # ui/, layout/, modals/, PeriodicTableV2/, RecipeCard/, BottleCard/
-│   ├── hooks/                  # useAuthGuard.ts, useSettings.ts
+│   ├── hooks/                  # useAuthGuard.ts, useSettings.ts, useMissingIngredients.ts
 │   ├── lib/                    # api.ts, store/, periodicTable/, formatters.ts
 │   ├── styles/                 # globals.css (design system variables)
 │   └── types/
 ├── api/                        # Backend (Express)
 │   ├── src/
 │   │   ├── routes/             # auth/, inventory, recipes, collections, favorites, messages, shoppingList, classifications
-│   │   ├── services/           # AIService, MemoryService, ClassificationService, ShoppingListService
+│   │   ├── services/           # AIService, MemoryService, ClassificationService, ShoppingListService (+ ingredientRules)
 │   │   ├── middleware/         # auth.ts, csrf.ts, errorHandler.ts, requestId.ts, requestLogger.ts
 │   │   ├── config/             # env.ts, rateLimiter.ts, validateEnv.ts
 │   │   ├── database/           # db.ts (PostgreSQL pool), schema.sql
@@ -86,7 +86,7 @@ alchemix/
 npm run dev:all                 # Frontend (3001) + Backend (3000)
 
 # Testing
-cd api && npm test              # All 1040 backend tests
+cd api && npm test              # All 1073 backend tests
 cd api && npm run test:unit     # Unit tests only
 cd api && npm run test:routes   # Route tests only
 
@@ -125,10 +125,11 @@ npm run lint
 
 - **9 Pages**: Login, Onboarding, Dashboard, My Bar, AI Bartender, Recipes, Shopping List, Account
 - **Onboarding (FTUX)**: 3-step flow - welcome, quick-add bottles (periodic table elements), preview makeable cocktails
-- **My Bar**: 9 category tabs, BottleCard grid, ItemDetailModal (view/edit)
-- **Recipes**: Collections, bulk operations, CSV import, mastery filters, molecule visualization
+- **Dashboard**: Three drinks to make tonight (`tonightPicks.ts`), bar and recipe stats, AI notes
+- **My Bar**: 9 category tabs, search, BottleCard grid, ItemDetailModal (view/edit)
+- **Recipes**: Collections, bulk operations, CSV import, mastery filters, missing ingredients, made-it log, molecule visualization
 - **AI Bartender**: MemMachine semantic search + concept expansion, SSE streaming responses
-- **Shopping List**: Persistent items, recipe buckets, near-miss algorithm
+- **Shopping List**: Persistent items, recipe buckets, near-miss algorithm, move bought items to My Bar
 - **Periodic Table**: V1 (traditional sections) or V2 (6×6 grid by function/origin)
 
 ---

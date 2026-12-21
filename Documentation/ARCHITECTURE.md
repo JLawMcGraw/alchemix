@@ -207,6 +207,7 @@ alchemix/
 │   │   ├── useAuthGuard.ts
 │   │   ├── useVerificationGuard.ts
 │   │   ├── useSettings.ts        # Theme & user preferences
+│   │   ├── useMissingIngredients.ts # Recipe id -> ingredients the user lacks
 │   │   └── useTheme.ts           # Dark mode detection hook
 │   │
 │   ├── styles/                   # Global Styles
@@ -242,6 +243,7 @@ alchemix/
 │       │   │   └── providers/         # Resend, SMTP, Console fallback
 │       │   ├── GlassService.ts
 │       │   ├── ShoppingListService.ts # Craftability calculations
+│       │   ├── ingredientRules.ts     # Citrus, spirit-family and lookalike matching rules
 │       │   └── ClassificationService.ts
 │       ├── data/                # Static Data
 │       │   └── cocktailIngredients.json  # 100+ cocktail recipes for query expansion
@@ -1012,7 +1014,7 @@ docker compose -f docker/docker-compose.yml up -d
 | `services/InventoryService.ts` | database/db | (pure) |
 | `services/RecipeService.ts` | database/db, MemoryService | (pure) - server-side search, bulkMove |
 | `services/AIService.ts` | ShoppingListService, data/cocktailIngredients.json | @anthropic-ai/sdk (Claude API) |
-| `services/ShoppingListService.ts` | database/db | (pure) |
+| `services/ShoppingListService.ts` | database/db, services/ingredientRules | (pure) |
 | `services/MemoryService.ts` | utils/logger | fetch (built-in) |
 | `services/email/*` | config/validateEnv | resend, nodemailer - sendVerification, sendPasswordReset, sendPasswordChanged |
 | `utils/logger.ts` | - | winston |
@@ -1078,6 +1080,7 @@ docker compose -f docker/docker-compose.yml up -d
 | `app/recipes/page.tsx` | lib/store, RecipeCard, modals | react |
 | `components/RecipeMolecule.tsx` | @alchemix/recipe-molecule | react |
 | `hooks/useAuthGuard.ts` | lib/store | react, next/navigation |
+| `hooks/useMissingIngredients.ts` | lib/store | react, zustand |
 
 ### Package Dependencies
 
