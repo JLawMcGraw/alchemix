@@ -58,6 +58,7 @@ export function ElementCard({
       type="button"
       className={cardClasses}
       onClick={() => onClick?.(element)}
+      aria-pressed={onClick ? isActive : undefined}
       style={{ '--element-color': colorVar } as React.CSSProperties}
       title={`${element.name}${inventoryCount ? ` (${inventoryCount} items)` : ''}`}
     >

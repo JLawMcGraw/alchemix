@@ -61,6 +61,15 @@ export function PeriodicTable({
   compact = false,
   className,
 }: PeriodicTableProps) {
+  // Clicking the selected element again clears the filter
+  const handleElementClick = (element: PeriodicElement) => {
+    if (selectedElement?.symbol === element.symbol && onClearSelection) {
+      onClearSelection();
+    } else {
+      onElementClick?.(element);
+    }
+  };
+
   // Calculate inventory counts for each element (from ALL items)
   const elementCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -169,7 +178,7 @@ export function PeriodicTable({
                   inventoryCount={ownsElement ? count : undefined}
                   isActive={selectedElement?.symbol === element.symbol}
                   size={compact ? 'sm' : 'md'}
-                  onClick={onElementClick}
+                  onClick={handleElementClick}
                   onAdd={onElementAdd}
                 />
               );
