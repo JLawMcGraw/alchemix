@@ -29,11 +29,12 @@ export interface InventorySlice {
     page: number;
     limit: number;
     category?: InventoryCategory | 'all';
+    inStockOnly?: boolean;
   };
   inventoryVersion: number; // increments on add/update/delete to signal downstream refreshes
 
   // Actions
-  fetchItems: (page?: number, limit?: number, category?: InventoryCategory | 'all') => Promise<void>;
+  fetchItems: (page?: number, limit?: number, category?: InventoryCategory | 'all', inStockOnly?: boolean) => Promise<void>;
   addItem: (item: InventoryItemInput) => Promise<InventoryItem>;
   updateItem: (id: number, item: Partial<InventoryItemInput>) => Promise<InventoryItem>;
   deleteItem: (id: number) => Promise<void>;
@@ -60,7 +61,7 @@ export const createInventorySlice: StateCreator<
   inventoryVersion: 0,
 
   // Actions
-  fetchItems: async (page?: number, limit?: number, category?: InventoryCategory | 'all') => {
+  fetchItems: async (page?: number, limit?: number, category?: InventoryCategory | 'all', inStockOnly?: boolean) => {
     try {
       set({ isLoading: true, error: null });
 
@@ -68,12 +69,15 @@ export const createInventorySlice: StateCreator<
       const nextPage = page ?? previous.page ?? 1;
       const nextLimit = limit ?? previous.limit ?? 50;
       const nextCategory = category ?? previous.category ?? 'all';
+      // A bare refresh keeps the current view; an explicit fetch shows everything unless asked
+      const nextInStockOnly = inStockOnly ?? (page === undefined ? previous.inStockOnly ?? false : false);
 
       // Fetch single page of items with optional category filter
       const { items, pagination } = await inventoryApi.getAll({
         page: nextPage,
         limit: nextLimit,
-        category: nextCategory && nextCategory !== 'all' ? nextCategory : undefined
+        category: nextCategory && nextCategory !== 'all' ? nextCategory : undefined,
+        inStock: nextInStockOnly,
       });
 
       set({
@@ -84,6 +88,7 @@ export const createInventorySlice: StateCreator<
           page: nextPage,
           limit: nextLimit,
           category: nextCategory,
+          inStockOnly: nextInStockOnly,
         },
       });
     } catch (error) {

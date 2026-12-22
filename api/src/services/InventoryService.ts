@@ -18,6 +18,12 @@ import { logger } from '../utils/logger';
 export const VALID_CATEGORIES = ['spirit', 'liqueur', 'wine', 'beer', 'bitters', 'mixer', 'syrup', 'garnish', 'pantry'] as const;
 export type InventoryCategory = typeof VALID_CATEGORIES[number];
 
+/** Display order on the My Bar page: bottles first, then the supporting cast */
+export const CATEGORY_DISPLAY_ORDER: InventoryCategory[] = [
+  'spirit', 'liqueur', 'wine', 'beer', 'bitters', 'syrup', 'mixer', 'pantry', 'garnish',
+];
+const CATEGORY_ORDER_SQL = `CASE category ${CATEGORY_DISPLAY_ORDER.map((c, i) => `WHEN '${c}' THEN ${i}`).join(' ')} ELSE ${CATEGORY_DISPLAY_ORDER.length} END`;
+
 /**
  * Check if keyword matches at word boundary (prevents "gin" matching "ginger")
  */
@@ -132,44 +138,40 @@ export class InventoryService {
   /**
    * Get paginated inventory items with optional category filter
    */
-  async getAll(userId: number, options: PaginationOptions, category?: string): Promise<PaginatedResult<InventoryItem>> {
+  async getAll(
+    userId: number,
+    options: PaginationOptions,
+    category?: string,
+    inStockOnly = false
+  ): Promise<PaginatedResult<InventoryItem>> {
     const { page, limit } = options;
     const offset = (page - 1) * limit;
 
-    let total: number;
-    let items: InventoryItem[];
-
+    const conditions = ['user_id = $1'];
+    const params: unknown[] = [userId];
     if (category) {
-      // Get total count with category filter
-      const countResult = await queryOne<{ total: string }>(
-        'SELECT COUNT(*) as total FROM inventory_items WHERE user_id = $1 AND category = $2',
-        [userId, category]
-      );
-      total = parseInt(countResult?.total ?? '0', 10);
-
-      // Get items with category filter
-      items = await queryAll<InventoryItem>(`
-        SELECT * FROM inventory_items
-        WHERE user_id = $1 AND category = $2
-        ORDER BY created_at DESC, id DESC
-        LIMIT $3 OFFSET $4
-      `, [userId, category, limit, offset]);
-    } else {
-      // Get total count without filter
-      const countResult = await queryOne<{ total: string }>(
-        'SELECT COUNT(*) as total FROM inventory_items WHERE user_id = $1',
-        [userId]
-      );
-      total = parseInt(countResult?.total ?? '0', 10);
-
-      // Get items without filter
-      items = await queryAll<InventoryItem>(`
-        SELECT * FROM inventory_items
-        WHERE user_id = $1
-        ORDER BY created_at DESC, id DESC
-        LIMIT $2 OFFSET $3
-      `, [userId, limit, offset]);
+      params.push(category);
+      conditions.push(`category = $${params.length}`);
     }
+    if (inStockOnly) {
+      conditions.push('stock_number > 0');
+    }
+    const where = conditions.join(' AND ');
+
+    const countResult = await queryOne<{ total: string }>(
+      `SELECT COUNT(*) as total FROM inventory_items WHERE ${where}`,
+      params
+    );
+    const total = parseInt(countResult?.total ?? '0', 10);
+
+    // In-stock items come first, bottles before syrups, mixers, pantry and garnishes,
+    // so page 1 shows the bottles actually in the bar
+    const items = await queryAll<InventoryItem>(`
+      SELECT * FROM inventory_items
+      WHERE ${where}
+      ORDER BY (COALESCE(stock_number, 0) > 0) DESC, ${CATEGORY_ORDER_SQL}, created_at DESC, id DESC
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+    `, [...params, limit, offset]);
 
     // Calculate pagination metadata
     const totalPages = Math.ceil(total / limit);
@@ -190,10 +192,12 @@ export class InventoryService {
   /**
    * Get category counts for a user
    */
-  async getCategoryCounts(userId: number): Promise<CategoryCounts> {
+  async getCategoryCounts(userId: number, inStockOnly = false): Promise<CategoryCounts> {
+    const where = inStockOnly ? 'user_id = $1 AND stock_number > 0' : 'user_id = $1';
+
     // Get total count
     const totalResult = await queryOne<{ total: string }>(
-      'SELECT COUNT(*) as total FROM inventory_items WHERE user_id = $1',
+      `SELECT COUNT(*) as total FROM inventory_items WHERE ${where}`,
       [userId]
     );
 
@@ -201,7 +205,7 @@ export class InventoryService {
     const categoryResults = await queryAll<{ category: string; count: string }>(`
       SELECT category, COUNT(*) as count
       FROM inventory_items
-      WHERE user_id = $1
+      WHERE ${where}
       GROUP BY category
     `, [userId]);
 

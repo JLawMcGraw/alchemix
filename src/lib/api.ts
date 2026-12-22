@@ -219,6 +219,8 @@ type InventoryQueryParams = {
   category?: InventoryCategory;
   page?: number;
   limit?: number;
+  /** Only items with a stock number above 0 */
+  inStock?: boolean;
 };
 
 // Inventory API (uses new /api/inventory-items endpoint)
@@ -237,6 +239,9 @@ export const inventoryApi = {
     if (params?.limit) {
       searchParams.set('limit', params.limit.toString());
     }
+    if (params?.inStock) {
+      searchParams.set('inStock', 'true');
+    }
 
     const queryString = searchParams.toString();
     const url = `/api/inventory-items${queryString ? `?${queryString}` : ''}`;
@@ -252,11 +257,11 @@ export const inventoryApi = {
     };
   },
 
-  async getCategoryCounts(): Promise<Record<string, number>> {
+  async getCategoryCounts(options?: { inStock?: boolean }): Promise<Record<string, number>> {
     const { data } = await apiClient.get<{
       success: boolean;
       data: Record<string, number>;
-    }>('/api/inventory-items/category-counts');
+    }>(`/api/inventory-items/category-counts${options?.inStock ? '?inStock=true' : ''}`);
     return data.data;
   },
 

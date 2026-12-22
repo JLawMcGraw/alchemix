@@ -141,7 +141,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     });
   }
 
-  const result = await inventoryService.getAll(userId, { page, limit }, categoryParam);
+  const inStockOnly = req.query.inStock === 'true';
+  const result = await inventoryService.getAll(userId, { page, limit }, categoryParam, inStockOnly);
 
   res.json({
     success: true,
@@ -163,7 +164,7 @@ router.get('/category-counts', asyncHandler(async (req: Request, res: Response) 
     });
   }
 
-  const counts = await inventoryService.getCategoryCounts(userId);
+  const counts = await inventoryService.getCategoryCounts(userId, req.query.inStock === 'true');
 
   logger.debug('Category counts calculated', { counts });
 

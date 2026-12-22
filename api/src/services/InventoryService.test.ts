@@ -125,6 +125,41 @@ describe('InventoryService', () => {
       });
     });
 
+    it('lists in-stock items first, then bottles before the rest', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '0' });
+
+      await inventoryService.getAll(userId, { page: 1, limit: 10 });
+
+      const sql = (queryAll as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+      expect(sql).toMatch(/ORDER BY \(COALESCE\(stock_number, 0\) > 0\) DESC, CASE category WHEN 'spirit' THEN 0 /);
+      expect(sql).toMatch(/WHEN 'garnish' THEN 8 ELSE 9 END, created_at DESC, id DESC/);
+    });
+
+    it('can return only in-stock items, with a matching total', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '3' });
+
+      const result = await inventoryService.getAll(userId, { page: 2, limit: 10 }, 'garnish', true);
+
+      const [countSql, countParams] = (queryOne as ReturnType<typeof vi.fn>).mock.calls[0];
+      const [listSql, listParams] = (queryAll as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(countSql).toContain('stock_number > 0');
+      expect(countParams).toEqual([userId, 'garnish']);
+      expect(listSql).toContain('stock_number > 0');
+      expect(listSql).toContain('LIMIT $3 OFFSET $4');
+      expect(listParams).toEqual([userId, 'garnish', 10, 10]);
+      expect(result.pagination.total).toBe(3);
+    });
+
+    it('includes out-of-stock items by default', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '0' });
+
+      await inventoryService.getAll(userId, { page: 1, limit: 10 });
+
+      const [listSql, listParams] = (queryAll as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(listSql).not.toContain('stock_number > 0');
+      expect(listParams).toEqual([userId, 10, 0]);
+    });
+
     it('should not return items from other users', async () => {
       (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '1' });
       const mockItems = [createMockItem({ name: 'My Item' })];

@@ -113,6 +113,27 @@ describe('Inventory Items Routes', () => {
   });
 
   describe('GET /api/inventory-items', () => {
+    it('returns only in-stock items when inStock=true', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '0' });
+      (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+
+      const res = await request(app).get('/api/inventory-items?inStock=true');
+
+      expect(res.status).toBe(200);
+      expect((queryAll as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain('stock_number > 0');
+    });
+
+    it('counts only in-stock items per category when inStock=true', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '0' });
+      (queryAll as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+
+      const res = await request(app).get('/api/inventory-items/category-counts?inStock=true');
+
+      expect(res.status).toBe(200);
+      expect((queryOne as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain('stock_number > 0');
+      expect((queryAll as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain('stock_number > 0');
+    });
+
     it('should return empty list when user has no items', async () => {
       // Mock: total count = 0
       (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ total: '0' });

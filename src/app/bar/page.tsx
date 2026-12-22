@@ -7,7 +7,7 @@ import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { Button, useToast, LoadingSpinner } from '@/components/ui';
 import { Card } from '@/components/ui/Card';
 import { BottleCard } from '@/components/BottleCard';
-import { Wine, Upload, Plus, Martini, X, ChevronLeft, ChevronRight, Trash2, Grid3X3, List, ChevronDown, Filter } from 'lucide-react';
+import { Wine, Upload, Plus, Martini, X, ChevronLeft, ChevronRight, Trash2, Grid3X3, List, ChevronDown, Filter, Eye, EyeOff } from 'lucide-react';
 import { CSVUploadModal, AddBottleModal, ItemDetailModal, DeleteConfirmModal } from '@/components/modals';
 import { PeriodicTable } from '@/components/PeriodicTable';
 import { type PeriodicElement, elementToAddModalPreFill, type AddModalPreFill, itemMatchesElement } from '@/lib/periodicTable';
@@ -15,6 +15,9 @@ import { inventoryApi } from '@/lib/api';
 import type { InventoryCategory, InventoryItem, InventoryItemInput } from '@/types';
 import { categorizeSpirit, matchesSpiritCategory, SpiritCategory } from '@/lib/spirits';
 import styles from './bar.module.css';
+
+const SHOW_OUT_OF_STOCK_KEY = 'alchemix-bar-show-out-of-stock';
+const isInStock = (item: InventoryItem) => (item.stock_number ?? 0) > 0;
 
 type CategoryTab = {
   id: InventoryCategory | 'all';
@@ -70,6 +73,19 @@ function BarPageContent() {
   // View mode: 'periodic' (periodic table) or 'list' (traditional list)
   const [viewMode, setViewMode] = useState<'periodic' | 'list'>('periodic');
 
+  // Out-of-stock items are hidden unless the user asks for them (remembered between visits)
+  const [showOutOfStock, setShowOutOfStock] = useState(false);
+  useEffect(() => {
+    setShowOutOfStock(localStorage.getItem(SHOW_OUT_OF_STOCK_KEY) === 'true');
+  }, []);
+  const toggleOutOfStock = () => {
+    setShowOutOfStock((prev) => {
+      localStorage.setItem(SHOW_OUT_OF_STOCK_KEY, String(!prev));
+      return !prev;
+    });
+    setCurrentPage(1);
+  };
+
   // Periodic table element filter
   const [selectedElement, setSelectedElement] = useState<PeriodicElement | null>(null);
 
@@ -101,7 +117,7 @@ function BarPageContent() {
   // Fetch category counts on mount
   useEffect(() => {
     if (isAuthenticated && !isValidating) {
-      inventoryApi.getCategoryCounts()
+      inventoryApi.getCategoryCounts({ inStock: !showOutOfStock })
         .then(counts => {
           setCategoryCounts(counts);
         })
@@ -109,7 +125,7 @@ function BarPageContent() {
           // Silently fail - category counts are non-critical
         });
     }
-  }, [isAuthenticated, isValidating]);
+  }, [isAuthenticated, isValidating, showOutOfStock, inventoryItems]);
 
 
   // Fetch items when category or page changes (server-side filtering + pagination)
@@ -117,7 +133,7 @@ function BarPageContent() {
     if (isAuthenticated && !isValidating) {
       const loadItems = async () => {
         try {
-          await fetchItems(currentPage, 50, activeCategory);
+          await fetchItems(currentPage, 50, activeCategory, !showOutOfStock);
           // Backfill periodic tags and categories for items that need them
           if (!hasInitiallyLoaded) {
             const [tagsResult, categoriesResult] = await Promise.all([
@@ -126,7 +142,7 @@ function BarPageContent() {
             ]);
             if (tagsResult.updated > 0 || categoriesResult.updated > 0) {
               // Refetch to get updated data
-              await fetchItems(currentPage, 50, activeCategory);
+              await fetchItems(currentPage, 50, activeCategory, !showOutOfStock);
             }
           }
         } catch {
@@ -140,7 +156,7 @@ function BarPageContent() {
       setSelectedIds(new Set());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchItems is stable, hasInitiallyLoaded intentionally excluded to run only once
-  }, [isAuthenticated, isValidating, currentPage, activeCategory]);
+  }, [isAuthenticated, isValidating, currentPage, activeCategory, showOutOfStock]);
 
   // The periodic table, search and element filters need the whole bar, not one page of it
   useEffect(() => {
@@ -160,18 +176,20 @@ function BarPageContent() {
   // This ensures the periodic table shows accurate counts across all categories regardless of filters
   const periodicTableItems = useMemo(() => {
     // Prefer allItemsForPeriodicTable (complete inventory) over itemsArray (potentially filtered)
-    if (allItemsForPeriodicTable.length > 0) {
-      return allItemsForPeriodicTable;
-    }
-    // Fallback to itemsArray only before all items are fetched
-    return itemsArray;
+    return allItemsForPeriodicTable.length > 0 ? allItemsForPeriodicTable : itemsArray;
   }, [allItemsForPeriodicTable, itemsArray]);
+
+  const outOfStockCount = useMemo(
+    () => allItemsForPeriodicTable.filter((item) => !isInStock(item)).length,
+    [allItemsForPeriodicTable]
+  );
 
   // Apply client-side filters (category filtering is server-side)
   // useMemo must be called before any conditional returns
-  const filteredItems = useMemo(() => {
+  const matchingItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     let items = query || selectedElement || spiritTypeFilter ? periodicTableItems : itemsArray;
+
 
     if (query) {
       items = items.filter(item => `${item.name} ${item.type ?? ''}`.toLowerCase().includes(query));
@@ -193,6 +211,12 @@ function BarPageContent() {
 
     return items;
   }, [itemsArray, periodicTableItems, spiritTypeFilter, selectedElement, searchQuery]);
+
+  // The list below hides out-of-stock items unless the toggle is on; the periodic table always uses matchingItems
+  const filteredItems = useMemo(
+    () => (showOutOfStock ? matchingItems : matchingItems.filter(isInStock)),
+    [matchingItems, showOutOfStock]
+  );
 
   const isClientFiltered = Boolean(searchQuery.trim() || selectedElement || spiritTypeFilter);
 
@@ -338,8 +362,8 @@ function BarPageContent() {
       await inventoryApi.deleteBulk(idsArray);
 
       // Refresh items, counts, and all items for periodic table
-      await fetchItems(currentPage, 50, activeCategory);
-      const counts = await inventoryApi.getCategoryCounts();
+      await fetchItems(currentPage, 50, activeCategory, !showOutOfStock);
+      const counts = await inventoryApi.getCategoryCounts({ inStock: !showOutOfStock });
       setCategoryCounts(counts);
       const { items: allItems } = await inventoryApi.getAll({ page: 1, limit: 500 });
       setAllItemsForPeriodicTable(allItems);
@@ -465,6 +489,20 @@ function BarPageContent() {
               )}
             </div>
 
+            {/* Out-of-stock toggle */}
+            {outOfStockCount > 0 && (
+              <button
+                type="button"
+                className={`${styles.filterTrigger} ${showOutOfStock ? styles.filterActive : ''}`}
+                onClick={toggleOutOfStock}
+                aria-pressed={showOutOfStock}
+                title={showOutOfStock ? 'Hide items with no stock' : 'Show items with no stock'}
+              >
+                {showOutOfStock ? <Eye size={14} /> : <EyeOff size={14} />}
+                <span className={styles.filterTriggerLabel}>Out of stock ({outOfStockCount})</span>
+              </button>
+            )}
+
             {/* View Toggle */}
             <div className={styles.viewToggle}>
               <button
@@ -524,7 +562,7 @@ function BarPageContent() {
         {viewMode === 'periodic' && !searchQuery.trim() && (
           <PeriodicTable
             inventoryItems={periodicTableItems}
-            filteredItems={activeCategory !== 'all' || spiritTypeFilter || selectedElement ? filteredItems : undefined}
+            filteredItems={activeCategory !== 'all' || spiritTypeFilter || selectedElement ? matchingItems : undefined}
             selectedElement={selectedElement}
             onElementClick={(element) => {
               setSelectedElement(element);
