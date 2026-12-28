@@ -33,7 +33,7 @@
     "@alchemix/spirits": "file:packages/spirits",
     "@alchemix/types": "file:packages/types",
     "axios": "^1.6.5",
-    "d3-force": "^3.0.0",
+    "d3-force": "^3.0.1",
     "lucide-react": "^0.555.0",
     "next": "^15.5.31",
     "react": "^18.2.0",
