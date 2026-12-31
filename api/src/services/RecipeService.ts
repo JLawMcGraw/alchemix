@@ -8,6 +8,7 @@
 import type { MadeDetails } from './NotebookService';
 import { queryOne, queryAll, execute, transaction } from '../database/db';
 import { sanitizeString } from '../utils/inputValidator';
+import { joinWrappedIngredients, splitIngredients } from '../utils/ingredientLines';
 import { Recipe } from '../types';
 import { logger } from '../utils/logger';
 
@@ -810,6 +811,10 @@ export class RecipeService {
       return { valid: false, error: 'Ingredients must be a JSON string or array' };
     }
 
+    if (ingredientArray.every((line): line is string => typeof line === 'string')) {
+      ingredientArray = joinWrappedIngredients(ingredientArray);
+    }
+
     // Validate array length
     if (ingredientArray.length > 100) {
       return { valid: false, error: 'Too many ingredients (maximum 100)' };
@@ -887,21 +892,7 @@ export class RecipeService {
       'Recipe Items', 'recipe items', 'Components', 'components'
     ]);
 
-    let ingredientsArray: string[] = [];
-    if (ingredientsField) {
-      const ingredientsStr = String(ingredientsField).trim();
-      if (ingredientsStr.length > 0) {
-        if (ingredientsStr.includes(';')) {
-          ingredientsArray = ingredientsStr.split(';').map(i => i.trim()).filter(i => i.length > 0);
-        } else if (ingredientsStr.includes('|')) {
-          ingredientsArray = ingredientsStr.split('|').map(i => i.trim()).filter(i => i.length > 0);
-        } else if (ingredientsStr.includes('\n')) {
-          ingredientsArray = ingredientsStr.split('\n').map(i => i.trim()).filter(i => i.length > 0);
-        } else {
-          ingredientsArray = ingredientsStr.split(',').map(i => i.trim()).filter(i => i.length > 0);
-        }
-      }
-    }
+    const ingredientsArray = ingredientsField ? splitIngredients(String(ingredientsField)) : [];
 
     return {
       isValid: true,
