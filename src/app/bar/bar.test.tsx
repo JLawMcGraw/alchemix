@@ -117,18 +117,20 @@ describe('My Bar', () => {
   it('asks for a category only when the name is not recognized', async () => {
     await openBar([]);
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    const name = screen.getByRole('textbox', { name: 'Name' });
+    // Role queries are slow on the whole page, which lists every ingredient when the bar is empty
+    const form = within(screen.getByRole('dialog'));
+    const name = form.getByRole('textbox', { name: 'Name' });
 
     fireEvent.change(name, { target: { value: 'Tanqueray Gin' } });
-    expect(screen.queryByRole('textbox', { name: 'Type' })).not.toBeInTheDocument();
+    expect(form.queryByRole('textbox', { name: 'Type' })).not.toBeInTheDocument();
 
     fireEvent.change(name, { target: { value: "Hendrick's" } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Bar' }));
-    expect(await screen.findByText('Pick a category')).toBeInTheDocument();
+    fireEvent.click(form.getByRole('button', { name: 'Add to Bar' }));
+    expect(await form.findByText('Pick a category')).toBeInTheDocument();
     expect(api.add).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Spirit' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Bar' }));
+    fireEvent.click(form.getByRole('button', { name: 'Spirit' }));
+    fireEvent.click(form.getByRole('button', { name: 'Add to Bar' }));
     await waitFor(() =>
       expect(api.add).toHaveBeenCalledWith(expect.objectContaining({ name: "Hendrick's", category: 'spirit' }))
     );
