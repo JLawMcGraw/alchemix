@@ -6,8 +6,8 @@
 |-------|-------|
 | Version | v1.37.0 |
 | Branch | `main` |
-| Tests | 1825 total (1048 backend, 479 frontend, 298 recipe-molecule) |
-| Last Updated | December 21, 2026 |
+| Tests | 2153 total (1218 backend, 584 frontend, 337 recipe-molecule, 14 spirits) |
+| Last Updated | December 31, 2026 |
 
 ---
 
@@ -31,7 +31,7 @@ A full-stack cocktail inventory and recipe management app with AI-powered barten
 | Backend | Express.js, TypeScript, PostgreSQL (pg driver) |
 | AI | Claude Sonnet 5.5 (chat, dashboard note, label reading) with tools and SSE streaming |
 | Auth | JWT + bcrypt, token blacklist, database-backed versioning |
-| Molecule Viz | `@alchemix/recipe-molecule` (custom d3-force SVG) |
+| Molecule Viz | `@alchemix/recipe-molecule` (custom SVG on a hexagon grid) |
 
 ---
 
@@ -53,20 +53,20 @@ A full-stack cocktail inventory and recipe management app with AI-powered barten
 ```
 alchemix/
 ├── src/                        # Frontend (Next.js)
-│   ├── app/                    # Pages: login, onboarding, dashboard, bar, ai, recipes, shopping-list, account
-│   ├── components/             # ui/, layout/, modals/, PeriodicTable, RecipeText, RecipeCard/, BottleCard/
-│   ├── hooks/                  # useAuthGuard.ts, useSettings.ts, useMissingIngredients.ts
+│   ├── app/                    # Pages: login, onboarding, dashboard, bar, ai, recipes, notebook, shopping-list, account
+│   ├── components/             # ui/, layout/, modals/, PeriodicTable, RecipeText, RecipeCard/, BottleCard/, MakeMode/
+│   ├── hooks/                  # useAuthGuard.ts, useSettings.ts, useReadiness.ts
 │   ├── lib/                    # api.ts, store/, periodicTable/, formatters.ts
 │   ├── styles/                 # globals.css (design system variables)
 │   └── types/
 ├── api/                        # Backend (Express)
 │   ├── src/
-│   │   ├── routes/             # auth/, inventory, recipes, collections, favorites, messages, shoppingList, classifications
-│   │   ├── services/           # bartender/, ClassificationService, ShoppingListService (+ ingredientRules)
+│   │   ├── routes/             # auth/, inventory, recipes, collections, favorites, messages, notebook, shoppingList, classifications
+│   │   ├── services/           # bartender/, ClassificationService, NotebookService, ShoppingListService (+ ingredientRules, rumRules)
 │   │   ├── middleware/         # auth.ts, csrf.ts, errorHandler.ts, requestId.ts, requestLogger.ts
 │   │   ├── config/             # env.ts, rateLimiter.ts, validateEnv.ts
 │   │   ├── database/           # db.ts (PostgreSQL pool), schema.sql
-│   │   └── utils/              # logger.ts, tokenBlacklist.ts, inputValidation.ts
+│   │   └── utils/              # logger.ts, tokenBlacklist.ts, inputValidator.ts
 ├── packages/
 │   ├── recipe-molecule/        # Chemical bond-style recipe visualization
 │   ├── spirits/                # Shared spirit-family taxonomy (single authority)
@@ -85,13 +85,13 @@ alchemix/
 npm run dev:all                 # Frontend (3001) + Backend (3000)
 
 # Testing
-cd api && npm test              # All 1048 backend tests
+npm test                        # Frontend tests
+cd api && npm test              # All backend tests
 cd api && npm run test:unit     # Unit tests only
 cd api && npm run test:routes   # Route tests only
 
 # Type checking
-npm run type-check              # Frontend
-cd api && npm run type-check    # Backend
+npm run type-check              # Frontend, backend and molecule package
 
 # Linting
 npm run lint
@@ -102,9 +102,9 @@ npm run lint
 ## Design System Essentials
 
 **Colors** (see `alchemix-design-system.md` for full spec):
-- **Primary**: `#0D9488` (teal - `--bond-agave`)
-- **Background**: `#F8F9FA` (paper white), `#0F172A` (dark slate)
-- **Fonts**: Inter (UI), JetBrains Mono (data/formulas)
+- **Primary**: `#1E293B` (ink - `--color-primary`), with teal `#0D9488` as the accent
+- **Background**: `#FAFBFD` (paper white), `#0F172A` (dark slate)
+- **Fonts**: Inter for everything, Inria Sans for the logo
 
 **Element Group Colors** (periodic table):
 | Variable | Color | Usage |
@@ -122,12 +122,14 @@ npm run lint
 
 ## Key Features
 
-- **9 Pages**: Login, Onboarding, Dashboard, My Bar, AI Bartender, Recipes, Shopping List, Account
+- **9 Pages**: Login, Onboarding, Dashboard, My Bar, AI Bartender, Recipes, Notebook, Shopping List, Account
 - **Onboarding (FTUX)**: 3-step flow - welcome, quick-add bottles (periodic table elements), preview makeable cocktails
 - **Dashboard**: Three drinks to make tonight (`tonightPicks.ts`), bar and recipe stats, AI notes
 - **My Bar**: 9 category tabs, search, BottleCard grid, ItemDetailModal (view/edit)
-- **Recipes**: Collections, bulk operations, CSV import, mastery filters, missing ingredients, made-it log, molecule visualization
-- **AI Bartender**: Reads the whole bar and collection (no search step), acts through tools, saved chat, editable taste notes
+- **Recipes**: Collections, bulk operations, CSV import, readiness filters, missing ingredients, molecule visualization
+- **Make It**: Step-by-step view with scaled amounts and which bottle to use
+- **Notebook**: Drinks made with ratings and notes, and side-by-side tastings
+- **AI Bartender**: Reads the whole bar and collection (no search step), acts through tools, previous chats, editable taste notes
 - **Shopping List**: Persistent items, recipe buckets, near-miss algorithm, move bought items to My Bar
 - **Periodic Table**: Elements in sections, with counts from the user's bar
 

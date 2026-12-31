@@ -1,7 +1,9 @@
 # Molecular Mixology (AlcheMix) — Design System
 
-**Version**: v1.34.0
-**Last Updated**: December 22, 2025
+**Version**: v1.37.0
+**Last Updated**: December 31, 2026
+
+The values in `src/styles/globals.css` are the ones the app uses. If this document disagrees with them, it is out of date.
 
 ---
 
@@ -15,7 +17,6 @@ AlcheMix is a cocktail inventory and recipe management application with a "Molec
 |-------|------------|
 | Frontend | Next.js 15, TypeScript, CSS Modules |
 | State | Zustand 4.5 |
-| Animations | d3-force (molecule physics) |
 | Icons | Lucide React |
 | Molecule Viz | @alchemix/recipe-molecule (custom SVG) |
 
@@ -77,9 +78,10 @@ Colors are desaturated and matte—like diagrams printed on high-quality paper o
   /* Light Mode (Paper) - DEFAULT */
   --bg-paper:          #FAFBFD;  /* Clinical off-white, like quality paper stock */
   --bg-elevated:       #FFFFFF;  /* Pure white for cards/elevated surfaces */
-  --bg-card-header:    #F8FAFC;  /* Slightly gray for card headers */
+  --card-header-bg:    #F8FAFC;  /* Slightly gray for card headers */
   --fg-primary:        #1E293B;  /* Ink black, high contrast */
-  --fg-secondary:      #737891;  /* Gray, for secondary text in cards */
+  --fg-secondary:      #64748B;  /* Graphite, for secondary text */
+  --color-label-muted: #737891;  /* Muted labels and list items in cards */
   --fg-tertiary:       #94A3B8;  /* Light graphite, for hints/placeholders */
   --border-hairline:   #E0E8F3;  /* Structural lines, like graph paper */
   --border-emphasis:   #CBD5E1;  /* Slightly darker for emphasis */
@@ -103,42 +105,12 @@ Colors are desaturated and matte—like diagrams printed on high-quality paper o
   --bond-botanical:    #EC4899;  /* Pink — Amaro, Vermouth, Bitters */
   --bond-acid:         #F59E0B;  /* Yellow — Citrus (Lemon, Lime, Orange) */
   --bond-sugar:        #6366F1;  /* Indigo — Syrups, Liqueurs */
-  --bond-dairy:        #F5F5F4;  /* Cream — Cream, Eggs */
+  --bond-sweet:        #0EA5E9;  /* Sky Blue — Sweet in the balance bars */
+  --bond-dairy:        #E5E5E5;  /* Light gray — Cream */
+  --bond-egg:          #FDE68A;  /* Warm yellow — Eggs */
   --bond-carbonation:  #A1A1AA;  /* Silver — Soda, Tonic, Sparkling */
-
-  /* === PERIODIC TABLE GROUP COLORS (Function/Role) === */
-  /* Light Mode */
-  --group-base:        #1E293B;  /* Dark slate — Base spirits */
-  --group-bridge:      #7C3AED;  /* Violet — Bridge/fortified */
-  --group-modifier:    #EC4899;  /* Pink — Modifiers/liqueurs */
-  --group-sweetener:   #6366F1;  /* Indigo — Sweeteners/syrups */
-  --group-reagent:     #F59E0B;  /* Amber — Acids/juices */
-  --group-catalyst:    #EF4444;  /* Red — Bitters/extracts */
-
-  /* Dark Mode Variants (lighter for visibility on dark backgrounds) */
-  --group-base-dark:      #94A3B8;  /* Light slate — CRITICAL for visibility */
-  --group-bridge-dark:    #A78BFA;  /* Light violet */
-  --group-modifier-dark:  #F472B6;  /* Light pink */
-  --group-sweetener-dark: #818CF8;  /* Light indigo */
-  --group-reagent-dark:   #FBBF24;  /* Light amber */
-  --group-catalyst-dark:  #F87171;  /* Light red */
-
-  /* === PERIODIC TABLE PERIOD COLORS (Origin/Source) === */
-  /* Light Mode */
-  --period-agave:      #0D9488;  /* Teal */
-  --period-cane:       #65A30D;  /* Green */
-  --period-grain:      #D97706;  /* Amber */
-  --period-grape:      #8B5CF6;  /* Violet */
-  --period-fruit:      #F43F5E;  /* Rose */
-  --period-botanic:    #0EA5E9;  /* Sky */
-
-  /* Dark Mode Variants */
-  --period-agave-dark:   #14B8A6;  /* Light teal */
-  --period-cane-dark:    #84CC16;  /* Light green */
-  --period-grain-dark:   #FBBF24;  /* Light amber */
-  --period-grape-dark:   #A78BFA;  /* Light violet */
-  --period-fruit-dark:   #FB7185;  /* Light rose */
-  --period-botanic-dark: #38BDF8;  /* Light sky */
+  --bond-salt:         #EF4444;  /* Red — Salt, Spices, Heat */
+  --bond-garnish:      #10B981;  /* Emerald — Herbs, Garnishes */
 
   /* === FUNCTIONAL COLORS === */
   --status-optimal:    #10B981;  /* Emerald — In stock, balanced */
@@ -146,19 +118,41 @@ Colors are desaturated and matte—like diagrams printed on high-quality paper o
   --status-critical:   #EF4444;  /* Red — Out of stock, error */
   --status-info:       #0EA5E9;  /* Blue — Informational */
 
-  /* === RECIPE MASTERY COLORS === */
-  --mastery-craftable: #0EBB84;  /* Green — Have all ingredients */
-  --mastery-near-miss: #CEC400;  /* Yellow — Missing 1 ingredient */
-  --mastery-2-3-away:  #EDA600;  /* Orange — Missing 2-3 ingredients */
-  --mastery-major-gaps:#7F99BC;  /* Blue-gray — Missing 4+ ingredients */
-  
   /* === INTERACTION STATES === */
   --focus-ring:        #0D9488;  /* Teal focus ring (matches agave, feels "primary") */
   --hover-overlay:     rgba(0, 0, 0, 0.04);  /* Light mode hover */
   --hover-overlay-dark: rgba(255, 255, 255, 0.06);  /* Dark mode hover */
-  --selected-bg:       rgba(13, 148, 136, 0.08);  /* Teal tint for selected */
+  --selected-bg:       rgba(30, 41, 59, 0.08);  /* Slate tint for selected */
 }
 ```
+
+In dark mode the same variables get other values under `[data-theme="dark"]`. The `--bond-*` and `--status-*` colors get brighter.
+
+**Colors set in TypeScript**, not as CSS variables:
+
+| What | Where |
+|------|-------|
+| Group and period tags, light and dark | `src/lib/periodicTable/constants.ts` |
+| How close a recipe is | `src/lib/readiness.ts` |
+
+| Readiness | Color |
+|-----------|-------|
+| Ready | `#0EBB84` |
+| After a Store Run | `#0EA5E9` |
+| Make a Syrup First | `#6366F1` |
+| One Bottle Away | `#EDA600` |
+| Further Off | `#7F99BC` |
+
+| Period | Light | Dark |
+|--------|-------|------|
+| Agave | `#0D9488` | `#14B8A6` |
+| Cane | `#65A30D` | `#84CC16` |
+| Grain | `#D97706` | `#FBBF24` |
+| Grape | `#8B5CF6` | `#A78BFA` |
+| Fruit | `#F43F5E` | `#FB7185` |
+| Botanic | `#0EA5E9` | `#38BDF8` |
+
+The group colors are listed in [Dark Mode Color Handling](#1-the-periodic-table-of-mixology).
 
 ### Typography
 
@@ -267,8 +261,10 @@ Colors are desaturated and matte—like diagrams printed on high-quality paper o
   --radius-card:    8px;      /* Rounded corners for cards */
   --radius-input:   6px;      /* Softened inputs */
   --radius-button:  6px;      /* Buttons match inputs */
-  --radius-pill:    9999px;   /* Full round for tags/badges */
-  --radius-sm:      4px;      /* Small elements */
+  --radius-full:    9999px;   /* Full round for tags/badges */
+  --radius:         8px;      /* Default */
+  --radius-sm:      6px;      /* Small elements */
+  --radius-lg:      12px;     /* Large panels */
 }
 ```
 
@@ -288,7 +284,7 @@ This is a FLAT design system. Depth is communicated through borders and subtle b
   --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.06);
   
   /* Focus ring - NOT a shadow, a proper outline/ring */
-  --ring-focus: 0 0 0 2px var(--bg-paper), 0 0 0 4px var(--focus-ring);
+  --ring-focus: 0 0 0 2px var(--color-ui-bg-base), 0 0 0 4px var(--focus-ring);
 }
 ```
 
@@ -296,18 +292,16 @@ This is a FLAT design system. Depth is communicated through borders and subtle b
 
 ```css
 :root {
-  --space-1:   4px;
-  --space-2:   8px;    /* Base unit */
-  --space-3:   12px;
-  --space-4:   16px;
-  --space-5:   20px;
-  --space-6:   24px;
-  --space-8:   32px;
-  --space-10:  40px;
-  --space-12:  48px;
-  --space-16:  64px;
-  --space-20:  80px;
-  --space-24:  96px;
+  --space-0:   4px;    /* Half unit */
+  --space-1:   8px;    /* Base unit */
+  --space-2:   16px;
+  --space-3:   24px;
+  --space-4:   32px;
+  --space-5:   40px;
+  --space-6:   48px;
+  --space-8:   64px;
+  --space-10:  80px;
+  --space-12:  96px;
 }
 ```
 
@@ -317,15 +311,15 @@ This is a FLAT design system. Depth is communicated through borders and subtle b
 
 ### The "Element" (Ingredient Card)
 
-The atomic building block of the Periodic Table view. MUST be a perfect square.
+The atomic building block of the Periodic Table view. Slightly taller than wide.
 
 ```
 ┌─────────────────────┐  ← 3px top border in group color
-│ 01                  │  ← Atomic Number (top-left, mono, 9px)
+│ 01              (3) │  ← Atomic number (12px) and stock count
 │                     │
-│        Ry           │  ← Symbol (center, mono bold, 24px)
+│        Ry           │  ← Symbol (center, bold, 24px)
 │                     │
-│    RYE WHISKEY      │  ← Full Name (bottom, truncated, 8px uppercase)
+│    RYE WHISKEY      │  ← Full name (up to 2 lines, 11px uppercase)
 └─────────────────────┘
 ```
 
@@ -333,73 +327,46 @@ The atomic building block of the Periodic Table view. MUST be a perfect square.
 
 | Property | Value |
 |----------|-------|
-| Shape | Perfect square (`aspect-ratio: 1`) |
+| Size | 96×104px; 76×84 small, 108×116 large, 72×80 on phones |
 | Background | `--bg-elevated` (white in light mode) |
 | Border | `1px solid --border-hairline` |
-| Top Border | `3px solid [group-color]` (overrides top border) |
+| Top Border | 3px bar in the group color |
+| Add Button | Round `+`, bottom-right |
 | Border Radius | `--radius-card` (8px) |
-| Padding | `--space-2` (8px) |
+| Padding | `--space-2` (16px) at the sides |
 
 **States**:
 
 | State | Behavior |
 |-------|----------|
 | Default | As specified above |
-| Hover | `transform: scale(1.05)`, `box-shadow: --shadow-hover`, `z-index: 10` |
+| Hover | `transform: scale(1.05)`, `box-shadow: --shadow-hover`, border in the group color |
 | Selected | `border-color: [group-color]`, `box-shadow: 0 0 0 2px [group-color]` |
-| Disabled/Out-of-Stock | `opacity: 0.4`, top border becomes `--fg-tertiary` |
-
-**Logistics Mode Variant**: Same card but adds a small "stock level" bar at the bottom (like liquid in a beaker).
+| None in Stock | `opacity: 0.5` (0.4 in dark mode) |
 
 ### The "Molecule" (Recipe Visualization)
 
-Recipes rendered as 2D node-link diagrams. This is the HERO component.
+Recipes drawn like a structural formula from organic chemistry: monochrome, with no colored circles.
 
-**Structure**:
+- **Spirits** are benzene rings (22px radius) with the name inside, such as RUM or GIN.
+- **Other ingredients** are short text labels on the corners of a hexagon grid, joined by bonds.
+- **Positions are calculated, not simulated**, so a recipe always looks the same.
+- **Hovering** a node shows the full ingredient. The legend explains the labels.
 
-```
-           [Sv]  ←  Modifier node (smaller, 28px radius)
-            │
-            │   ← Bond line (stroke-width = volume)
-            │
-  [Cp]────[Ry]────[Or]
-            │
-            │
-          [Ab]  ← Garnish node (smallest, 16px radius)
-```
-
-**Node Specifications**:
-
-| Node Type | Circle Radius | Fill | Symbol Size |
-|-----------|---------------|------|-------------|
-| Base Spirit | 40px | `[group-color]` | 18px |
-| Modifier | 28px | `[group-color]` | 14px |
-| Garnish | 16px | `[group-color]` | 10px |
-
-**Bond (Line) Specifications**:
-
-| Property | Value |
-|----------|-------|
-| Stroke Color | `--border-hairline` (or `--border-emphasis`) |
-| Stroke Width | Proportional to volume: 0.5oz = 2px, 1oz = 3px, 2oz = 4px |
-| Stroke Linecap | `round` |
-
-**Labels**: Below each node, display volume in monospace (`01.00 oz`). For garnishes, display "Twist" or "Wheel" etc.
-
-**Layout**: Uses d3-force simulation for physics-based positioning. Nodes repel each other while bonds maintain distances.
-
-**Interaction**: Clicking a node highlights it and shows ingredient detail. Hovering shows tooltip with full name.
+Labels, bond types and layout rules are in `Documentation/MOLECULE_VISUALIZATION.md`.
 
 ### The Balance Meter (Stoichiometry)
 
 Shows recipe balance across key dimensions. Horizontal bar chart.
 
 ```
-SPIRIT   ████████████░░░░░░░░░  65%
-BITTER   ██████████░░░░░░░░░░░  45%
-SWEET    ███████░░░░░░░░░░░░░░  38%
-ACID     ░░░░░░░░░░░░░░░░░░░░░   0%
+SPIRIT   █████████████████████  2.0
+BITTER   ░░░░░░░░░░░░░░░░░░░░░    0
+SWEET    ███████░░░░░░░░░░░░░░  0.75
+ACID     ███████░░░░░░░░░░░░░░  0.75
 ```
+
+Values are ounces, and the longest bar is the largest of the four. Wine and liqueurs count as part spirit, part sweet (`core/balance.ts`).
 
 **Specifications**:
 
@@ -414,14 +381,14 @@ ACID     ░░░░░░░░░░░░░░░░░░░░░   0%
 
 ### Buttons
 
-All buttons are utilitarian and technical. No rounded corners. No gradients.
+All buttons are utilitarian and technical. Slightly rounded (6px). No gradients.
 
 **Base Styles (All Variants)**:
 
 ```css
 .btn-base {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;        /* 11px */
+  font-size: 0.75rem;          /* 12px */
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -436,7 +403,7 @@ All buttons are utilitarian and technical. No rounded corners. No gradients.
 
 | Variant | Background | Border | Text | Hover |
 |---------|------------|--------|------|-------|
-| Primary | `--bond-agave` | none | white | `brightness(1.1)` |
+| Primary | `--color-primary` (ink) | none | white | `--color-primary-hover` |
 | Secondary | transparent | `1px solid --border-hairline` | `--fg-primary` | `border-color: --fg-primary` |
 | Ghost | transparent | none | `--fg-secondary` | `background: --hover-overlay` |
 | Danger | transparent | `1px solid --status-critical` | `--status-critical` | `background: --status-critical`, text white |
@@ -462,7 +429,7 @@ Inputs should feel like laboratory instruments—precise, clinical, with clear a
 | Border Radius | `--radius-input` |
 | Padding | `10px 12px 10px 28px` (left padding for prefix) |
 | Font | `--font-mono`, 13px |
-| Prefix | `>` character, absolute positioned, `--bond-agave` color |
+| Prefix | `>` character, absolute positioned, `--color-primary` |
 | Placeholder | `--fg-tertiary`, italic |
 | Focus | `border-color: --focus-ring`, `box-shadow: var(--ring-focus)` |
 
@@ -485,7 +452,7 @@ Mechanical, clicky feel. Use `font-variant-numeric: tabular-nums` for the number
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
-  padding: var(--space-6);
+  padding: var(--space-3);   /* 24px */
 }
 ```
 
@@ -536,7 +503,7 @@ Horizontal tab navigation for filtering inventory by category.
 | Inactive State | `background: transparent`, `color: --fg-secondary` |
 | Hover (inactive) | `background: --hover-overlay` |
 
-**Categories**: All, Spirits, Liqueur, Wine/Vermouth, Mixers, Bitters, Syrups, Fresh, Tools
+**Categories**: Spirit, Liqueur, Wine, Beer, Bitters, Mixer, Syrup, Garnish, Pantry
 
 ### BottleCard (Inventory Item Card)
 
@@ -563,7 +530,7 @@ Card component for displaying inventory items in the My Bar grid view.
 | Background | `--bg-elevated` (white) |
 | Border | `1px solid #E0E8F3` |
 | Border Radius | `8px` (var(--radius-card)) |
-| Header Background | `#F8FAFC` (var(--color-card-header)) |
+| Header Background | `#F8FAFC` (var(--card-header-bg)) |
 | Header Padding | `12px 16px` |
 | Header Border | `1px solid #E0E8F3` bottom |
 | Details Padding | `12px 16px 16px` |
@@ -571,7 +538,7 @@ Card component for displaying inventory items in the My Bar grid view.
 
 **Header Layout**:
 - Checkbox (16×16) on left for bulk selection
-- Item name with stock count in parentheses (e.g., "Angostura (2)")
+- Item name. The stock is in the - / + buttons, or in parentheses after the name on cards without them
 - Font: var(--font-sans), 16px, weight 600
 
 **Periodic Badges**:
@@ -613,23 +580,22 @@ Card component for displaying inventory items in the My Bar grid view.
 
 **Pages** (Next.js App Router):
 - `/login` - Authentication
-- `/dashboard` - Lab overview with stats
+- `/onboarding` - First-time setup
+- `/dashboard` - Tonight's drinks and lab overview
 - `/bar` - Inventory (My Bar) with Periodic Table
 - `/recipes` - Recipe management with collections
-- `/ai` - AI Bartender chat
-- `/favorites` - Saved recipes
+- `/ai` - AI Bartender chat and previous chats
+- `/notebook` - Drinks made and side-by-side tastings
+- `/favorites` - Redirects to the favorites tab of `/recipes`
 - `/shopping-list` - Smart shopping recommendations
-- `/account` - User settings, export/import
-- `/settings` - Theme and preferences
+- `/account` - Account, theme, export/import
+- `/settings` - Redirects to `/account`
 
 ### Grid System
 
-**Container**: `max-width: 1400px`, centered, `padding: 0 24px`
+**Container**: centered, `max-width` 1400px (1024px on the dashboard, 840px in the notebook)
 
-**Periodic Table Grid** (6×6):
-- Desktop: `grid-template-columns: repeat(6, 1fr)`, `gap: 8px`
-- Tablet: `grid-template-columns: repeat(3, 1fr)`
-- Mobile: `grid-template-columns: repeat(2, 1fr)`
+**Periodic Table**: 7 titled sections of element cards that wrap to the width available
 
 **Main Layout**:
 ```
@@ -643,20 +609,20 @@ Card component for displaying inventory items in the My Bar grid view.
 └─────────────────────────────────────────────────────┘
 ```
 
-**TopNav Navigation**: Dashboard, My Bar, Ask the Bartender (with green indicator dot), Recipes, Shop List
+**TopNav Navigation**: Dashboard, My Bar, Ask the Bartender (with green indicator dot), Recipes, Notebook, Shopping List
 
-**Availability Strip** (recipe detail, above the molecule): "Ready to make with your bar" in `--mastery-craftable`, or "Missing N" followed by chips that add each ingredient to the shopping list
+**Availability Strip** (recipe detail, above the molecule): "Ready to make with your bar" in green (`#0EBB84`), or what it lacks grouped as Needs (bottles), Make (syrups) and Buy (groceries). Tapping an ingredient adds it to the shopping list
 
-**Bartender Actions**: things the bartender did appear under its message as a check mark and one line, 12px mono in `--mastery-craftable`
+**Bartender Actions**: things the bartender did appear under its message as a check mark and one line, 12px in the same green
 
 **Active Nav Indicator**: 2px underline, positioned 6px from bottom of text (close to the word)
 
 ### Section Spacing
 
-- Between major sections: `--space-16` to `--space-24` (64-96px)
-- Section internal padding: `--space-12` (48px)
-- Card internal padding: `--space-6` (24px)
-- Tight element spacing: `--space-2` (8px)
+- Between major sections: `--space-8` to `--space-12` (64-96px)
+- Section internal padding: `--space-6` (48px)
+- Card internal padding: `--space-3` (24px)
+- Tight element spacing: `--space-1` (8px)
 
 ### Alignment Philosophy
 
@@ -669,7 +635,7 @@ EVERYTHING ALIGNS. Use the 8px grid religiously. Numbers should use `tabular-num
 **MANDATORY DESIGN CHOICES** — These are non-negotiable to maintain the scientific aesthetic:
 
 ### 1. The Periodic Table of Mixology
-A 6×6 grid visualizing ingredient TYPES by function (group) and origin (period).
+My Bar shows ingredient elements in sections, such as Base Spirits and Liqueurs, with the user's stock counted on each. Separately, every bottle has two tags: its function (group) and origin (period).
 
 **Groups (Columns)** - Functional role in cocktails:
 | Group | Function | Examples |
@@ -691,11 +657,9 @@ A 6×6 grid visualizing ingredient TYPES by function (group) and origin (period)
 | Fruit | Fresh fruit | Citrus, Berries, Tropical |
 | Botanic | Herbs/botanicals | Bitters, Vermouth, Amaro |
 
-Each cell shows a predefined element TYPE with the user's inventory items counted against it.
-
 **Dark Mode Color Handling**:
 
-The periodic table uses theme-aware colors to ensure visibility in both light and dark modes. Each group and period has a `color` and `colorDark` variant defined in `src/lib/periodicTable/constants.ts`.
+The group and period tags use theme-aware colors to ensure visibility in both light and dark modes. Each group and period has a `color` and `colorDark` variant defined in `src/lib/periodicTable/constants.ts`.
 
 | Group | Light Mode | Dark Mode | Issue Solved |
 |-------|------------|-----------|--------------|
@@ -715,25 +679,24 @@ Never `1.5 oz`. Always `01.50 oz`. This is a laboratory. Precision matters. Use 
 Display recipes as formulas: `Ry₂ · Sv₁ · Cp₁` (with proper subscripts). The interpunct (·) separates components. This appears in card headers, not just the molecule view.
 
 ### 4. Recipes Are Molecular Diagrams
-Never display a recipe as just a list. Always show the node-link molecular structure. The list is secondary/supplementary.
+Never display a recipe as just a list. Show the molecule with it: on recipe cards, and beside the ingredients in the recipe view (above them on narrow screens).
 
 ### 5. Color Coding by Chemical Group
 Every ingredient belongs to a "group" with a specific color. This color appears as:
 - Top border on Element cards
-- Fill color on molecular nodes
-- Pip/dot next to ingredient names in lists
+- Labelled pip next to ingredient names in the recipe view
 
 ### 6. The Balance Check
-Every recipe view includes a "Stoichiometric Balance" visualization—showing the ratio of Spirit/Bitter/Sweet/Acid. This isn't decorative; it's functional.
+Every recipe view includes a "Stoichiometric Balance"—the ounces of Spirit/Bitter/Sweet/Acid. This isn't decorative; it's functional.
 
-### 7. Force-Directed Layout
-Molecular diagrams use d3-force for physics-based node positioning. Nodes repel each other while bonds pull connected nodes together, creating organic-looking molecule structures.
+### 7. Predictable Layout
+Molecules are placed on a hexagon grid by fixed rules, so the same recipe always gives the same drawing.
 
 ### 8. Hairline Everything
 1px borders define all structural elements. The UI should feel drawn with a technical pen.
 
 ### 9. Monospace for Data
-ALL data (numbers, measurements, element symbols, formulas) uses the monospace font. ALL prose (names, descriptions, labels) uses the sans-serif font. No mixing.
+Data (numbers, measurements, element symbols, formulas) uses `--font-mono`, which is currently Inter like everything else. Use `tabular-nums` where numbers should line up.
 
 ### 10. Terminal Prefix
 Text inputs have a `>` prefix character. This creates the "command line" feel of interacting with laboratory software.
@@ -743,19 +706,6 @@ Text inputs have a `>` prefix character. This creates the "command line" feel of
 ## 6. Effects & Animation
 
 **Motion Feel**: "Magnetic" and "Viscous." Elements should feel like they have mass and are suspended in liquid. Not bouncy, not snappy—*deliberate*.
-
-### Molecule Animations (d3-force)
-
-The `@alchemix/recipe-molecule` package uses d3-force for physics-based node positioning:
-
-```typescript
-// Force simulation for molecule layout
-const simulation = forceSimulation(nodes)
-  .force('charge', forceManyBody().strength(-150))
-  .force('link', forceLink(bonds).distance(60))
-  .force('center', forceCenter(width / 2, height / 2))
-  .force('collision', forceCollide().radius(30));
-```
 
 **Transition Defaults**:
 
@@ -777,7 +727,7 @@ transition: color 100ms ease, opacity 100ms ease;
 | Element Card | `scale(1.05)`, lift shadow, z-index bump |
 | Card | `translateY(-2px)`, subtle shadow |
 | Button | Color shift, no transform |
-| Molecular Node | `scale(1.1)`, highlight stroke |
+| Molecule Node | Tooltip with the full ingredient |
 | Table Row | Background highlight (`--hover-overlay`) |
 
 **Keyframe Animations**:
@@ -867,10 +817,8 @@ xl: 1280px
 
 **Typography Scaling**: Minimal changes. The type scale is already compact. Hero titles may drop one size.
 
-**Periodic Table** (6×6 grid):
-- lg+: 6 columns (full grid)
-- md: 3 columns (scrollable)
-- sm: 2 columns (scrollable)
+**Periodic Table**:
+- Element cards wrap at every width, and shrink to 72×80px at ≤640px
 
 **Main Layout**:
 - Full-width content with TopNav
@@ -882,10 +830,10 @@ xl: 1280px
 
 **TopNav**:
 - Desktop: Full horizontal navigation
-- Mobile (≤768px): Fixed bottom tab bar, 56px, icon over 11px label: Home, Bar, Ask, Recipes, Shop
+- Mobile (≤768px): Fixed bottom tab bar, 56px, icon over 11px label: Home, Bar, Ask, Recipes, Notes, Shop
 
 **Recipe Detail Footer** (≤640px):
-- One row: Favorite, Made, Undo, and a "more" menu holding To Phone and Export
+- One row: Make It, Favorite, Made, Undo, and a "more" menu holding To Phone and Export
 - No text Close button at any size; the header X, backdrop and Esc close the modal
 
 **Touch Targets**:
@@ -929,21 +877,19 @@ Focus ring is ALWAYS visible on keyboard navigation. Never remove outlines witho
 
 ### Screen Reader Considerations
 
-- Element cards: `role="button"`, `aria-label="[Full Name], [Group], [Stock Status]"`
+- Element cards: buttons with `aria-pressed` for the selected one
 - Molecule diagram: `role="img"`, `aria-label` describing the recipe structure
-- Mode toggle: `role="tablist"` with `role="tab"` for each option
-- Balance bars: `role="progressbar"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax`
 
 ### Reduced Motion
 
 Respect `prefers-reduced-motion`:
-- Disable Brownian motion on nodes
+- Disable the logo's Brownian motion
 - Keep transforms but make them instant
 - Maintain all functionality
 
 ### Keyboard Navigation
 
-- Periodic Table: Arrow key navigation between elements
+- Periodic Table: Tab between elements, Enter or Space to select
 - Tab order: Logical flow through interactive elements
 - Escape: Close modals/panels
 - Enter/Space: Activate buttons and cards
@@ -954,9 +900,9 @@ Respect `prefers-reduced-motion`:
 
 ### Dashboard
 
-**Focus**: Overview of bar composition and recipe mastery
+**Focus**: What to make tonight, then an overview of the bar and recipes
 
-**Layout**: Two-column grid layout
+**Layout**: Three drinks to make tonight, then a two-column grid
 - **Left Column**: Bartender's Notes + My Bar (stacked)
 - **Right Column**: Recipes + Collections (stacked)
 
@@ -966,7 +912,7 @@ Respect `prefers-reduced-motion`:
 - Greeting: "Good evening {username},"
 - Headline: "What will you make?"
 - Craftable count link (green, navigates to craftable recipes)
-- Stats line: "{n} ingredients in-stock | {n} saved recipes"
+- Stats line: "{n} ingredients in stock | {n} saved recipes"
 
 **Bartender's Notes Card**:
 - Header: Gray background (#F8FAFC) with arrow button
@@ -984,7 +930,7 @@ Respect `prefers-reduced-motion`:
 
 **Recipes Card**:
 - List items with colored status dots
-- Craftable (#0EBB84), Near Miss (#CEC400), 2-3 Away (#EDA600), Major Gaps (#7F99BC)
+- The five readiness levels and their colors, listed under Colors
 - Dashed dividers between items (inset from edges)
 - Text color: #737891
 
@@ -998,8 +944,9 @@ Respect `prefers-reduced-motion`:
 **Focus**: Inventory management with Periodic Table visualization
 
 **Components**:
-- Category tabs (9 categories)
-- BottleCard grid or Periodic Table view
+- Periodic Table, then category tabs (9 categories) and BottleCard grid
+- - / + stock buttons and undo after deleting
+- Merging of duplicate bottles
 - ItemDetailModal (view/edit modes)
 - CSV import modal
 
@@ -1020,8 +967,17 @@ Respect `prefers-reduced-motion`:
 
 **Components**:
 - Chat interface
-- Recipe recommendations with craftability markers
 - Clickable recipe links
+- Previous Chats and New Chat in the chat header. The list of chats replaces the messages while it's open
+- Editable taste notes ("What I Remember")
+
+### Notebook
+
+**Focus**: What the user learned from drinks they made
+
+**Components**:
+- Log of drinks with rating, note and bottles
+- Side-by-side tastings of two versions
 
 ### Shopping List
 
@@ -1037,67 +993,7 @@ Respect `prefers-reduced-motion`:
 
 ## 11. Data Structures
 
-The AI must understand these types to render components correctly:
-
-```typescript
-// Individual ingredient
-type IngredientNode = {
-  id: string;
-  type: 'base' | 'modifier' | 'garnish' | 'ice';
-  symbol: string;      // e.g., "Ry" for Rye
-  name: string;        // e.g., "Rye Whiskey"
-  group: ChemicalGroup;
-  volume?: number;     // in oz, e.g., 2.0
-  unit?: 'oz' | 'dash' | 'barspoon' | 'rinse' | 'twist' | 'wheel';
-  abv?: number;        // alcohol by volume, e.g., 0.40
-  cost?: number;       // cost per oz
-  stock?: number;      // current inventory in oz
-  par?: number;        // par level in oz
-};
-
-type ChemicalGroup = 
-  | 'agave'      // Tequila, Mezcal
-  | 'grain'      // Whiskey, Bourbon, Rye, Scotch
-  | 'cane'       // Rum, Cachaça
-  | 'juniper'    // Gin
-  | 'grape'      // Brandy, Cognac, Pisco
-  | 'neutral'    // Vodka
-  | 'botanical'  // Vermouth, Amaro, Bitters
-  | 'acid'       // Citrus
-  | 'sugar'      // Syrups, Liqueurs
-  | 'dairy'      // Cream, Eggs
-  | 'carbonation'; // Soda, Tonic
-
-// Recipe as a molecule
-type RecipeMolecule = {
-  id: string;
-  name: string;
-  formula: string;           // e.g., "Ry₂ · Sv₁ · Cp₁"
-  method: 'stirred' | 'shaken' | 'built' | 'blended';
-  centralAtom: IngredientNode;
-  bonds: IngredientNode[];
-  garnish?: IngredientNode;
-  glassware?: string;
-  totalVolume?: number;      // calculated
-  totalCost?: number;        // calculated
-  abv?: number;              // calculated
-  balance?: {
-    spirit: number;   // 0-100
-    bitter: number;
-    sweet: number;
-    acid: number;
-  };
-};
-
-// Inventory item (extends IngredientNode for Logistics)
-type InventoryItem = IngredientNode & {
-  stock: number;
-  par: number;
-  lastUpdated: Date;
-  supplier?: string;
-  reorderPoint?: number;
-};
-```
+Types shared by the app and API are in `packages/types/src/domain.ts`. Molecule types are in `packages/recipe-molecule/src/core/types.ts`.
 
 ---
 
@@ -1107,11 +1003,11 @@ type InventoryItem = IngredientNode & {
 
 1. **CSS Modules**: All styling uses CSS Modules (`.module.css` files) with design system variables from `globals.css`.
 
-2. **SVG for Molecules**: The `@alchemix/recipe-molecule` package uses SVG for molecular diagrams. Easier to style, better accessibility, works with d3-force.
+2. **SVG for Molecules**: The `@alchemix/recipe-molecule` package uses SVG for molecular diagrams. Easier to style, and better accessibility.
 
-3. **d3-force**: Used for physics-based molecule layout. Force simulation positions nodes and bonds.
+3. **Molecule Layout**: Nodes are placed on a hexagon grid by `core/layout.ts`. No physics library is used.
 
-4. **Font Loading**: Inter and JetBrains Mono loaded via Google Fonts in `globals.css`. Uses `font-display: swap`.
+4. **Font Loading**: Inter and Inria Sans loaded via Google Fonts in `globals.css`. Uses `font-display: swap`.
 
 5. **Dark Mode**: Implemented via `ThemeProvider` component that wraps the root layout.
    - Theme settings stored in localStorage (`alchemix-settings`)
@@ -1125,68 +1021,11 @@ type InventoryItem = IngredientNode & {
 7. **Performance**:
    - Molecule rendering: SVG with viewBox scaling
    - Large grids: Consider virtualization for >100 items
-   - API caching: SWR-style fetch with Zustand
+   - Molecules on recipe cards are drawn only when scrolled near
 
-### Actual File Structure
+### File Structure
 
-```
-src/
-├── app/                      # Next.js App Router pages
-│   ├── login/
-│   ├── dashboard/
-│   ├── bar/
-│   ├── recipes/
-│   ├── ai/
-│   ├── favorites/
-│   ├── shopping-list/
-│   ├── account/
-│   └── settings/
-├── components/
-│   ├── ui/                   # Base UI components
-│   │   ├── Button.tsx
-│   │   ├── Input.tsx
-│   │   ├── Modal.tsx
-│   │   ├── Card.tsx
-│   │   ├── Toast.tsx
-│   │   ├── Spinner.tsx
-│   │   ├── StepperInput.tsx
-│   │   └── ElementCard.tsx
-│   ├── modals/               # Modal dialogs
-│   │   ├── AddBottleModal.tsx
-│   │   ├── AddRecipeModal.tsx
-│   │   ├── EditBottleModal.tsx
-│   │   ├── ItemDetailModal.tsx
-│   │   ├── RecipeDetailModal.tsx
-│   │   ├── CSVUploadModal.tsx
-│   │   └── DeleteConfirmModal.tsx
-│   ├── layout/               # Layout components
-│   │   └── TopNav.tsx
-│   ├── BottleCard/           # Inventory item card
-│   ├── RecipeCard/           # Recipe card with molecule
-│   ├── PeriodicTable.tsx     # Periodic table
-│   ├── GlassSelector/        # Glassware picker
-│   ├── RecipeMolecule.tsx    # Molecule wrapper
-│   └── ThemeProvider.tsx     # Global theme application
-├── lib/
-│   ├── api.ts                # API client
-│   ├── store/                # Zustand slices
-│   ├── periodicTable/        # Table logic
-│   └── formatters.ts         # Scientific formatters
-├── hooks/
-│   ├── useAuthGuard.ts
-│   └── useSettings.ts
-├── styles/
-│   └── globals.css           # Design system tokens
-└── types/
-    └── index.ts
-
-packages/
-├── recipe-molecule/          # Molecule visualization
-│   └── src/
-│       ├── core/             # Parser, classifier, layout, bonds
-│       └── components/       # Molecule, Node, Bond components
-└── types/                    # Shared TypeScript types
-```
+See [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md#project-structure).
 
 ### Testing Checklist
 

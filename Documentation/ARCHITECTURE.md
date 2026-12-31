@@ -1,7 +1,7 @@
 # AlcheMix Architecture
 
-**Version**: v1.36.0
-**Last Updated**: February 26, 2026
+**Version**: v1.37.0
+**Last Updated**: December 31, 2026
 
 This document provides a comprehensive map of the AlcheMix system architecture, including high-level diagrams, component relationships, and data flows.
 
@@ -72,8 +72,9 @@ graph TB
 | **Frontend** | Next.js 15 | React framework with App Router |
 | | TypeScript 5.3 | Type safety |
 | | Zustand 4.5 | State management |
+| | Axios | API client (`fetch` for the bartender's stream) |
 | | CSS Modules | Scoped styling |
-| **Backend** | Express.js 4.18 | REST API server |
+| **Backend** | Express.js 4.22 | REST API server |
 | | TypeScript | Type safety |
 | | pg (node-postgres) | PostgreSQL database driver |
 | **Database** | PostgreSQL 16 | Relational database |
@@ -108,10 +109,11 @@ flowchart LR
 
     subgraph API["API Layer"]
         AuthR["/auth/*"]
-        InvR["/api/inventory"]
+        InvR["/api/inventory-items"]
         RecR["/api/recipes"]
         MsgR["/api/messages"]
         ShopR["/api/shopping-list"]
+        NoteR["/api/notebook"]
     end
 
     subgraph Business["Business Layer"]
@@ -120,6 +122,8 @@ flowchart LR
         BarS[BartenderService]
         ColS[CollectionService]
         FavS[FavoriteService]
+        ShopS[ShoppingListService]
+        NoteS[NotebookService]
     end
 
     subgraph Data["Data Layer"]
@@ -143,14 +147,16 @@ alchemix/
 ├── src/                          # Frontend (Next.js)
 │   ├── app/                      # Pages (App Router)
 │   │   ├── login/               # Authentication
+│   │   ├── onboarding/          # First-time setup in 3 steps
 │   │   ├── dashboard/           # Home dashboard
 │   │   ├── bar/                 # My Bar inventory
 │   │   ├── recipes/             # Recipe management
-│   │   ├── ai/                  # AI Bartender chat
-│   │   ├── favorites/           # Saved favorites
+│   │   ├── ai/                  # AI Bartender chat, previous chats, taste notes
+│   │   ├── notebook/            # Drinks made, ratings and side-by-side tastings
+│   │   ├── favorites/           # Redirects to the favorites tab of recipes
 │   │   ├── shopping-list/       # Shopping recommendations
-│   │   ├── account/             # User account
-│   │   ├── settings/            # App settings
+│   │   ├── account/             # Account, theme, export and import
+│   │   ├── settings/            # Redirects to account
 │   │   ├── verify-email/        # Email verification
 │   │   ├── forgot-password/     # Password reset request
 │   │   └── reset-password/      # Password reset
@@ -171,13 +177,18 @@ alchemix/
 │   │   │   ├── ItemDetailModal.tsx
 │   │   │   ├── RecipeDetailModal.tsx
 │   │   │   ├── CSVUploadModal.tsx
+│   │   │   ├── CollectionModal.tsx
+│   │   │   ├── ConfirmModal.tsx
 │   │   │   └── DeleteConfirmModal.tsx
+│   │   ├── bar/                 # Stock by element, merging duplicates
+│   │   ├── MakeMode/            # Make It: step-by-step view with scaling and bottle choice
 │   │   ├── layout/              # Layout components
 │   │   │   └── TopNav.tsx
 │   │   ├── BottleCard/          # Inventory item card
 │   │   ├── RecipeCard/          # Recipe card
 │   │   ├── PeriodicTable.tsx    # Ingredient periodic table
 │   │   ├── RecipeText.tsx       # Bartender text with recipe links
+│   │   ├── GlassIcon/           # Drawing of the glass a recipe is served in
 │   │   ├── GlassSelector/       # Glassware picker
 │   │   ├── RecipeMolecule.tsx   # Molecule visualization wrapper
 │   │   ├── FormulaTooltip.tsx   # Interactive formula symbol tooltips
@@ -191,7 +202,14 @@ alchemix/
 │   │   │   ├── createInventorySlice.ts
 │   │   │   ├── createRecipesSlice.ts
 │   │   │   └── createChatSlice.ts
-│   │   ├── periodicTableV2.ts   # Element classification
+│   │   ├── periodicTable.ts     # Elements shown in the table on My Bar
+│   │   ├── periodicTable/       # Group and period tags (6x6), imported through periodicTableV2.ts
+│   │   ├── readiness.ts         # Ready, store run, homemade, one bottle away, further off
+│   │   ├── recipeLinker.ts      # Finds recipe names in bartender text
+│   │   ├── scaleIngredient.ts   # Amounts for more servings
+│   │   ├── inventoryDuplicates.ts # Finds the same bottle entered twice
+│   │   ├── glass.ts             # Glass name to icon
+│   │   ├── spirits.ts           # Spirit families, from @alchemix/spirits
 │   │   ├── colors.ts            # Shared color constants
 │   │   ├── utils.ts             # Shared utilities (parseIngredients)
 │   │   ├── formatters.ts        # Data formatters
@@ -202,8 +220,11 @@ alchemix/
 │   │   ├── useAuthGuard.ts
 │   │   ├── useVerificationGuard.ts
 │   │   ├── useSettings.ts        # Theme & user preferences
-│   │   ├── useMissingIngredients.ts # Recipe id -> ingredients the user lacks
-│   │   └── useTheme.ts           # Dark mode detection hook
+│   │   ├── useTheme.ts           # Dark mode detection hook
+│   │   ├── useReadiness.ts       # Recipe id -> how close it is and what it lacks
+│   │   ├── useIngredientMatches.ts # Which of the user's bottles suit each ingredient
+│   │   ├── useNearViewport.ts    # Draws molecules only when scrolled near
+│   │   └── useUndoableDelete.ts  # Delete a bottle, with undo
 │   │
 │   ├── styles/                   # Global Styles
 │   │   └── globals.css          # Design system tokens
@@ -215,21 +236,24 @@ alchemix/
 │   └── src/
 │       ├── server.ts            # Express app entry
 │       ├── routes/              # API Endpoints
-│       │   ├── auth.ts          # Authentication
+│       │   ├── auth/            # Signup, login, passwords, verification, account, export and import
 │       │   ├── inventoryItems.ts
 │       │   ├── recipes.ts
 │       │   ├── collections.ts
 │       │   ├── favorites.ts
-│       │   ├── messages.ts      # AI chat
+│       │   ├── messages.ts      # AI bartender, saved chats, label reading
+│       │   ├── notebook.ts      # Drink log and tastings
+│       │   ├── health.ts
 │       │   ├── shoppingList.ts
 │       │   ├── glasses.ts
 │       │   └── classifications.ts
 │       ├── services/            # Business Logic
-│       │   ├── bartender/             # Claude AI: service, prompt, tools, saved chat
+│       │   ├── bartender/             # Claude AI: service, prompt, tools, saved chats
 │       │   ├── InventoryService.ts
 │       │   ├── RecipeService.ts
 │       │   ├── CollectionService.ts
 │       │   ├── FavoriteService.ts
+│       │   ├── NotebookService.ts     # Drink log and tastings
 │       │   ├── email/                 # Modular email service
 │       │   │   ├── index.ts           # Auto-selects provider (Resend > SMTP > Console)
 │       │   │   ├── types.ts           # EmailProvider interface
@@ -238,6 +262,9 @@ alchemix/
 │       │   ├── GlassService.ts
 │       │   ├── ShoppingListService.ts # Craftability calculations
 │       │   ├── ingredientRules.ts     # Citrus, spirit-family and lookalike matching rules
+│       │   ├── rumRules.ts            # Which rum suits a recipe, by color, origin and strength
+│       │   ├── missingKinds.ts        # Whether a missing item is a grocery, homemade or a bottle
+│       │   ├── tastingNotes.ts        # Shortens a bottle's tasting notes to one line
 │       │   └── ClassificationService.ts
 │       ├── data/                # Static Data
 │       │   └── classicRecipes.json    # Starter recipes for new users
@@ -253,23 +280,30 @@ alchemix/
 │       │   ├── rateLimiter.ts
 │       │   └── validateEnv.ts
 │       ├── database/            # Database Setup
-│       │   └── db.ts
+│       │   ├── db.ts
+│       │   └── schema.sql       # Tables and migrations, run at every start
+│       ├── errors/              # AppError and its subclasses
 │       ├── utils/               # Utilities
 │       │   ├── asyncHandler.ts
 │       │   ├── corsConfig.ts
+│       │   ├── ingredientLines.ts   # Splits ingredient text, rejoining wrapped lines
 │       │   ├── inputValidator.ts
+│       │   ├── jsonSalvage.ts       # Reads JSON out of a model's reply
 │       │   ├── logger.ts
 │       │   ├── passwordValidator.ts
 │       │   └── tokenBlacklist.ts
 │       └── types/               # TypeScript types
 │
 ├── packages/                     # Shared Packages
+│   ├── types/                   # Types shared by frontend and backend
+│   ├── spirits/                 # Spirit families: the one list of which spirit belongs to which
 │   └── recipe-molecule/         # Molecule visualization
 │       └── src/
 │           ├── core/            # Parsing, classification & layout
 │           │   ├── parser.ts
 │           │   ├── classifier.ts  # 80+ ingredient classifications
 │           │   ├── formula.ts     # Chemical formula generation
+│           │   ├── balance.ts     # Spirit, bitter, sweet and acid in ounces
 │           │   ├── layout.ts
 │           │   ├── bonds.ts
 │           │   ├── constants.ts   # Shared geometry constants
@@ -278,20 +312,26 @@ alchemix/
 │           ├── components/      # React components
 │           │   ├── Molecule.tsx
 │           │   ├── Node.tsx
+│           │   ├── Backbone.tsx
 │           │   ├── Bond.tsx
 │           │   ├── Legend.tsx
 │           │   └── Tooltip.tsx
+│           ├── adapter.ts       # AlcheMix recipe to molecule
 │           └── export.ts        # PNG/SVG export with options
 │
 ├── docker/                       # Docker Configuration
-│   ├── docker-compose.yml
-│   └── docker-compose.prod.yml
+│   ├── docker-compose.yml       # PostgreSQL for local development
+│   ├── docker-compose.prod.yml
+│   ├── docker-compose.test.yml
+│   └── Dockerfile.dev, Dockerfile.prod  # Frontend images (the API's is api/Dockerfile)
 │
 └── Documentation/                # Project Docs
     ├── ARCHITECTURE.md          # This file
+    ├── DEV_NOTES.md
+    ├── MOLECULE_VISUALIZATION.md
+    ├── PERIODIC_TABLE.md
     ├── PROJECT_PROGRESS.md
-    ├── REDESIGN_PLAN.md
-    └── DEV_NOTES.md
+    └── archives/
 ```
 
 ---
@@ -315,7 +355,7 @@ graph TD
         Bar[My Bar]
         Recipes[Recipes]
         AI[AI Bartender]
-        Favorites[Favorites]
+        Notebook[Notebook]
         Shopping[Shopping List]
         Account[Account]
     end
@@ -334,6 +374,8 @@ graph TD
         PeriodicTable[PeriodicTable]
         RecipeMolecule[RecipeMolecule]
         GlassSelector[GlassSelector]
+        MakeMode[MakeMode]
+        PreviousChats[PreviousChats]
     end
 
     subgraph Modals
@@ -359,6 +401,11 @@ graph TD
     Recipes --> RecipeDetail
 
     RecipeCard --> RecipeMolecule
+    RecipeDetail --> RecipeMolecule
+    RecipeDetail --> MakeMode
+    AI --> PreviousChats
+    AI --> RecipeDetail
+    Shopping --> AddBottle
 ```
 
 ### State Management (Zustand)
@@ -375,24 +422,29 @@ graph LR
 
         subgraph InventorySlice["Inventory Slice"]
             Items[inventoryItems]
-            FetchItems["fetchItems()"]
+            FetchItems["fetchItems(), fetchAllItems()"]
             AddItem["addItem()"]
             UpdateItem["updateItem()"]
             DeleteItem["deleteItem()"]
+            Stock["adjustStock(), mergeItems()"]
         end
 
         subgraph RecipesSlice["Recipes Slice"]
             RecList[recipes]
             Collections[collections]
+            Favorites[favorites]
             FetchRec["fetchRecipes()"]
             AddRec["addRecipe()"]
+            Made["markRecipeMade()"]
         end
 
         subgraph ChatSlice["Chat Slice"]
             Messages[chatHistory]
             Streaming[streamingMessage]
+            OpenChat[chatId]
             ShopItems[shoppingListItems]
             SendMsg["sendMessageStream()"]
+            Chats["openChat(), newChat(), deleteChat()"]
         end
     end
 
@@ -402,6 +454,8 @@ graph LR
 
     Store -->|persist user| LS
 ```
+
+`chatId` is the open chat: a number for a saved chat, `null` for a new one, and `undefined` until one has loaded. Then the chat used last is opened.
 
 ---
 
@@ -431,11 +485,12 @@ graph TD
 
         subgraph ProtectedRoutes["Protected Routes (JWT)"]
             AUTH["/auth/*"]
-            INV["/api/inventory/*"]
-            REC["/api/recipes/*<br/>(search, bulk-move)"]
+            INV["/api/inventory-items/*<br/>(stock, merge, image, classifications)"]
+            REC["/api/recipes/*<br/>(search, bulk-move, bottles, made, email)"]
             COL["/api/collections/*"]
             FAV["/api/favorites/*"]
-            MSG["/api/messages<br/>/api/messages/stream"]
+            MSG["/api/messages/*<br/>(stream, history, chats, taste-notes)"]
+            NOTE["/api/notebook/*"]
             SHOP["/api/shopping-list/*"]
             GLASS["/api/glasses/*"]
         end
@@ -457,6 +512,7 @@ graph TB
         R4[shoppingList.ts]
         R5[collections.ts]
         R6[favorites.ts]
+        R7[notebook.ts]
     end
 
     subgraph Services
@@ -467,6 +523,7 @@ graph TB
         S6[email/<br/>Resend/SMTP/Console]
         S7[BartenderService]
         S8[ShoppingListService]
+        S9[NotebookService]
     end
 
     subgraph Database
@@ -483,16 +540,24 @@ graph TB
     R4 --> S8
     R5 --> S4
     R6 --> S5
+    R7 --> S9
+    R2 --> S6
+    R2 --> S8
+    R2 --> S9
 
     S1 --> DB
     S2 --> DB
     S4 --> DB
     S5 --> DB
     S8 --> DB
+    S9 --> DB
+    S2 --> S9
 
     S7 --> Claude
     S7 --> S2
     S7 --> S8
+    S7 --> S9
+    S7 --> S1
     S7 --> DB
 ```
 
@@ -509,7 +574,14 @@ erDiagram
     users ||--o{ collections : owns
     users ||--o{ favorites : has
     users ||--o{ shopping_list_items : has
-    users ||--o{ chat_messages : has
+    users ||--o{ chats : has
+    chats ||--o{ chat_messages : contains
+    users ||--o{ bartender_suggestions : has
+    recipes ||--o{ bartender_suggestions : suggested
+    users ||--o{ drink_log : has
+    recipes ||--o{ drink_log : logged
+    users ||--o{ experiments : has
+    recipes ||--o{ experiments : compared
     users ||--o{ custom_glasses : has
     users ||--o{ inventory_classifications : has
     collections ||--o{ recipes : contains
@@ -527,6 +599,8 @@ erDiagram
         string reset_token
         datetime reset_token_expires
         datetime password_changed_at
+        bool has_seeded_classics
+        string taste_notes
         datetime created_at
     }
 
@@ -562,6 +636,9 @@ erDiagram
         string instructions
         string glass
         string category
+        int times_made
+        datetime last_made_at
+        datetime last_recommended_at
         datetime created_at
     }
 
@@ -589,10 +666,57 @@ erDiagram
         datetime created_at
     }
 
+    chats {
+        int id PK
+        int user_id FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    chat_messages {
+        int id PK
+        int user_id FK
+        int chat_id FK
+        string role
+        string content
+        json actions
+        datetime created_at
+    }
+
+    bartender_suggestions {
+        int user_id PK
+        int recipe_id PK
+        datetime suggested_at
+    }
+
+    drink_log {
+        int id PK
+        int user_id FK
+        int recipe_id FK
+        string recipe_name
+        int rating
+        string note
+        json bottles
+        datetime made_at
+    }
+
+    experiments {
+        int id PK
+        int user_id FK
+        string title
+        int recipe_a_id FK
+        int recipe_b_id FK
+        string label_a
+        string label_b
+        string winner
+        string note
+        datetime created_at
+    }
+
     custom_glasses {
         int id PK
         int user_id FK
-        string name UK
+        string name
         datetime created_at
     }
 
@@ -622,10 +746,16 @@ erDiagram
 | `collections` | Recipe folders | user_id → users |
 | `favorites` | Saved recipes | user_id → users, recipe_id → recipes |
 | `shopping_list_items` | Shopping list | user_id → users |
-| `chat_messages` | Current bartender conversation | user_id → users |
+| `chats` | Bartender chats; the one used last opens first | user_id → users |
+| `chat_messages` | Messages in each chat, and what the bartender did | chat_id → chats, user_id → users |
+| `bartender_suggestions` | When each recipe was last suggested, for variety | user_id → users, recipe_id → recipes |
+| `drink_log` | Drinks made: rating, note and bottles used | user_id → users, recipe_id → recipes |
+| `experiments` | Two versions of a drink compared, and which won | user_id → users, recipes |
 | `custom_glasses` | User-defined glasses | user_id → users |
 | `inventory_classifications` | Periodic table overrides | user_id, inventory_item_id |
 | `token_blacklist` | Revoked JWTs | Standalone |
+
+`api/src/database/schema.sql` runs in full every time the API starts, and is the only migration mechanism. Add changes to it so that they are safe to repeat (`IF NOT EXISTS`) and keep existing data.
 
 ---
 
@@ -650,7 +780,7 @@ sequenceDiagram
 
     Note over Browser,Database: Authenticated Request
     Browser->>Frontend: Navigate to /bar
-    Frontend->>Backend: GET /api/inventory (cookie)
+    Frontend->>Backend: GET /api/inventory-items (cookie)
     Backend->>Backend: Verify JWT from cookie
     Backend->>Backend: Check token_version
     Backend->>Database: Fetch user's items
@@ -672,8 +802,8 @@ sequenceDiagram
 - **HttpOnly Cookies**: JWT stored in httpOnly cookie (XSS protection)
 - **Token Versioning**: Database-backed version for instant invalidation
 - **Token Blacklist**: Persisted blacklist for logout/password change
-- **Rate Limiting**: Per-user request limits
-- **CSRF Protection**: SameSite cookie attribute
+- **Rate Limiting**: On sign-in, bulk deletes, emails and AI requests (see the table below)
+- **CSRF Protection**: Double-submit `X-CSRF-Token` header on `/api` changes, and SameSite=strict cookies
 - **Password Hashing**: bcrypt with 10 rounds
 - **Password Security**:
   - Reuse prevention (new password must differ from current)
@@ -698,7 +828,7 @@ sequenceDiagram
 
     UI->>Store: addItem(itemData)
     Store->>API: inventoryApi.add(item)
-    API->>Route: POST /api/inventory
+    API->>Route: POST /api/inventory-items
     Route->>Route: Validate input
     Route->>Service: create(userId, item)
     Service->>Service: Auto-classify periodic tags
@@ -707,7 +837,7 @@ sequenceDiagram
     Service-->>Route: Item object
     Route-->>API: 201 Created
     API-->>Store: New item
-    Store->>Store: Prepend to inventoryItems[]
+    Store->>Store: Add to inventoryItems[]
     Store-->>UI: Re-render
 ```
 
@@ -723,9 +853,9 @@ sequenceDiagram
     participant Claude as Claude API
 
     UI->>Store: sendMessageStream(text)
-    Store->>Route: POST /api/messages/stream
-    Route->>Bar: reply(userId, message)
-    Bar->>DB: Load bar, recipes, taste notes and saved chat
+    Store->>Route: POST /api/messages/stream {message, chatId}
+    Route->>Bar: reply(userId, message, chatId)
+    Bar->>DB: Load bar, recipes, notebook, taste notes and the open chat
     Bar->>Bar: Group recipes by what is missing
 
     loop Until the reply is finished (at most 6 rounds)
@@ -737,8 +867,8 @@ sequenceDiagram
         end
     end
 
-    Bar->>DB: Save the exchange
-    Route-->>UI: SSE {done}
+    Bar->>DB: Save the exchange (starts a chat if none is open)
+    Route-->>UI: SSE {done, chatId}
     UI->>Store: Refresh whatever the actions changed
 ```
 
@@ -752,11 +882,13 @@ All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the
 
 | File | Purpose |
 |------|---------|
-| `prompt.ts` | Instructions, and the user's bar and recipes as text |
+| `prompt.ts` | Instructions, and the user's bar, recipes, ratings and tastings as text |
 | `tools.ts` | What the bartender can do: look up amounts and methods, add to the shopping list, log a drink, save a recipe, update taste notes |
-| `chatHistory.ts` | Saved chat and taste notes |
+| `chatHistory.ts` | Saved chats, taste notes and what was suggested lately |
+| `recipeStyle.ts` | Works out from the amounts whether a recipe is spirit-forward, a batch or not a drink |
 
 - **No search step.** Every recipe goes in the prompt, grouped by what is missing (`ShoppingListService`). Up to 1,500 are listed, closest to craftable first.
+- **One chat at a time.** Only the open chat is sent, up to its last 40 messages. Taste notes, the notebook and recent suggestions carry over between chats.
 - **Prompt caching** covers the collection and the conversation, so follow-up messages re-read them cheaply. Keep the prompt free of anything that changes between turns, such as the time.
 - **Tools act only on the signed-in user's data and never delete anything.** That is what limits a misleading message or recipe name; there is no keyword filter.
 - **Failures** reach the user as a plain sentence (`BartenderError`). Details are only logged. Failed exchanges are not saved.
@@ -831,7 +963,8 @@ The periodic table uses theme-aware colors with `colorDark` variants for visibil
 | Font | Usage |
 |------|-------|
 | Inter | UI text, headings |
-| JetBrains Mono | Data, measurements, code |
+| Inter with `tabular-nums` | Data and measurements (`--font-mono` is Inter too) |
+| Inria Sans | Logo wordmark |
 
 ---
 
@@ -843,9 +976,10 @@ npm run dev:all          # Start frontend + backend
 npm run type-check       # TypeScript checks (all packages)
 
 # Testing
-cd api && npm test       # Backend tests (1048)
-npm test                 # Frontend tests (476)
-cd packages/recipe-molecule && npm test  # Molecule tests (298)
+npm test                                 # Frontend
+cd api && npm test                       # Backend
+cd packages/recipe-molecule && npm test  # Molecule
+cd packages/spirits && npm test          # Spirit families
 
 # Docker (PostgreSQL)
 docker compose -f docker/docker-compose.yml up -d
@@ -876,7 +1010,7 @@ docker compose -f docker/docker-compose.yml up -d
         ▼                   └─────────────────┘         │ shoppingList    │
 ┌─────────────────┐                 │                   │ glasses         │
 │ express-rate-   │                 ▼                   │ classifications │
-│ limit           │         ┌─────────────────┐         │ health          │
+│ limit           │         ┌─────────────────┐         │ health, notebook│
 └─────────────────┘         │   utils/        │         └─────────────────┘
                             ├─────────────────┤                 │
                             │ logger.ts ──────│──► winston      │
@@ -895,6 +1029,7 @@ docker compose -f docker/docker-compose.yml up -d
                             │ AppError.ts     │         │ GlassService    │
                             │ index.ts        │         │ ClassificationS │
                             └─────────────────┘         │ ShoppingListSvc │
+                                                        │ NotebookService │
                                                         │ bartender/ ─────│──► Claude API (Anthropic SDK)
                                                         │ email/ ─────────│──► resend/nodemailer
                                                         └─────────────────┘
@@ -916,20 +1051,22 @@ docker compose -f docker/docker-compose.yml up -d
 | `config/validateEnv.ts` | utils/logger | (pure) |
 | `config/rateLimiter.ts` | - | express-rate-limit |
 | `middleware/auth.ts` | database/db, utils/tokenBlacklist | jsonwebtoken |
-| `middleware/csrf.ts` | - | (pure) |
+| `middleware/csrf.ts` | utils/logger | crypto (built-in) |
 | `middleware/errorHandler.ts` | errors/AppError, utils/logger | (pure) |
-| `middleware/requestId.ts` | - | crypto (built-in) |
+| `middleware/requestId.ts` | utils/logger | crypto (built-in) |
 | `middleware/requestLogger.ts` | utils/logger | (pure) |
-| `middleware/userRateLimit.ts` | - | (pure, in-memory) |
-| `routes/auth/*` | services/email, database/db | bcryptjs, jsonwebtoken - includes change-password with reuse prevention |
-| `routes/inventoryItems.ts` | services/InventoryService | (pure) - includes backfill-categories for auto-classification |
-| `routes/recipes.ts` | services/RecipeService | (pure) - supports search/mastery filtering, bulk-move |
+| `middleware/userRateLimit.ts` | utils/logger | (pure, in-memory) |
+| `routes/auth/*` | services/email, database/db | bcrypt, jsonwebtoken - includes change-password with reuse prevention |
+| `routes/inventoryItems.ts` | services/InventoryService | multer, csv-parse - stock, merging duplicates, photos, backfill-categories for auto-classification |
+| `routes/recipes.ts` | services/RecipeService, NotebookService, ShoppingListService, email | multer, csv-parse - search, import, bulk-move, bottle matches, made-it log, email |
+| `routes/notebook.ts` | services/NotebookService | (pure) |
 | `routes/messages.ts` | services/bartender | multer |
 | `services/InventoryService.ts` | database/db | (pure) |
-| `services/RecipeService.ts` | database/db | (pure) - server-side search, bulkMove |
-| `services/bartender/*` | database/db, ShoppingListService, RecipeService | @anthropic-ai/sdk (Claude API) |
-| `services/ShoppingListService.ts` | database/db, services/ingredientRules | (pure) |
-| `services/email/*` | config/validateEnv | resend, nodemailer - sendVerification, sendPasswordReset, sendPasswordChanged |
+| `services/RecipeService.ts` | database/db, NotebookService, utils/ingredientLines | (pure) - server-side search, bulkMove |
+| `services/NotebookService.ts` | database/db, errors/AppError | (pure) |
+| `services/bartender/*` | database/db, ShoppingListService, RecipeService, NotebookService, InventoryService | @anthropic-ai/sdk (Claude API) |
+| `services/ShoppingListService.ts` | database/db, ingredientRules, rumRules, missingKinds, tastingNotes, bartender/recipeStyle | (pure) |
+| `services/email/*` | utils/logger | resend, nodemailer - sendVerification, sendPasswordReset, sendPasswordChanged |
 | `utils/logger.ts` | - | winston |
 | `database/db.ts` | - | pg (node-postgres) - pure PostgreSQL, no legacy wrappers |
 
@@ -947,7 +1084,7 @@ docker compose -f docker/docker-compose.yml up -d
 │  layout/        │         │                 │         │                 │
 ├─────────────────┤         ├─────────────────┤         ├─────────────────┤
 │ TopNav.tsx      │◄────────│ store.ts ───────│──► zustand│ useAuthGuard   │
-│ TopNavWrapper   │         │ api.ts ─────────│──► fetch │ useVerifGuard  │
+│ TopNavWrapper   │         │ api.ts ─────────│──► axios │ useVerifGuard  │
 └─────────────────┘         │ periodicTable/  │         └─────────────────┘
         │                   └─────────────────┘                 │
         ▼                           │                           │
@@ -960,9 +1097,9 @@ docker compose -f docker/docker-compose.yml up -d
 │ ItemDetailModal │         │ bar/            │──► PeriodicTable, BottleCard
 │ RecipeDetail    │         │ recipes/        │──► RecipeCard, RecipeMolecule
 │ CSVUploadModal  │         │ ai/             │
-│ CollectionModal │         │ favorites/      │
+│ CollectionModal │         │ notebook/       │
 │ DeleteConfirm   │         │ shopping-list/  │
-└─────────────────┘         │ settings/       │
+└─────────────────┘         │ onboarding/     │
         │                   │ account/        │
         ▼                   └─────────────────┘
 ┌─────────────────┐                 │
@@ -983,8 +1120,8 @@ docker compose -f docker/docker-compose.yml up -d
 
 | Module | Depends On | External Packages |
 |--------|-----------|-------------------|
-| `lib/store.ts` | lib/api.ts | zustand, zustand/middleware |
-| `lib/api.ts` | - | fetch (built-in), ReadableStream for SSE |
+| `lib/store/*` | lib/api.ts | zustand, zustand/middleware |
+| `lib/api.ts` | types | axios; fetch and ReadableStream for the bartender's SSE stream |
 | `lib/colors.ts` | types | (pure) - shared color constants |
 | `lib/utils.ts` | - | (pure) - shared utilities |
 | `lib/periodicTable/*` | - | (pure) |
@@ -993,7 +1130,10 @@ docker compose -f docker/docker-compose.yml up -d
 | `app/recipes/page.tsx` | lib/store, RecipeCard, modals | react |
 | `components/RecipeMolecule.tsx` | @alchemix/recipe-molecule | react |
 | `hooks/useAuthGuard.ts` | lib/store | react, next/navigation |
-| `hooks/useMissingIngredients.ts` | lib/store | react, zustand |
+| `hooks/useReadiness.ts` | lib/store | react |
+| `hooks/useIngredientMatches.ts` | lib/api, lib/store | react |
+| `app/ai/PreviousChats.tsx` | lib/api, lib/store, ConfirmModal | react |
+| `components/MakeMode/*` | lib/scaleIngredient, lib/glass, hooks/useIngredientMatches | react, react-dom |
 
 ### Package Dependencies
 
@@ -1003,14 +1143,19 @@ packages/recipe-molecule/
 │   ├── parser.ts ────────────► (pure TypeScript)
 │   ├── classifier.ts ────────► (80+ ingredient classifications)
 │   ├── formula.ts ───────────► (chemical formula generation, parseFormulaSymbols)
-│   ├── layout.ts ────────────► (pure, force-directed)
+│   ├── layout.ts ────────────► (pure, places nodes on a hexagon grid)
 │   ├── bonds.ts ─────────────► (pure, geometry)
+│   ├── balance.ts ───────────► (spirit, bitter, sweet and acid in ounces)
 │   ├── constants.ts ─────────► (HEX_RADIUS, geometry constants)
 │   ├── validation.ts ────────► (input validation utilities)
 │   └── types.ts ─────────────► (type definitions)
 ├── src/components/
 │   └── *.tsx ────────────────► react, react-dom
 └── src/export.ts ────────────► (PNG/SVG export with options)
+
+packages/spirits/
+├── src/index.ts ────────────► (pure, spirit families and matching)
+└── dist/ ───────────────────► (committed: both apps import the built files)
 
 packages/types/
 ├── src/*.ts ─────────────────► (pure TypeScript types)
@@ -1023,12 +1168,12 @@ packages/types/
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              AlcheMix Backend                                │
 └─────────────────────────────────────────────────────────────────────────────┘
-                │                    │
-                ▼                    ▼
-        ┌───────────────┐   ┌───────────────┐
-        │  PostgreSQL   │   │  Claude API   │
-        │   (Docker)    │   │ (Anthropic)   │
-        └───────────────┘   └───────────────┘
+                │                    │                    │
+                ▼                    ▼                    ▼
+        ┌───────────────┐   ┌───────────────┐   ┌────────────────┐
+        │  PostgreSQL   │   │  Claude API   │   │ Resend or SMTP │
+        │   (Docker)    │   │ (Anthropic)   │   │   (optional)   │
+        └───────────────┘   └───────────────┘   └────────────────┘
 ```
 
 ---
@@ -1042,28 +1187,29 @@ Request Flow:
 ───────────────────────────────────────────────────────────────────────────────►
 
 ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐
-│requestId │►│requestLog│►│ helmet   │►│  cors    │►│  csrf    │►│  auth    │
-│(correlate)│ │(audit)   │ │(headers) │ │(origin)  │ │(tokens)  │ │(jwt)     │
+│ helmet   │►│  cors    │►│requestId │►│requestLog│►│  csrf    │►│  auth    │
+│(headers) │ │(origin)  │ │(correlate)│ │(audit)  │ │(tokens)  │ │(jwt)     │
 └──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘
      │            │            │            │            │            │
      ▼            ▼            ▼            ▼            ▼            ▼
-  X-Request-ID  Winston    CSP, HSTS    Whitelist   Double-Submit  HttpOnly
-  UUID v4       JSON logs  X-Frame     Origins      Cookie         JWT Cookie
+  CSP, HSTS     Whitelist   X-Request-ID  Winston    Double-Submit  HttpOnly
+  X-Frame       Origins     UUID v4       JSON logs  Cookie         JWT Cookie
 ```
 
 ### Rate Limiter Configuration
 
 | Limiter | Window | Max Requests | Purpose |
 |---------|--------|--------------|---------|
-| `apiLimiter` | 15 min | 100 | General API protection |
 | `authLimiter` | 15 min | 5 (failed) | Login brute-force prevention |
 | `userRateLimit(30, 60)` in `routes/messages.ts` | 1 hour | 30 per user and route | API cost control |
-| `importLimiter` | 1 hour | 10 | Large file upload DoS |
 | `passwordResetLimiter` | 1 hour | 3 | Reset email spam |
 | `logoutLimiter` | 15 min | 10 | Token blacklist exhaustion |
 | `changePasswordLimiter` | 1 hour | 3 | Password brute-force |
 | `verificationLimiter` | 1 hour | 3 | Verification email spam |
 | `bulkOperationsLimiter` | 15 min | 10 | Mass deletion DoS |
+| `recipeEmailLimiter` | 15 min | 10 | Recipe email spam |
+
+`apiLimiter` and `importLimiter` are also defined in `config/rateLimiter.ts`, but no route uses them. Ordinary API requests and imports have no rate limit.
 
 ### Logging Architecture
 
@@ -1073,7 +1219,7 @@ Request Flow:
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  Transports:                                                                │
 │  ├── Console (development) - colorized, human-readable                      │
-│  └── File (production) - JSON, rotated                                      │
+│  └── File (always) - logs/error.log, logs/combined.log; JSON, 5 x 5MB       │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  Log Levels: error > warn > info > debug                                    │
 ├─────────────────────────────────────────────────────────────────────────────┤
@@ -1084,10 +1230,11 @@ Request Flow:
 │  └── timestamp: ISO 8601                                                    │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  Sensitive Data Redaction:                                                  │
-│  password, token, apikey, secret, authorization, ssn, creditcard, cvv      │
+│  password, token, secret, authorization, cookie, api_key, jwt, credential,  │
+│  private_key, csrf, session                                                 │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-*Last updated: February 26, 2026*
+*Last updated: December 31, 2026*

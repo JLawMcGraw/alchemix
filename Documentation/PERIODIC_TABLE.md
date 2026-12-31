@@ -1,16 +1,25 @@
 # Periodic Table of Mixology
 
-**Location:** `src/lib/periodicTable/` and `src/components/PeriodicTable.tsx`
+**Location:** `src/lib/periodicTable.ts`, `src/lib/periodicTable/` and `src/components/PeriodicTable.tsx`
 
 ---
 
 ## Overview
 
-The Periodic Table of Mixology is a 6×6 classification system that organizes mixology ingredients by:
+Two things share this name:
+
+| | Where it's used | Code |
+|---|---|---|
+| **The table on My Bar** | 127 elements in 7 sections, with stock counts. Tap one to see or add bottles | `src/lib/periodicTable.ts`, `PeriodicTable.tsx` |
+| **Group and period tags** | The two tags on each bottle, such as Base and Agave | `src/lib/periodicTable/`, imported as `@/lib/periodicTableV2` |
+
+They don't share data. `@/lib/periodicTable` means the file, not the folder. [The table on My Bar](#the-table-on-my-bar) is described at the end; the rest of this document is about the tags.
+
+The tags are a 6×6 classification system that organizes mixology ingredients by:
 - **Groups (Columns 1-6):** Functional role in cocktails (what does it DO?)
 - **Periods (Rows 1-6):** Origin/source of the ingredient (where does it COME FROM?)
 
-This creates a matrix similar to chemistry's periodic table, where each cell represents an ingredient TYPE, and user inventory items are matched against predefined element types.
+This creates a matrix similar to chemistry's periodic table. No page draws this grid; the app uses it to suggest tags for a bottle.
 
 ---
 
@@ -183,7 +192,7 @@ If something could be multiple groups (like Pernod at 40% that's sometimes used 
 
 ## Element Types
 
-Each cell contains predefined element types. The system has **217 predefined elements**.
+Each cell contains predefined element types. The system has **104 predefined elements**.
 
 ### Element Structure
 
@@ -263,9 +272,10 @@ function normalizeText(text: string): string {
 | mixer | V. Reagent | 5. Fruit |
 | syrup | IV. Sweetener | 3. Grain |
 | garnish | VI. Catalyst | 6. Botanic |
+| bitters | VI. Catalyst | 6. Botanic |
+| pantry | VI. Catalyst | 6. Botanic |
 | wine | II. Bridge | 4. Grape |
 | beer | I. Base | 3. Grain |
-| other | III. Modifier | 6. Botanic |
 
 **Ultimate Fallback:** Group III, Period 6, confidence: 'low'
 
@@ -273,7 +283,7 @@ function normalizeText(text: string): string {
 
 ## Classification Map Keywords
 
-The CLASSIFICATION_MAP contains **457 keyword entries**:
+The CLASSIFICATION_MAP contains **362 keyword entries**:
 
 ### Group I (Base) Keywords
 
@@ -354,100 +364,24 @@ function matchItemToElements(item: InventoryItem): ElementType[] {
 
 ---
 
-## Cell Display Data
+## The Table on My Bar
 
-### getCellDisplayData Algorithm
+**Files:** `src/lib/periodicTable.ts` (elements and matching), `src/components/PeriodicTable.tsx`, `src/components/ui/ElementCard.tsx`, `src/components/bar/ElementStockModal.tsx`
 
-```typescript
-function getCellDisplayData(group, period, inventoryItems): CellDisplayData {
-  // 1. Get all elements for this cell
-  const cellElements = getElementsForCell(group, period);
-  const primaryElement = getPrimaryElement(group, period);
+| Section | Elements |
+|---------|----------|
+| Base Spirits | 22 |
+| Liqueurs | 25 |
+| Citrus & Acids | 12 |
+| Sweeteners | 15 |
+| Bitters & Botanicals | 21 |
+| Mixers & Other | 16 |
+| Garnishes | 16 |
 
-  // 2. Match inventory items to elements
-  const matchedItems: InventoryItem[] = [];
-  const ownedElementSymbols = new Set<string>();
-
-  for (const item of inventoryItems) {
-    const matches = matchItemToElements(item);
-    for (const match of matches) {
-      if (match.group === group && match.period === period) {
-        matchedItems.push(item);
-        ownedElementSymbols.add(match.symbol);
-        break;
-      }
-    }
-  }
-
-  // 3. Determine display element (prioritize owned primary)
-  let displayElement = primaryElement;
-  if (!ownedElementSymbols.has(primaryElement?.symbol)) {
-    const ownedElement = cellElements.find(e => ownedElementSymbols.has(e.symbol));
-    if (ownedElement) displayElement = ownedElement;
-  }
-
-  return { element: primaryElement, displayElement, matchedItems,
-           count: matchedItems.length, isEmpty: matchedItems.length === 0,
-           ownedElementSymbols };
-}
-```
-
----
-
-## Component Architecture
-
-### PeriodicTable Component
-
-**File:** `src/components/PeriodicTable.tsx`. See `PeriodicTableProps` in that file.
-
-**Structure:**
-```
-PeriodicTable
-├── Header (Title + Count)
-├── Group Labels Row
-│   ├── Corner Cell (56px)
-│   └── GroupHeader × 6
-├── Period Rows × 6
-│   ├── PeriodLabel
-│   └── ElementCell × 6
-└── Legend Footer
-```
-
-### ElementCell Component
-
-**Visual Structure:**
-```
-.cell (64px min-height)
-├── .periodDot (colored indicator, top-right)
-├── .countBadge (bottom-right, if has items)
-├── .symbol (2-letter code, monospace)
-├── .name (element type, ellipsis truncated)
-├── .spec (ABV/Brix/pH value)
-└── .dropdown (when expanded)
-    ├── .dropdownHeader
-    └── .itemList (clickable elements)
-```
-
-### Cell States
-
-| State | Condition | Styling |
-|-------|-----------|---------|
-| Empty | `element.empty === true` | opacity: 0.4, no hover |
-| Has Items | `matchedItems.length > 0` | Standard |
-| Not Owned | element not in ownedElementSymbols | opacity: 0.5 |
-| Expanded | `isExpanded === true` | Border highlight, z-index: 10 |
-
----
-
-## Responsive Design
-
-| Breakpoint | Corner | Gap | Symbol Size |
-|------------|--------|-----|-------------|
-| Desktop (1024px+) | 56px | 4px | 1.25rem |
-| Tablet (768-1024px) | 48px | 3px | 1rem |
-| Mobile (<768px) | 44px | 2px | 0.875rem |
-
-Mobile: Horizontal scrollable grid, min-width 360px
+- 61 of the 127 elements are marked `hidden` and appear only when the user has a matching item.
+- Once the bar has something in it, the table starts with just the user's elements. "Show all ingredients" shows the rest, and the choice is remembered in the browser.
+- The number on an element is the total stock of its matching items. Elements with none in stock are dimmed.
+- An item can match more than one element (`itemMatchesElement`).
 
 ---
 
@@ -455,11 +389,13 @@ Mobile: Horizontal scrollable grid, min-width 360px
 
 ```
 src/
-├── lib/periodicTable/
+├── lib/periodicTable.ts          # The table on My Bar: 127 elements in 7 sections
+├── lib/periodicTableV2.ts        # Import path for the folder below
+├── lib/periodicTable/            # Group and period tags
 │   ├── types.ts              # Type definitions
 │   ├── constants.ts          # Groups, Periods, Colors
-│   ├── elements.ts           # 217 predefined elements
-│   ├── classificationMap.ts  # 457 keyword mappings
+│   ├── elements.ts           # 104 predefined elements
+│   ├── classificationMap.ts  # 362 keyword mappings
 │   ├── engine.ts             # Classification & matching
 │   └── index.ts              # Public exports
 │
@@ -472,7 +408,7 @@ src/
 
 ```tsx
 import { PeriodicTable } from '@/components/PeriodicTable';
-import { classifyInventoryItem, getPeriodicTags } from '@/lib/periodicTable';
+import { classifyInventoryItem, getPeriodicTags } from '@/lib/periodicTableV2';
 
 // Classify a single item
 const classification = classifyInventoryItem(inventoryItem);
@@ -485,6 +421,6 @@ const tags = getPeriodicTags(inventoryItem);
 // Render the table
 <PeriodicTable
   inventoryItems={userInventory}
-  onElementSelect={(element) => console.log('Selected:', element)}
+  onElementClick={(element) => console.log('Selected:', element)}
 />
 ```

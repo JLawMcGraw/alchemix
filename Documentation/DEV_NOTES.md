@@ -1,6 +1,24 @@
 # Development Notes
 
-Technical decisions, gotchas, and lessons learned during development of AlcheMix React (Next.js 14 + TypeScript).
+Technical decisions, gotchas, and lessons learned during development of AlcheMix React (Next.js + TypeScript).
+
+---
+
+## 2026-12-31 - Migrations Must Survive Running Twice
+
+`schema.sql` runs in full at every API start. The move to saved chats added a nullable `chat_id` and
+then gives a chat to any message without one, so it does nothing the second time, and an API still
+running the old code can keep saving messages. The unit tests mock the database and can't catch a
+mistake here: start the API twice against a copy of a real database.
+
+---
+
+## 2026-12-31 - Imported Recipes Wrap Their Lines
+
+38 ingredients in 35 recipes were never drawn, partly because an import had split a long ingredient
+over two lines. `ingredientLines.ts` rejoins them for new imports. When changing the molecule's
+keywords, compare the labels for a whole real collection: new ones turned apple juice into a garnish,
+which the tests missed.
 
 ---
 

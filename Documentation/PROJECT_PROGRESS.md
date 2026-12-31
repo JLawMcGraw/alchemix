@@ -1,6 +1,6 @@
 # Project Development Progress
 
-Last updated: 2026-12-21 (Session 37)
+Last updated: 2026-12-31 (Session 38)
 
 ---
 
@@ -12,10 +12,11 @@ Last updated: 2026-12-21 (Session 37)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1048 tests (36 test files)
-- Frontend: 479 tests (21 test files)
-- Recipe-Molecule: 298 tests (6 test files)
-- **Total: 1825 tests**
+- Backend: 1218 tests (42 test files)
+- Frontend: 584 tests (29 test files)
+- Recipe-Molecule: 337 tests
+- Spirits: 14 tests
+- **Total: 2153 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -33,6 +34,30 @@ Last updated: 2026-12-21 (Session 37)
 - Inventory Auto-Classification: **Complete** (9 categories with backfill)
 
 **PostgreSQL Migration**: **Complete** (Phase 1-5 done, Phase 6 Deploy pending)
+
+---
+
+## Recent Session (2026-12-31, Session 38): Notebook, Make It and Saved Chats
+
+### Added
+- Make It: a step-by-step view with scaled amounts and which of your bottles suits each ingredient.
+- Notebook: drinks made with ratings, notes and bottles, and side-by-side tastings. The bartender reads it.
+- Previous chats with the bartender: open, continue or delete them. New Chat no longer deletes anything.
+- The notebook and chats are in the data export and import.
+
+### Changed
+- Molecules label wine and liqueurs, and draw every ingredient in the collection.
+- The molecule sits beside the recipe on wide screens.
+
+### Fixed
+- Imported ingredients that wrap onto a second line stay together.
+- In dark mode, the user's own chat messages and the Send label were unreadable.
+
+### Known gaps
+- Importing an export file doesn't put recipes back in their collections.
+- The export leaves out the shopping list, taste notes, custom glasses and bottle photos.
+- General API requests and imports have no rate limit.
+- `d3-force` is installed but nothing uses it.
 
 ---
 

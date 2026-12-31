@@ -8,20 +8,23 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 1,763
+**Version:** v1.37.0 | **Tests:** 2,153
 
 ## Features
 
-- **My Bar** - Category-organized inventory with 9 tabs, search, auto-classification, CSV import, bottle photos that can fill in the details from the label
-- **Periodic Table of Mixology** - 90+ elements organized by function and origin, with hidden elements that appear as you add inventory
-- **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, made-it log, missing ingredients shown on every recipe
+- **My Bar** - Category-organized inventory with 9 tabs, search, one-tap stock changes, merging of duplicates, CSV import, bottle photos that can fill in the details from the label
+- **Periodic Table of Mixology** - 127 ingredient elements in 7 sections, with the less common ones appearing when you own them
+- **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, and what each recipe still needs: groceries, a syrup to make, or a bottle to buy
+- **Make It** - Step-by-step view with scaled amounts and which of your bottles suits each ingredient
+- **Notebook** - Log of drinks made with ratings, notes and bottles used, and side-by-side tastings
 - **Recipe Molecule Visualization** - Chemical bond-style molecular diagrams with 80+ classified ingredients and Instagram Story export
 - **Smart Shopping List** - Near-miss algorithm, ingredient recommendations, recipe buckets, one-step move from list to bar
-- **AI Bartender** - Knows your whole bar and collection, explains how to make drinks, saves recipes, logs drinks, adds to your shopping list and remembers your taste
+- **AI Bartender** - Knows your whole bar and collection, explains how to make drinks, saves recipes, logs drinks, adds to your shopping list, remembers your taste and keeps your previous chats
 - **Dashboard** - Tonight's three drinks, lab overview with bar composition, recipe mastery stats, AI insights
 - **Onboarding** - 3-step first-time flow: welcome, quick-add bottles, preview makeable cocktails
 - **Mobile** - Bottom tab bar and full-screen recipes on phones
 - **Dark Mode** - Full theme support (light/dark/system) with persistence
+- **Export and Import** - Bottles, recipes, collections, favorites, notebook and chats in one file
 - **Secure Auth** - HttpOnly JWT cookies, CSRF protection, email verification, password reset
 
 ## Tech Stack
@@ -89,21 +92,22 @@ cd .. && npm run dev:all
 ```
 alchemix/
 ├── src/                    # Next.js frontend
-│   ├── app/               # Pages (login, onboarding, dashboard, bar, recipes, ai, account)
-│   ├── components/        # UI components, modals, BottleCard, RecipeCard, PeriodicTable
-│   ├── hooks/             # useAuthGuard, useSettings, useTheme, useMissingIngredients
+│   ├── app/               # Pages (login, onboarding, dashboard, bar, recipes, ai, notebook, shopping-list, account)
+│   ├── components/        # UI components, modals, BottleCard, RecipeCard, PeriodicTable, MakeMode
+│   ├── hooks/             # useAuthGuard, useSettings, useTheme, useReadiness
 │   ├── lib/               # API client, Zustand store, utilities
 │   └── styles/            # globals.css (design system tokens)
 ├── api/                    # Express backend
 │   └── src/
-│       ├── routes/        # API endpoints (auth, inventory, recipes, messages, etc.)
-│       ├── services/      # bartender/, RecipeService, ShoppingListService, etc.
+│       ├── routes/        # API endpoints (auth, inventory, recipes, messages, notebook, etc.)
+│       ├── services/      # bartender/, RecipeService, ShoppingListService, NotebookService, etc.
 │       ├── middleware/    # Auth, CSRF, rate limiting, request logging
 │       ├── config/        # Environment validation, rate limiters
 │       ├── utils/         # Winston logger, validators, token blacklist
 │       └── database/      # PostgreSQL pool + schema
 ├── packages/
 │   ├── recipe-molecule/   # Chemical bond-style recipe visualization
+│   ├── spirits/           # Spirit families shared by frontend and backend
 │   └── types/             # Shared TypeScript definitions
 ├── docker/                 # Docker compose for PostgreSQL
 └── Documentation/          # Architecture, progress, dev notes
@@ -112,26 +116,26 @@ alchemix/
 ## Development
 
 ```bash
-npm run type-check              # Frontend types
-cd api && npm run type-check    # Backend types
+npm run type-check              # Types: frontend, backend and molecule package
 npm run lint                    # ESLint
-npm run build                   # Frontend build
-cd api && npm run build         # Backend build
+npm run build                   # Frontend and backend build
 ```
 
 ## Testing
 
 | Suite | Tests |
 |-------|-------|
-| Frontend | 479 |
-| Backend | 1048 |
-| Recipe Molecule | 298 |
-| **Total** | **1,763** |
+| Frontend | 584 |
+| Backend | 1,218 |
+| Recipe Molecule | 337 |
+| Spirits | 14 |
+| **Total** | **2,153** |
 
 ```bash
 npm test                                          # Frontend
 cd api && npm test                                # Backend
 cd packages/recipe-molecule && npm test           # Molecule
+cd packages/spirits && npm test                   # Spirits
 ```
 
 `cd api && npm run eval` asks a running API 22 questions and checks the bartender's answers. It uses the Claude API, so each run costs a little money.
@@ -163,6 +167,8 @@ For more details, see `Documentation/DEV_NOTES.md` or [open an issue](https://gi
 ## Documentation
 
 - [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md) - System architecture, dependency maps, security
+- [`Documentation/PERIODIC_TABLE.md`](Documentation/PERIODIC_TABLE.md) - Elements, groups and periods
+- [`Documentation/MOLECULE_VISUALIZATION.md`](Documentation/MOLECULE_VISUALIZATION.md) - How recipe molecules are drawn
 - [`Documentation/PROJECT_PROGRESS.md`](Documentation/PROJECT_PROGRESS.md) - Development session history
 - [`Documentation/DEV_NOTES.md`](Documentation/DEV_NOTES.md) - Technical decisions and gotchas
 - [`alchemix-design-system.md`](alchemix-design-system.md) - Full design specification (colors, typography, components)
