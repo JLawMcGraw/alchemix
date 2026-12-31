@@ -11,13 +11,17 @@
 export type IngredientType =
   | 'spirit'    // Base spirits: vodka, gin, bourbon, tequila, rum
   | 'acid'      // Sours: citrus juice, vinegar
-  | 'sweet'     // Sweeteners: syrups, liqueurs, honey
+  | 'accent'    // A dash, rinse or small spoonful of a spirit (no ring)
+  | 'sweet'     // Sweeteners: syrups, sugar, honey
+  | 'liqueur'   // Sweetened spirits: Cointreau, Chartreuse, maraschino
+  | 'wine'      // Vermouth, sherry, port, table and sparkling wine
   | 'bitter'    // Bitters, coffee, amari
   | 'salt'      // Salt, spices, chili
   | 'dilution'  // Water, ice, soda
   | 'garnish'   // Herbs, peels, olives, cherries
   | 'dairy'     // Cream, milk
   | 'egg'       // Egg white, yolk
+  | 'other'     // Not recognized - says so instead of guessing
   | 'junction'; // Invisible connection point (phantom node)
 
 export type BondType =
@@ -53,13 +57,17 @@ export interface TypeStyle {
 export const TYPE_COLORS: Record<IngredientType, TypeStyle> = {
   spirit:   { fill: '#64748B', cssVar: '--bond-neutral',     legend: 'Spirit' },
   acid:     { fill: '#F59E0B', cssVar: '--bond-acid',        legend: 'Acid' },
+  accent:   { fill: '#64748B', cssVar: '--bond-neutral',     legend: 'Spirit' },
   sweet:    { fill: '#6366F1', cssVar: '--bond-sugar',       legend: 'Sweet' },
+  liqueur:  { fill: '#6366F1', cssVar: '--bond-sugar',       legend: 'Liqueur' },
+  wine:     { fill: '#7C3AED', cssVar: '--bond-grape',       legend: 'Wine' },
   bitter:   { fill: '#EC4899', cssVar: '--bond-botanical',   legend: 'Bitter' },
   salt:     { fill: '#EF4444', cssVar: '--bond-salt',        legend: 'Salt' },
   dilution: { fill: '#A1A1AA', cssVar: '--bond-carbonation', legend: 'Mixer' },
   garnish:  { fill: '#10B981', cssVar: '--bond-garnish',     legend: 'Garnish' },
   dairy:    { fill: '#F5F5F4', cssVar: '--bond-dairy',       legend: 'Dairy' },
   egg:      { fill: '#FDE68A', cssVar: '--bond-egg',         legend: 'Egg' },
+  other:    { fill: '#94A3B8', cssVar: '--fg-tertiary',      legend: 'Other' },
   junction: { fill: 'transparent', cssVar: '',               legend: '' },
 };
 
@@ -79,12 +87,13 @@ export function getTypeColor(type: IngredientType): string {
  *
  * INLINE (bonds pass through, chain continues):
  *   - acid: Core flavor component
- *   - sweet: Balance element
+ *   - sweet, liqueur: Balance element
+ *   - wine: Modifier
  *   - dilution: Modifier/mixer
  *
  * TERMINAL (bond ends here):
  *   - garnish: Finishing touches
- *   - bitter: Small accent (wedge bond)
+ *   - bitter, accent: Small accent (wedge bond)
  *   - salt: Final accent
  *   - dairy: Final texture
  *   - egg: Final texture
@@ -92,12 +101,12 @@ export function getTypeColor(type: IngredientType): string {
  *   - junction: Always inline by definition
  */
 export function isTerminalType(type: IngredientType): boolean {
-  const terminalTypes: IngredientType[] = ['garnish', 'bitter', 'salt', 'dairy', 'egg'];
+  const terminalTypes: IngredientType[] = ['garnish', 'bitter', 'accent', 'salt', 'dairy', 'egg', 'other'];
   return terminalTypes.includes(type);
 }
 
 export function isInlineType(type: IngredientType): boolean {
-  const inlineTypes: IngredientType[] = ['acid', 'sweet', 'dilution', 'junction'];
+  const inlineTypes: IngredientType[] = ['acid', 'sweet', 'liqueur', 'wine', 'dilution', 'junction'];
   return inlineTypes.includes(type);
 }
 

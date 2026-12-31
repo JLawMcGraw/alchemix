@@ -396,6 +396,22 @@ describe('adapter', () => {
     });
   });
 
+  describe('every ingredient is drawn', () => {
+    it.each([
+      ['a crowded drink', ['1 oz gin', '1 oz rum', '1 dash absinthe', '1 oz sweet vermouth', '1 oz sherry', '2 dashes bitters', '1 oz lime juice', '1 oz lemon juice', '1 oz Cointreau', '1 oz simple syrup', '1 oz cream', '1 egg white', 'mint sprig', 'lime wheel', '1 oz soda water']],
+      ['a drink with no spirit', ['1 1/2 oz dry vermouth', '1 1/2 oz fino sherry', '2 dashes orange bitters', 'lemon peel']],
+    ])('%s', (_, ingredients) => {
+      const { nodes } = transformRecipe({ name: 'Test', ingredients });
+      expect(nodes.filter(n => n.type !== 'junction').map(n => n.raw).sort()).toEqual([...ingredients].sort());
+    });
+
+    it('gives only a full pour of spirit its own ring', () => {
+      const { nodes } = transformRecipe({ name: 'Sazerac', ingredients: ['2 oz rye', '1 dash absinthe', '1 tsp sugar'] });
+      expect(nodes.filter(n => n.type === 'spirit').map(n => n.label)).toEqual(['WHISKEY']);
+      expect(nodes.find(n => n.type === 'accent')?.label).toBe('Sp');
+    });
+  });
+
   describe('re-exported validation functions', () => {
     it('should export validateRecipe', () => {
       expect(typeof validateRecipe).toBe('function');

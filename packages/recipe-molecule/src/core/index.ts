@@ -20,8 +20,12 @@ export {
   classifyIngredients,
   getDisplayLabel,
   getTypeName,
+  TYPE_LABELS,
   calculateChaos,
 } from './classifier';
+
+// Balance
+export { getBalance, type Balance } from './balance';
 
 // Layout
 export {

@@ -410,8 +410,10 @@ function getRingPreferredCorner(type: IngredientType, rotationDegrees: number = 
       baseCorners = [2, 1, 3]; // Lower-right area
       break;
     case 'sweet':
+    case 'liqueur':
       baseCorners = [0, 1, 5]; // Upper-right area
       break;
+    case 'wine':
     case 'bitter':
       baseCorners = [4, 5, 3]; // Left area
       break;
@@ -642,9 +644,9 @@ export function computeLayout(
   if (spirits.length === 0) {
     if (others.length === 0) return nodes; // No ingredients at all
 
-    // Find the main liquid ingredient to use as center (first acid, sweet, or dilution)
-    const mainIngredient = others.find(i =>
-      i.type === 'acid' || i.type === 'sweet' || i.type === 'dilution'
+    // Find the main liquid ingredient to use as center (the wine, else the first acid, sweet, or dilution)
+    const mainIngredient = others.find(i => i.type === 'wine') || others.find(i =>
+      i.type === 'acid' || i.type === 'sweet' || i.type === 'liqueur' || i.type === 'dilution'
     ) || others[0]; // Fallback to first ingredient
 
     mainIngredientUsed = mainIngredient;
@@ -678,11 +680,14 @@ export function computeLayout(
   const nonRingIngredients = othersToPlace.filter(i => !ringIngredientSet.has(i));
   
   const acids = nonRingIngredients.filter(i => i.type === 'acid');
-  const sweets = nonRingIngredients.filter(i => i.type === 'sweet');
-  const bitters = nonRingIngredients.filter(i => i.type === 'bitter');
-  const garnishes = nonRingIngredients.filter(i => i.type === 'garnish');
+  const sweets = nonRingIngredients.filter(i => i.type === 'sweet' || i.type === 'liqueur');
+  // Wine first: bonds pass through it, so the bitters can hang from it
+  const bitters = (['wine', 'bitter', 'accent'] as const).flatMap(type =>
+    nonRingIngredients.filter(i => i.type === type)
+  );
+  const garnishes = nonRingIngredients.filter(i => i.type === 'garnish' || i.type === 'other');
   const remaining = nonRingIngredients.filter(i =>
-    !['acid', 'sweet', 'bitter', 'garnish'].includes(i.type)
+    !['acid', 'sweet', 'liqueur', 'wine', 'bitter', 'accent', 'garnish', 'other'].includes(i.type)
   );
 
   // Track used corners per spirit: [spiritIndex][cornerIndex] = true if used
@@ -1335,6 +1340,23 @@ export function computeLayout(
     }
   });
 
+  // A crowded drink can leave an ingredient without a place. Try everywhere before giving up:
+  // a free corner first, then the end of a chain.
+  const isPlaced = (ing: ClassifiedIngredient) => nodes.some(n => n.raw === ing.raw && n.name === ing.name);
+  othersToPlace.filter(ing => !isPlaced(ing)).forEach(ing => {
+    for (const chainOffset of [0, 1]) {
+      for (let spiritIdx = 0; spiritIdx < effectiveSpiritCount; spiritIdx++) {
+        for (const corner of getAvailableCorners(spiritIdx)) {
+          if (chainOffset === 0 && usedCorners[spiritIdx][corner]) continue;
+          if (placeAtCorner(ing, spiritIdx, corner, chainOffset, false)) {
+            usedCorners[spiritIdx][corner] = true;
+            return;
+          }
+        }
+      }
+    }
+  });
+
   // Ensure all nodes are within bounds
   nodes.forEach(node => {
     node.x = Math.max(CANVAS_PADDING, Math.min(width - CANVAS_PADDING, node.x));
@@ -1371,7 +1393,7 @@ function createNode(
   isInline?: boolean,
   outgoingAngle?: number
 ): MoleculeNode {
-  const { label, sublabel } = getDisplayLabel(ingredient.name);
+  const { label, sublabel } = getDisplayLabel(ingredient.name, ingredient.type);
   const radius = calculateRadius(ingredient, options);
 
   return {

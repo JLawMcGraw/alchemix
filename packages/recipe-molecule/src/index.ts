@@ -32,8 +32,10 @@ export {
   classifyIngredient,
   classifyIngredients,
   getDisplayLabel,
+  TYPE_LABELS,
   calculateChaos,
 } from './core/classifier';
+export { getBalance, type Balance } from './core/balance';
 export {
   computeLayout,
   generateBackbone,

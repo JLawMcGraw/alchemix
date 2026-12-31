@@ -7,34 +7,9 @@
  */
 
 import type { MoleculeNode, IngredientType } from '../core/types';
+import { TYPE_COLORS } from '../core/types';
+import { TYPE_LABELS } from '../core/classifier';
 import styles from '../styles/molecule.module.css';
-
-// Type abbreviations matching classifier.ts
-const TYPE_ABBREVIATIONS: Record<IngredientType, string> = {
-  spirit: '',      // Spirits show actual name, no legend needed
-  acid: 'Ac',
-  sweet: 'Sw',
-  bitter: 'Bt',
-  salt: 'Na',
-  dilution: 'Mx',
-  garnish: 'Ga',
-  dairy: 'Da',
-  egg: 'Eg',
-  junction: '',
-};
-
-const TYPE_FULL_NAMES: Record<IngredientType, string> = {
-  spirit: 'Spirit',
-  acid: 'Acid',
-  sweet: 'Sweet',
-  bitter: 'Bitter',
-  salt: 'Salt',
-  dilution: 'Mixer',
-  garnish: 'Garnish',
-  dairy: 'Dairy',
-  egg: 'Egg',
-  junction: '',
-};
 
 interface LegendProps {
   nodes: MoleculeNode[];
@@ -47,14 +22,18 @@ export function Legend({ nodes }: LegendProps) {
 
   // Sort by a logical order
   const typeOrder: IngredientType[] = [
+    'accent',
     'acid',
     'sweet',
+    'liqueur',
+    'wine',
     'bitter',
     'salt',
     'dilution',
     'dairy',
     'egg',
     'garnish',
+    'other',
   ];
 
   const sortedTypes = usedTypes.sort(
@@ -69,9 +48,9 @@ export function Legend({ nodes }: LegendProps) {
       <div className={styles.legend}>
         {sortedTypes.map(type => (
           <div key={type} className={styles.legendItem}>
-            <span className={styles.legendAbbr}>{TYPE_ABBREVIATIONS[type]}</span>
+            <span className={styles.legendAbbr}>{TYPE_LABELS[type]}</span>
             <span className={styles.legendEquals}>=</span>
-            <span className={styles.legendName}>{TYPE_FULL_NAMES[type]}</span>
+            <span className={styles.legendName}>{TYPE_COLORS[type].legend}</span>
           </div>
         ))}
       </div>

@@ -63,19 +63,23 @@ AlchemixRecipe (input)
 
 ### Ingredient Types
 
-10 categories mapping cocktail ingredients to visual/structural roles:
+14 categories mapping cocktail ingredients to visual/structural roles:
 
 | Type | Role | Bond Behavior | Color |
 |------|------|---------------|-------|
 | `spirit` | Base spirits | Center hexagon | `#64748B` |
 | `acid` | Sours (citrus) | Inline (bonds pass through) | `#F59E0B` |
-| `sweet` | Sweeteners | Inline | `#6366F1` |
+| `accent` | A dash, rinse or small spoonful of a spirit | Terminal, no hexagon | `#64748B` |
+| `sweet` | Syrups, sugar, honey | Inline | `#6366F1` |
+| `liqueur` | Sweetened spirits | Inline | `#6366F1` |
+| `wine` | Vermouth, sherry, port, table and sparkling wine | Inline | `#7C3AED` |
 | `bitter` | Bitters, amari | Terminal (bond ends here) | `#EC4899` |
 | `salt` | Salt, spices | Terminal | `#EF4444` |
 | `dilution` | Water, soda | Inline | `#A1A1AA` |
 | `garnish` | Herbs, peels | Terminal | `#10B981` |
 | `dairy` | Cream, milk | Terminal | `#F5F5F4` |
 | `egg` | Egg white/yolk | Terminal | `#FDE68A` |
+| `other` | Not recognized | Terminal | `#94A3B8` |
 | `junction` | Invisible branch points | Inline | Transparent |
 
 ### Bond Types
@@ -195,17 +199,16 @@ Maps parsed ingredients to types using keyword matching.
 
 ### Classification Priority
 
-Checked in order (first match wins):
+1. **Deciding words** say what a thing is, whatever else is in its name: "whiskey barrel-aged bitters" are bitters, "chile-infused tequila" is tequila
+2. **Exact matches**, then **longer keywords**: "maraschino cherry" beats "maraschino"
+3. **Type priority** for ties: spirit, acid, liqueur, sweet, wine, bitter, salt, dairy, egg, dilution, garnish
+4. **Unknown** ingredients are `other`, never a guess
 
-1. **spirit** - Base ingredients (highest priority)
-2. **sweet** - Liqueurs (before garnish to avoid "blackberry liqueur" → garnish)
-3. **bitter** - Bitters/amari
-4. **acid** - Citrus/acids
-5. **salt** - Salt/spicy
-6. **dairy** - Dairy products
-7. **egg** - Eggs
-8. **dilution** - Mixers/sodas
-9. **garnish** - Fallback for unknowns
+A spirit under 1/4 oz (a dash, rinse or teaspoon) becomes an `accent`. Accents, dots and hyphens in names are ignored.
+
+### Balance (`src/core/balance.ts`)
+
+`getBalance()` adds up spirit, bitter, sweet and acid in ounces. Wine and liqueurs count as part spirit and part sweet, from typical strength and sugar for each kind.
 
 ### Keyword Database
 
@@ -219,8 +222,11 @@ Checked in order (first match wins):
 - Other: vinegar, shrub, passion fruit, pineapple
 
 **Sweets (60+ keywords):**
-- Syrups: simple syrup, honey, agave, grenadine, orgeat
-- Liqueurs: cointreau, maraschino, amaretto, chartreuse
+- Simple syrup, honey, agave, grenadine, orgeat
+
+**Liqueurs:** cointreau, maraschino, amaretto, chartreuse, st germain
+
+**Wine:** vermouth, lillet, sherry, port, madeira, champagne
 
 **Bitters (20+ keywords):**
 - Bitters: angostura, peychauds, orange bitters
@@ -231,6 +237,8 @@ Checked in order (first match wins):
 ```typescript
 // Spirits: Full name (RUM, GIN, WHISKEY)
 // Others: 2-letter abbreviations
+Sp = Spirit (a dash)        Lq = Liqueur
+Wi = Wine     Ot = Other
 Ac = Acid     Sw = Sweet    Bt = Bitter
 Na = Salt     Mx = Mixer    Ga = Garnish
 Da = Dairy    Eg = Egg
@@ -318,9 +326,9 @@ Depends on spirit count to avoid overlaps:
 | Type | Preferred Corners |
 |------|-------------------|
 | Acids | Right/east [1, 0, 2] |
-| Sweets | Flexible, branch from acids |
-| Bitters | Left/west [4, 5, 3] |
-| Garnishes | Any available |
+| Sweets, liqueurs | Flexible, branch from acids |
+| Wine, then bitters and accents | Left/west [4, 5, 3] |
+| Garnishes, other | Any available |
 | Remaining | Bottom [2, 3] |
 
 ### Junction Nodes
@@ -378,10 +386,10 @@ Creates connections between positioned nodes.
 | junction | garnish | wedge |
 | junction | bitter | dashedWedge |
 | any | garnish | wedge |
-| any | bitter | dashedWedge |
+| any | bitter, accent | dashedWedge |
 | any | carbonated mixer | dashed |
-| acid | sweet | double |
-| sweet | acid | double |
+| acid | sweet, liqueur | double |
+| sweet, liqueur | acid | double |
 | any | any | single |
 
 **Special Cases:**

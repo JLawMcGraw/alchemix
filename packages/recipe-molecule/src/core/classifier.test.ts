@@ -6,6 +6,7 @@ import {
   getTypeName,
   calculateChaos,
 } from './classifier';
+import { parseIngredient } from './parser';
 import type { ParsedIngredient, ClassifiedIngredient } from './types';
 
 // Helper to create a parsed ingredient
@@ -118,14 +119,14 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('sweet');
       });
 
-      it('should classify triple sec as sweet', () => {
+      it('should classify triple sec as liqueur', () => {
         const result = classifyIngredient(createParsed('triple sec'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify cointreau as sweet', () => {
+      it('should classify cointreau as liqueur', () => {
         const result = classifyIngredient(createParsed('cointreau'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
       it('should classify sugar as sweet', () => {
@@ -133,34 +134,34 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('sweet');
       });
 
-      it('should classify blackberry liqueur as sweet (not garnish)', () => {
+      it('should classify blackberry liqueur as liqueur (not garnish)', () => {
         const result = classifyIngredient(createParsed('leopold brothers rocky mountain blackberry liqueur'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify any liqueur as sweet', () => {
+      it('should classify any liqueur as liqueur', () => {
         const result = classifyIngredient(createParsed('raspberry liqueur'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify allspice dram as sweet', () => {
+      it('should classify allspice dram as liqueur', () => {
         const result = classifyIngredient(createParsed('st elizabeth allspice dram'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify drambuie as sweet', () => {
+      it('should classify drambuie as liqueur', () => {
         const result = classifyIngredient(createParsed('drambuie'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify benedictine as sweet', () => {
+      it('should classify benedictine as liqueur', () => {
         const result = classifyIngredient(createParsed('benedictine'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify galliano as sweet', () => {
+      it('should classify galliano as liqueur', () => {
         const result = classifyIngredient(createParsed('galliano'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
     });
 
@@ -180,9 +181,9 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('bitter');
       });
 
-      it('should classify vermouth as bitter', () => {
+      it('should classify vermouth as wine', () => {
         const result = classifyIngredient(createParsed('dry vermouth'));
-        expect(result.type).toBe('bitter');
+        expect(result.type).toBe('wine');
       });
 
       it('should classify fernet as bitter', () => {
@@ -190,14 +191,14 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('bitter');
       });
 
-      it('should classify green chartreuse as bitter', () => {
+      it('should classify green chartreuse as liqueur', () => {
         const result = classifyIngredient(createParsed('green chartreuse'));
-        expect(result.type).toBe('bitter');
+        expect(result.type).toBe('liqueur');
       });
 
-      it('should classify yellow chartreuse as bitter', () => {
+      it('should classify yellow chartreuse as liqueur', () => {
         const result = classifyIngredient(createParsed('yellow chartreuse'));
-        expect(result.type).toBe('bitter');
+        expect(result.type).toBe('liqueur');
       });
     });
 
@@ -239,24 +240,24 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('dilution');
       });
 
-      it('should classify champagne as dilution', () => {
+      it('should classify champagne as wine', () => {
         const result = classifyIngredient(createParsed('Champagne'));
-        expect(result.type).toBe('dilution');
+        expect(result.type).toBe('wine');
       });
 
-      it('should classify prosecco as dilution', () => {
+      it('should classify prosecco as wine', () => {
         const result = classifyIngredient(createParsed('Prosecco'));
-        expect(result.type).toBe('dilution');
+        expect(result.type).toBe('wine');
       });
 
-      it('should classify sparkling wine as dilution', () => {
+      it('should classify sparkling wine as wine', () => {
         const result = classifyIngredient(createParsed('sparkling wine'));
-        expect(result.type).toBe('dilution');
+        expect(result.type).toBe('wine');
       });
 
-      it('should classify cava as dilution', () => {
+      it('should classify cava as wine', () => {
         const result = classifyIngredient(createParsed('Cava'));
-        expect(result.type).toBe('dilution');
+        expect(result.type).toBe('wine');
       });
     });
 
@@ -349,10 +350,62 @@ describe('Ingredient Classifier', () => {
       });
     });
 
+    describe('Real recipe lines', () => {
+      it.each([
+        // The word that says what it is decides
+        ['2 dashes Fee Brothers Whiskey Barrel-Aged Bitters', 'bitter'],
+        ['2 ounces lemon peel-infused rum', 'spirit'],
+        ['2 ounces ancho chile–infused Dolin Rouge vermouth', 'wine'],
+        ['1 ounce rum infused with cinnamon', 'spirit'],
+        ['1/2 ounce black pepper syrup', 'sweet'],
+        ['1 ounce cherry liqueur', 'liqueur'],
+        ['1 ounce Fuji apple juice', 'acid'],
+        ['3/4 ounce honey mix (see page 226)', 'sweet'],
+        ["1 ounce Suze Saveur d'Autrefois liqueur", 'bitter'],
+        // Accents, dots and hyphens don't matter
+        ['3/4 ounce St-Germain', 'liqueur'],
+        ['3/4 ounce St. Germain', 'liqueur'],
+        ['1/2 ounce Crème Yvette', 'liqueur'],
+        // A maker of both cognac and curaçao
+        ['1 1/2 ounces Pierre Ferrand Ambre Cognac', 'spirit'],
+        ['1/2 ounce Pierre Ferrand Dry Curaçao', 'liqueur'],
+        ['1 ounce Laird’s apple brandy', 'spirit'],
+        ['1/4 ounce Massenez Kirsch Vieux Cherry Brandy', 'spirit'],
+        ['1/2 ounce apricot brandy', 'liqueur'],
+        ['3/4 ounce cream sherry', 'wine'],
+        ['3 drops rose water', 'other'],
+        ['8 raspberries', 'garnish'],
+        ['3/4 ounce Bergerac Mix', 'other'],
+      ])('%s is %s', (line, type) => {
+        expect(classifyIngredient(parseIngredient(line)).type).toBe(type);
+      });
+    });
+
+    describe('Amount of a spirit', () => {
+      it.each([
+        ['1 dash absinthe', 'accent'],
+        ['absinthe rinse', 'accent'],
+        ['1 teaspoon Pernod', 'accent'],
+        ['5 ml mezcal', 'accent'],
+        ['1/4 ounce overproof rum', 'spirit'],
+        ['2 ounces gin', 'spirit'],
+        ['Bourbon', 'spirit'],
+        // Only a spirit loses its ring
+        ['1 teaspoon Cointreau', 'liqueur'],
+      ])('%s is %s', (line, type) => {
+        expect(classifyIngredient(parseIngredient(line)).type).toBe(type);
+      });
+
+      it('labels a dash of spirit Sp, and a pour by its name', () => {
+        expect(getDisplayLabel('pernod', 'accent').label).toBe('Sp');
+        expect(getDisplayLabel('pernod').label).toBe('ABSINTHE');
+      });
+    });
+
     describe('Unknown ingredients', () => {
-      it('should default to garnish for unknown ingredients', () => {
+      it('should say so when it does not know an ingredient', () => {
         const result = classifyIngredient(createParsed('mysterious ingredient'));
-        expect(result.type).toBe('garnish');
+        expect(result.type).toBe('other');
       });
     });
 
@@ -367,11 +420,9 @@ describe('Ingredient Classifier', () => {
         expect(result.type).toBe('sweet');
       });
 
-      it('should detect liqueur as sweet via fuzzy match', () => {
-        // Note: "cherry liqueur" gets classified as garnish because "cherry" matches first.
-        // Use a liqueur name that doesn't conflict with other types
+      it('should classify a fruit liqueur as liqueur', () => {
         const result = classifyIngredient(createParsed('apricot liqueur'));
-        expect(result.type).toBe('sweet');
+        expect(result.type).toBe('liqueur');
       });
 
       it('should detect aged spirits via fuzzy match', () => {
@@ -512,8 +563,8 @@ describe('Ingredient Classifier', () => {
       expect(getTypeName('salt')).toBe('Salt');
     });
 
-    it('should return Liqueur for dilution type', () => {
-      expect(getTypeName('dilution')).toBe('Liqueur');
+    it('should return Mixer for dilution type', () => {
+      expect(getTypeName('dilution')).toBe('Mixer');
     });
 
     it('should return Garnish for garnish type', () => {

@@ -13,7 +13,7 @@ import { recipeApi } from '@/lib/api';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { GlassIcon } from '@/components/GlassIcon';
 import { GlassSelector } from '@/components/GlassSelector';
-import { classifyIngredient, parseIngredient, generateFormula, toOunces, TYPE_COLORS, type IngredientType } from '@alchemix/recipe-molecule';
+import { classifyIngredient, parseIngredient, generateFormula, getBalance, TYPE_COLORS, TYPE_LABELS, type IngredientType } from '@alchemix/recipe-molecule';
 import { FormulaTooltip } from '@/components/FormulaTooltip';
 import type { Recipe, Collection } from '@/types';
 import { SPIRIT_COLORS, getSpiritColorFromIngredients } from '@/lib/colors';
@@ -42,28 +42,18 @@ function getSpiritColor(recipe: Recipe): string {
 const TYPE_TO_CSS_VAR: Record<IngredientType, string> = {
   spirit: '--bond-agave',          // Teal #0D9488 - base spirits
   acid: '--bond-acid',            // Yellow #F59E0B - citrus/acids
-  sweet: '--bond-sweet',          // Sky Blue #0EA5E9 - syrups/liqueurs
+  accent: '--bond-agave',         // Same as spirit - a dash or rinse of one
+  sweet: '--bond-sweet',          // Sky Blue #0EA5E9 - syrups/sugar
+  liqueur: '--bond-sugar',        // Indigo #6366F1 - liqueurs
+  wine: '--bond-grape',           // Violet #7C3AED - vermouth/sherry/wine
   bitter: '--bond-botanical',     // Pink #EC4899 - amaro/bitters
   salt: '--bond-salt',            // Red #EF4444 - salt/spices
   dilution: '--bond-carbonation', // Silver #A1A1AA - soda/tonic
   garnish: '--bond-garnish',      // Emerald #10B981 - herbs/garnishes
   dairy: '--bond-dairy',          // Light Gray #E5E5E5 - cream
   egg: '--bond-egg',              // Warm Yellow #FDE68A - eggs
+  other: '--bond-neutral',        // Slate #64748B - not recognized
   junction: '--fg-tertiary',
-};
-
-// Get 2-letter symbol for ingredient type (matches classifier.ts)
-const TYPE_SYMBOLS: Record<IngredientType, string> = {
-  spirit: 'Sp',
-  acid: 'Ac',
-  sweet: 'Sw',
-  bitter: 'Bt',
-  salt: 'Na',
-  dilution: 'Mx',
-  garnish: 'Ga',
-  dairy: 'Da',
-  egg: 'Eg',
-  junction: '',
 };
 
 interface RecipeDetailModalProps {
@@ -87,13 +77,17 @@ function formatBalanceValue(value: number): string {
 const TYPE_COLORS_HEX: Record<IngredientType, string> = {
   spirit: '#0D9488',  // Teal/Agave - base spirits
   acid: '#F59E0B',    // Yellow/Amber - citrus/acids
-  sweet: '#0EA5E9',   // Sky Blue - syrups/liqueurs
+  accent: '#0D9488',  // Same as spirit - a dash or rinse of one
+  sweet: '#0EA5E9',   // Sky Blue - syrups/sugar
+  liqueur: '#6366F1', // Indigo - liqueurs
+  wine: '#7C3AED',    // Violet - vermouth/sherry/wine
   bitter: '#EC4899',  // Pink - amaro/bitters
   salt: '#EF4444',    // Red - salt/spices
   dilution: '#A1A1AA', // Silver - soda/tonic
   garnish: '#10B981', // Emerald - herbs/garnishes
   dairy: '#E5E5E5',   // Light Gray - cream
   egg: '#FDE68A',     // Warm Yellow - eggs
+  other: '#64748B',   // Slate - not recognized
   junction: '#64748B',
 };
 
@@ -406,17 +400,8 @@ export function RecipeDetailModal({
         return classifyIngredient(parsed).type;
       }))].filter(t => t !== 'spirit' && t !== 'junction');
 
-      const typeOrder = ['acid', 'sweet', 'bitter', 'salt', 'dilution', 'dairy', 'egg', 'garnish'];
+      const typeOrder = ['accent', 'acid', 'sweet', 'liqueur', 'wine', 'bitter', 'salt', 'dilution', 'dairy', 'egg', 'garnish', 'other'];
       const sortedTypes = usedTypes.sort((a, b) => typeOrder.indexOf(a) - typeOrder.indexOf(b));
-
-      const TYPE_ABBREV: Record<string, string> = {
-        acid: 'Ac', sweet: 'Sw', bitter: 'Bt', salt: 'Na',
-        dilution: 'Mx', garnish: 'Ga', dairy: 'Da', egg: 'Eg'
-      };
-      const TYPE_NAMES: Record<string, string> = {
-        acid: 'Acid', sweet: 'Sweet', bitter: 'Bitter', salt: 'Salt',
-        dilution: 'Mixer', garnish: 'Garnish', dairy: 'Dairy', egg: 'Egg'
-      };
 
       let legendEndY = legendY;
 
@@ -439,10 +424,10 @@ export function RecipeDetailModal({
         let totalWidth = 0;
         const itemWidths: number[] = [];
         sortedTypes.forEach((t, i) => {
-          const abbrWidth = ctx.measureText(TYPE_ABBREV[t]).width;
+          const abbrWidth = ctx.measureText(TYPE_LABELS[t]).width;
           ctx.font = '500 20px "JetBrains Mono", monospace';
           const equalsWidth = ctx.measureText(' = ').width;
-          const nameWidth = ctx.measureText(TYPE_NAMES[t]).width;
+          const nameWidth = ctx.measureText(TYPE_COLORS[t].legend).width;
           const itemWidth = abbrWidth + equalsWidth + nameWidth;
           itemWidths.push(itemWidth);
           totalWidth += itemWidth;
@@ -457,8 +442,8 @@ export function RecipeDetailModal({
           ctx.font = '600 20px "JetBrains Mono", monospace';
           ctx.fillStyle = '#27272A';
           ctx.textAlign = 'left';
-          ctx.fillText(TYPE_ABBREV[t], currentX, legendItemsY);
-          currentX += ctx.measureText(TYPE_ABBREV[t]).width;
+          ctx.fillText(TYPE_LABELS[t], currentX, legendItemsY);
+          currentX += ctx.measureText(TYPE_LABELS[t]).width;
 
           // Equals sign (#A1A1AA)
           ctx.font = '500 20px "JetBrains Mono", monospace';
@@ -468,8 +453,8 @@ export function RecipeDetailModal({
 
           // Name (#71717A)
           ctx.fillStyle = '#71717A';
-          ctx.fillText(TYPE_NAMES[t], currentX, legendItemsY);
-          currentX += ctx.measureText(TYPE_NAMES[t]).width;
+          ctx.fillText(TYPE_COLORS[t].legend, currentX, legendItemsY);
+          currentX += ctx.measureText(TYPE_COLORS[t].legend).width;
 
           // Add gap between items
           if (i < sortedTypes.length - 1) {
@@ -536,7 +521,7 @@ export function RecipeDetailModal({
         const parsed = parseIngredient(ingredient);
         const classified = classifyIngredient(parsed);
         const color = TYPE_COLORS_HEX[classified.type];
-        const symbol = TYPE_SYMBOLS[classified.type];
+        const symbol = TYPE_LABELS[classified.type];
         const lines = wrapText(ingredient, maxTextWidth);
 
         // Calculate row height for proper pip centering
@@ -893,7 +878,7 @@ export function RecipeDetailModal({
                         const parsed = parseIngredient(ingredient);
                         const classified = classifyIngredient(parsed);
                         const cssVar = TYPE_TO_CSS_VAR[classified.type];
-                        const symbol = TYPE_SYMBOLS[classified.type];
+                        const symbol = TYPE_LABELS[classified.type];
                         const bottles = (bottleMatches[index]?.bottles ?? []).filter(({ name }) => isWorthNaming(ingredient, name));
                         const others = bottles.slice(1).filter(({ isCloseMatch }) => isCloseMatch).slice(0, 2);
 
@@ -1043,29 +1028,14 @@ export function RecipeDetailModal({
 
           {/* Stoichiometric Balance */}
           {showMolecule && (() => {
-            // Calculate balance from ingredients (converting all to oz equivalents)
-            const balanceCounts = { spirit: 0, bitter: 0, sweet: 0, acid: 0 };
-            let totalVolume = 0;
-
-            ingredientsArray.forEach((ingredient: string) => {
-              const parsed = parseIngredient(ingredient);
-              const classified = classifyIngredient(parsed);
-              // Convert to oz equivalents for consistent comparison
-              const volume = toOunces(parsed.amount, parsed.unit);
-
-              if (classified.type === 'spirit') balanceCounts.spirit += volume;
-              else if (classified.type === 'bitter') balanceCounts.bitter += volume;
-              else if (classified.type === 'sweet') balanceCounts.sweet += volume;
-              else if (classified.type === 'acid') balanceCounts.acid += volume;
-
-              totalVolume += volume;
-            });
+            // Ounces of each. Wine and liqueurs count as part spirit, part sweet
+            const balanceCounts = getBalance(ingredientsArray);
 
             // Calculate percentages (relative to max for visual scaling)
             const maxValue = Math.max(...Object.values(balanceCounts), 0.01);
 
             // Only show if there's meaningful data
-            if (totalVolume === 0) return null;
+            if (Object.values(balanceCounts).every((value) => value === 0)) return null;
 
             return (
               <section className={`${styles.section} ${styles.balance}`}>

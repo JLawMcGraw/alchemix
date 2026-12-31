@@ -172,7 +172,7 @@ function determineBondType(from: MoleculeNode, to: MoleculeNode): BondType {
       return 'wedge';
     }
     // Bitter chains get dashed wedge (stereochemistry "behind plane")
-    if (realNode.type === 'bitter') {
+    if (realNode.type === 'bitter' || realNode.type === 'accent') {
       return 'dashedWedge';
     }
     // Check for dash/drop in raw text - these are bitters-like
@@ -195,7 +195,7 @@ function determineBondType(from: MoleculeNode, to: MoleculeNode): BondType {
 
   // Bitters get dashed wedge bonds (stereochemistry "behind plane")
   // Also check for "dash" or "drop" in the raw ingredient text
-  if (to.type === 'bitter' || from.type === 'bitter') {
+  if ([from.type, to.type].some((type) => type === 'bitter' || type === 'accent')) {
     return 'dashedWedge';
   }
 
@@ -208,8 +208,8 @@ function determineBondType(from: MoleculeNode, to: MoleculeNode): BondType {
   }
 
   // Acid ↔ Sweet connection gets double bond (classic "sour" balance)
-  if ((from.type === 'acid' && to.type === 'sweet') ||
-      (from.type === 'sweet' && to.type === 'acid')) {
+  const isSweet = (node: MoleculeNode) => node.type === 'sweet' || node.type === 'liqueur';
+  if ((from.type === 'acid' && isSweet(to)) || (isSweet(from) && to.type === 'acid')) {
     return 'double';
   }
 
