@@ -779,8 +779,15 @@ class ShoppingListService {
         }
 
         const noteFor = (name: string) => shortTastingNote(bottles.find(bottle => bottle.name === name && bottle.notes)?.notes);
+        // "Gin (Beefeater preferred)": between equals, the brand the recipe names comes first
+        const line = ingredient.toLowerCase();
+        const isNamed = (name: string): boolean => {
+          const [first, second = ''] = name.toLowerCase().split(' ');
+          // "El" alone says nothing, "El Dorado" does
+          return ` ${line}`.includes(first.length > 3 ? first : ` ${first} ${second}`);
+        };
         const matches = [...ratings]
-          .sort(([, a], [, b]) => b - a)
+          .sort(([nameA, a], [nameB, b]) => b - a || Number(isNamed(nameB)) - Number(isNamed(nameA)))
           .map(([name, rating]) => {
             const note = noteFor(name);
             return { name, isCloseMatch: rating >= GOOD_RUM_FIT, ...(note && { note }) };

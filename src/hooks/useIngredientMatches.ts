@@ -34,7 +34,16 @@ export function useIngredientMatches(recipe: Pick<Recipe, 'id' | 'ingredients'> 
 }
 
 /** False for "fresh lime juice" and "Lime / Lime Juice", where naming the bottle says nothing new */
-export function isWorthNaming(ingredient: string, bottle: string): boolean {
+function isWorthNaming(ingredient: string, bottle: string): boolean {
   const line = ingredient.toLowerCase();
   return (bottle.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).some((word) => !line.includes(word));
+}
+
+/**
+ * The bottles to show under a recipe line, best first. Shows all or none: leaving out
+ * only the ones the line names would promote a worse match, as with "151-proof rum
+ * (such as Cruzan)" and a Cruzan 151.
+ */
+export function bottlesToShow<T extends { name: string }>(ingredient: string, bottles: T[] = []): T[] {
+  return bottles.some(({ name }) => isWorthNaming(ingredient, name)) ? bottles : [];
 }

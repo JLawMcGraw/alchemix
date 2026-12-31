@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 
 import { useToast } from '@/components/ui';
-import { isWorthNaming, useIngredientMatches } from '@/hooks/useIngredientMatches';
+import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
 import { notebookApi } from '@/lib/api';
 import type { Collection, Experiment, Recipe } from '@/types';
 import { compareIngredients } from './compare';
@@ -40,7 +40,7 @@ export function Comparison({ versions, collections, onOpenRecipe, onSaved, onCan
     .map(({ ingredient, bottles }, index) => ({
       index,
       ingredient,
-      bottles: bottles.map(({ name }) => name).filter((name) => isWorthNaming(ingredient, name)),
+      bottles: bottlesToShow(ingredient, bottles).map(({ name }) => name),
     }))
     .filter(({ bottles }) => bottles.length > 1);
   const swap = isSameRecipe ? swaps.find(({ index }) => index === line) ?? swaps[0] : undefined;

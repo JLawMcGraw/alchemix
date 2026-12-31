@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone, MoreHorizontal } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { useStore } from '@/lib/store';
-import { isWorthNaming, useIngredientMatches } from '@/hooks/useIngredientMatches';
+import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
 import { useReadiness } from '@/hooks/useReadiness';
 import { readGlass } from '@/lib/glass';
 import { groupMissing } from '@/lib/readiness';
@@ -879,7 +879,7 @@ export function RecipeDetailModal({
                         const classified = classifyIngredient(parsed);
                         const cssVar = TYPE_TO_CSS_VAR[classified.type];
                         const symbol = TYPE_LABELS[classified.type];
-                        const bottles = (bottleMatches[index]?.bottles ?? []).filter(({ name }) => isWorthNaming(ingredient, name));
+                        const bottles = bottlesToShow(ingredient, bottleMatches[index]?.bottles);
                         const others = bottles.slice(1).filter(({ isCloseMatch }) => isCloseMatch).slice(0, 2);
 
                         return (

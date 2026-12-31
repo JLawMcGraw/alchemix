@@ -6,7 +6,7 @@ import { Check, Minus, Plus, X } from 'lucide-react';
 
 import { GlassIcon } from '@/components/GlassIcon';
 import { useToast } from '@/components/ui';
-import { isWorthNaming, useIngredientMatches } from '@/hooks/useIngredientMatches';
+import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
 import { readGlass } from '@/lib/glass';
 import { scaleIngredient, splitSteps } from '@/lib/scaleIngredient';
 import { useStore } from '@/lib/store';
@@ -117,7 +117,7 @@ export function MakeMode({ recipe, onClose, onMade }: MakeModeProps) {
 
   /** The bottles worth naming for a line, best first */
   const bottlesFor = (index: number) =>
-    (matches[index]?.bottles ?? []).filter(({ name }) => isWorthNaming(ingredients[index], name));
+    bottlesToShow(ingredients[index], matches[index]?.bottles);
 
   const handleSave = async () => {
     if (!recipe.id || isSaving) return;

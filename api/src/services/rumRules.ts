@@ -252,7 +252,9 @@ export function rateRum(call: RumProfile, bottle: RumBottle): number {
     // A 151 is far stronger than the 57% or so that plain "overproof" means
     if (call.strength === 'overproof' && rum.strength === '151' && call.color !== 'dark') return 1;
     if (wanted && DISTINCT_ORIGINS.has(wanted)) return rum.origin === wanted ? 3 : 1.5;
-    return wanted && rum.origin === wanted ? 3 : 2.5;
+    if (wanted && rum.origin === wanted) return 3;
+    // Demerara and Jamaican rum work where no island is named, but others are closer to plain rum
+    return rum.origin && DISTINCT_ORIGINS.has(rum.origin) ? 2.25 : 2.5;
   }
   if (rum.strength !== 'normal') return 0;
 

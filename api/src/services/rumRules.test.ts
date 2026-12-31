@@ -71,6 +71,25 @@ describe('matching rum', () => {
     });
   });
 
+  it('uses a different 151 for each when a recipe wants two', () => {
+    const bar = [BAR.hamilton151, BAR.cruzan151];
+    const picks = shoppingListService
+      .matchBottles(['1 ounce amber 151-proof Caribbean rum (such as Cruzan or Bacardi)', '½ ounce Lemon Hart 151-proof Demerara rum'], bar)
+      .map(({ bottles }) => bottles[0].name);
+    expect(picks).toEqual([BAR.cruzan151.name, BAR.hamilton151.name]);
+  });
+
+  it('puts the brand a recipe names first among equals', () => {
+    const gins = [bottle('Bombay Sapphire', 'London Dry Gin'), bottle('Beefeater', 'London Dry Gin')];
+    expect(shoppingListService.matchBottles(['1 ounce gin (Beefeater preferred)'], gins)[0].bottles[0].name).toBe('Beefeater');
+  });
+
+  it('does not see El Dorado in Ron del Barrilito', () => {
+    expect(shoppingListService.matchBottles(['1 ounce Ron del Barrilito 3-Star Rum'], [BAR.singleBarrel, BAR.demerara])[0].bottles[0].name).toBe(
+      BAR.singleBarrel.name
+    );
+  });
+
   it('marks a stand-in as one', () => {
     const [{ bottles }] = shoppingListService.matchBottles(['1½ ounces 151-proof Demerara rum'], ALL);
     expect(bottles).toEqual([
