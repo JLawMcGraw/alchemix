@@ -23,13 +23,14 @@ vi.mock('../services/bartender/BartenderService', () => {
 
 vi.mock('../services/bartender/chatHistory', () => ({
   getChat: vi.fn(),
-  clearChat: vi.fn(),
+  listChats: vi.fn(),
+  deleteChat: vi.fn(),
   getTasteNotes: vi.fn(),
   setTasteNotes: vi.fn(),
 }));
 
 import { BartenderError, bartenderService } from '../services/bartender/BartenderService';
-import { clearChat, getChat, getTasteNotes, setTasteNotes } from '../services/bartender/chatHistory';
+import { deleteChat, getChat, getTasteNotes, listChats, setTasteNotes } from '../services/bartender/chatHistory';
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
@@ -46,12 +47,13 @@ describe('Messages Routes', () => {
   });
 
   describe('POST /stream', () => {
-    const chat = (message: unknown) => request(app).post('/api/messages/stream').send({ message });
+    const chat = (message: unknown) => request(app).post('/api/messages/stream').send({ message, chatId: 5 });
 
     it('streams text and actions, then finishes', async () => {
       mocked(bartenderService.reply).mockImplementation(async function* () {
         yield { type: 'text', text: 'Hi' };
         yield { type: 'action', action: { type: 'shopping_list', label: 'Added Campari' } };
+        yield { type: 'saved', chatId: 5 };
       });
 
       const res = await chat('hello');
@@ -60,7 +62,7 @@ describe('Messages Routes', () => {
       expect(res.text.trim().split('\n\n')).toEqual([
         'data: {"text":"Hi"}',
         'data: {"action":{"type":"shopping_list","label":"Added Campari"}}',
-        'data: {"done":true}',
+        'data: {"done":true,"chatId":5}',
       ]);
     });
 
@@ -84,7 +86,7 @@ describe('Messages Routes', () => {
         yield { type: 'text', text: 'ok' };
       });
       expect((await chat(message)).status).toBe(200);
-      expect(mocked(bartenderService.reply).mock.calls[0][1]).toBe(message);
+      expect(mocked(bartenderService.reply).mock.calls[0].slice(0, 3)).toEqual([1, message, 5]);
     });
 
     it.each([undefined, '', '   ', 42, 'x'.repeat(2001)])('rejects an invalid message', async (message) => {
@@ -94,7 +96,7 @@ describe('Messages Routes', () => {
 
     it('limits messages per hour, but not reading history', async () => {
       mocked(bartenderService.reply).mockImplementation(async function* () {});
-      mocked(getChat).mockResolvedValue([]);
+      mocked(getChat).mockResolvedValue(null);
       for (let i = 0; i < 30; i++) await chat('hi');
       expect((await chat('hi')).status).toBe(429);
       expect((await request(app).get('/api/messages/history')).status).toBe(200);
@@ -102,18 +104,38 @@ describe('Messages Routes', () => {
   });
 
   it('returns saved history with taste notes', async () => {
-    mocked(getChat).mockResolvedValue([{ role: 'user', content: 'hi', actions: [], timestamp: 't' }]);
+    mocked(getChat).mockResolvedValue({ id: 5, messages: [{ role: 'user', content: 'hi', actions: [], timestamp: 't' }] });
     mocked(getTasteNotes).mockResolvedValue('No licorice');
-    const res = await request(app).get('/api/messages/history');
+    const res = await request(app).get('/api/messages/history?chatId=5');
+    expect(getChat).toHaveBeenCalledWith(1, 5);
     expect(res.body.data).toEqual({
+      chatId: 5,
       messages: [{ role: 'user', content: 'hi', actions: [], timestamp: 't' }],
       tasteNotes: 'No licorice',
     });
   });
 
-  it('starts a new chat', async () => {
-    expect((await request(app).delete('/api/messages/history')).status).toBe(200);
-    expect(clearChat).toHaveBeenCalledWith(1);
+  it('opens the last chat when the id makes no sense, and an empty one when there are none', async () => {
+    mocked(getChat).mockResolvedValue(null);
+    mocked(getTasteNotes).mockResolvedValue('');
+    const res = await request(app).get('/api/messages/history?chatId=99999999999');
+    expect(getChat).toHaveBeenCalledWith(1, null);
+    expect(res.body.data).toEqual({ chatId: null, messages: [], tasteNotes: '' });
+  });
+
+  it('lists the saved chats', async () => {
+    const chats = [{ id: 5, title: 'Something with gin?', updatedAt: 't' }];
+    mocked(listChats).mockResolvedValue(chats);
+    expect((await request(app).get('/api/messages/chats')).body.data).toEqual(chats);
+  });
+
+  it('deletes one chat, and only if it is there', async () => {
+    mocked(deleteChat).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect((await request(app).delete('/api/messages/chats/5')).status).toBe(200);
+    expect(deleteChat).toHaveBeenCalledWith(1, 5);
+    expect((await request(app).delete('/api/messages/chats/5')).status).toBe(404);
+    expect((await request(app).delete('/api/messages/chats/all')).status).toBe(404);
+    expect(deleteChat).toHaveBeenCalledTimes(2);
   });
 
   it('saves taste notes', async () => {

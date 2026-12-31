@@ -33,6 +33,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export interface ChatSlice {
   // State
   chatHistory: ChatMessage[];
+  /** The open chat. Null is a new one, undefined means none has been loaded yet. */
+  chatId: number | null | undefined;
   /** Reply text so far, or null when the bartender isn't replying */
   streamingMessage: string | null;
   streamingActions: BartenderAction[];
@@ -52,11 +54,14 @@ export interface ChatSlice {
   isDashboardInsightLoading: boolean;
 
   // Actions
-  /** Loads the saved conversation and returns the bartender's taste notes */
+  /** Loads the open chat, or the one used last, and returns the bartender's taste notes */
   loadChat: () => Promise<string>;
   /** Resolves with the actions the bartender took */
   sendMessageStream: (message: string) => Promise<BartenderAction[]>;
-  clearChat: () => Promise<void>;
+  openChat: (chatId: number) => Promise<void>;
+  /** Starts an empty chat. The old one stays saved. */
+  newChat: () => void;
+  deleteChat: (chatId: number) => Promise<void>;
   fetchShoppingList: () => Promise<void>;
   fetchDashboardInsight: () => Promise<void>;
   // Shopping List Items CRUD
@@ -75,6 +80,7 @@ export const createChatSlice: StateCreator<
 > = (set, get) => ({
   // Initial State
   chatHistory: [],
+  chatId: undefined,
   streamingMessage: null,
   streamingActions: [],
   shoppingListSuggestions: [],
@@ -92,10 +98,26 @@ export const createChatSlice: StateCreator<
 
   // Actions
   loadChat: async () => {
-    const { messages, tasteNotes } = await aiApi.getChat();
-    // Don't replace the conversation while a reply is coming in
-    if (get().streamingMessage === null) set({ chatHistory: messages });
+    const open = get().chatId;
+    const { chatId, messages, tasteNotes } = await aiApi.getChat(open ?? undefined);
+    // Leave an empty new chat alone, one opened meanwhile, and one with a reply coming in
+    if (open !== null && get().chatId === open && get().streamingMessage === null) {
+      set({ chatId, chatHistory: messages });
+    }
     return tasteNotes;
+  },
+
+  openChat: async (id) => {
+    const { chatId, messages } = await aiApi.getChat(id);
+    if (chatId !== id) throw new Error('That chat is no longer there');
+    if (get().streamingMessage === null) set({ chatId, chatHistory: messages });
+  },
+
+  newChat: () => set({ chatId: null, chatHistory: [] }),
+
+  deleteChat: async (id) => {
+    await aiApi.deleteChat(id);
+    if (get().chatId === id) get().newChat();
   },
 
   sendMessageStream: async (message) => {
@@ -108,12 +130,13 @@ export const createChatSlice: StateCreator<
     });
 
     try {
-      await aiApi.sendMessageStream(message, {
+      const chatId = await aiApi.sendMessageStream(message, get().chatId ?? null, {
         onText: (text) => set((state) => ({ streamingMessage: (state.streamingMessage ?? '') + text })),
         onAction: (action) => set((state) => ({ streamingActions: [...state.streamingActions, action] })),
       });
       const { streamingMessage, streamingActions: actions } = get();
       set((state) => ({
+        chatId,
         chatHistory: [
           ...state.chatHistory,
           { role: 'assistant', content: streamingMessage ?? '', actions, timestamp: now() },
@@ -127,11 +150,6 @@ export const createChatSlice: StateCreator<
     } finally {
       set({ streamingMessage: null, streamingActions: [] });
     }
-  },
-
-  clearChat: async () => {
-    await aiApi.clearChat();
-    set({ chatHistory: [], streamingMessage: null, streamingActions: [] });
   },
 
   fetchShoppingList: async () => {

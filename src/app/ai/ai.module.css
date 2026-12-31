@@ -266,6 +266,85 @@
   color: var(--color-text-body);
 }
 
+.newChatBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chatHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Previous chats */
+.chatList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chatItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border-default, #E0E8F3);
+}
+
+.chatOpen {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-2) 0;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.chatQuestion {
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  color: var(--color-text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatOpen:hover .chatQuestion {
+  color: var(--bond-agave);
+}
+
+.chatDay {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.chatDelete {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.chatDelete:hover {
+  color: var(--color-error);
+}
+
+.chatsNote {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
 /* Messages */
 .messages {
   flex: 1;
@@ -508,6 +587,15 @@
   background: var(--fg-primary);
 }
 
+:global([data-theme="dark"]) .messageUser .messageText {
+  color: var(--bg-paper);
+}
+
+:global([data-theme="dark"]) .messageUser .messageTime {
+  color: var(--bg-elevated);
+  opacity: 0.7;
+}
+
 :global([data-theme="dark"]) .messageAi {
   background: var(--bg-elevated);
   border-color: var(--border-hairline);
@@ -530,7 +618,7 @@
 
 :global([data-theme="dark"]) .sendBtn {
   background: var(--fg-primary);
-  color: var(--bg-base);
+  color: var(--bg-paper);
 }
 
 :global([data-theme="dark"]) .sendBtn:hover:not(:disabled) {
@@ -539,6 +627,10 @@
 
 :global([data-theme="dark"]) .errorMessage {
   background: rgba(239, 68, 68, 0.15);
+}
+
+:global([data-theme="dark"]) .chatItem {
+  border-bottom-color: var(--border-hairline);
 }
 
 :global([data-theme="dark"]) .newChatBtn:hover {
@@ -558,6 +650,14 @@
 @media (max-width: 768px) {
   .mainGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wideOnly {
+    display: none;
+  }
+
+  .newChatBtn {
+    min-height: 40px;
   }
 
   .chatArea {

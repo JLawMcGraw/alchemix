@@ -11,7 +11,7 @@ import { logger } from '../../utils/logger';
 import { VALID_CATEGORIES } from '../InventoryService';
 import { shoppingListService } from '../ShoppingListService';
 import { notebookService } from '../NotebookService';
-import { getChat, getRecentSuggestions, getTasteNotes, saveExchange } from './chatHistory';
+import { getMessages, getRecentSuggestions, getTasteNotes, saveExchange } from './chatHistory';
 import {
   BARTENDER_INSTRUCTIONS,
   buildCollectionPrompt,
@@ -40,7 +40,9 @@ const HISTORY_TRIM_STEP = 20;
 
 export type BartenderEvent =
   | { type: 'text'; text: string }
-  | { type: 'action'; action: BartenderAction };
+  | { type: 'action'; action: BartenderAction }
+  /** The reply is saved, in this chat */
+  | { type: 'saved'; chatId: number };
 
 export interface IdentifiedBottle {
   name: string;
@@ -184,12 +186,17 @@ class BartenderService {
    * Reply to the user, streaming text and any actions taken.
    * The exchange is saved once the reply is complete.
    */
-  async *reply(userId: number, message: string, signal?: AbortSignal): AsyncGenerator<BartenderEvent, void, unknown> {
+  async *reply(
+    userId: number,
+    message: string,
+    chatId: number | null = null,
+    signal?: AbortSignal
+  ): AsyncGenerator<BartenderEvent, void, unknown> {
     try {
       const client = getClient();
       const [barData, history, recentIds] = await Promise.all([
         loadBarData(userId),
-        getChat(userId),
+        chatId === null ? [] : getMessages(userId, chatId),
         getRecentSuggestions(userId),
       ]);
       const ranked = rankRecipes(barData);
@@ -260,7 +267,8 @@ class BartenderService {
         yield { type: 'text', text: reply };
       }
 
-      await saveExchange(userId, message, reply, actions, findNamedRecipes(reply, barData.recipes));
+      const savedIn = await saveExchange(userId, chatId, message, reply, actions, findNamedRecipes(reply, barData.recipes));
+      yield { type: 'saved', chatId: savedIn };
     } catch (error) {
       if (signal?.aborted) throw error;
       logger.error('Bartender reply failed', { userId, error: error instanceof Error ? error.message : String(error) });

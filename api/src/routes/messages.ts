@@ -2,8 +2,9 @@
  * AI Bartender Routes
  *
  * - POST   /api/messages/stream            Send a message, stream the reply (SSE)
- * - GET    /api/messages/history           The saved conversation and taste notes
- * - DELETE /api/messages/history           Start a new chat
+ * - GET    /api/messages/history           A saved chat (?chatId=, or the last one) and taste notes
+ * - GET    /api/messages/chats             Every saved chat, by its first question
+ * - DELETE /api/messages/chats/:id         Delete a chat
  * - PUT    /api/messages/taste-notes       Edit what the bartender remembers
  * - GET    /api/messages/dashboard-insight Short suggestion for the dashboard
  * - POST   /api/messages/identify-bottle   Read a bottle label from a photo
@@ -16,7 +17,7 @@ import multer from 'multer';
 import { authMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/userRateLimit';
 import { BartenderError, bartenderService, type LabelImageType } from '../services/bartender/BartenderService';
-import { clearChat, getChat, getTasteNotes, setTasteNotes } from '../services/bartender/chatHistory';
+import { deleteChat, getChat, getTasteNotes, listChats, setTasteNotes } from '../services/bartender/chatHistory';
 import { asyncHandler } from '../utils/asyncHandler';
 import { logger } from '../utils/logger';
 
@@ -35,6 +36,12 @@ const labelUpload = multer({
 const NOTE_TTL_MS = 6 * 60 * 60 * 1000;
 const noteCache = new Map<number, { insight: string; expires: number }>();
 
+/** A chat id from a request, or null if it isn't one */
+function readChatId(value: unknown): number | null {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
+}
+
 function sendBartenderError(res: Response, error: unknown): void {
   if (!(error instanceof BartenderError)) throw error;
   res.status(error.status).json({ success: false, error: error.message });
@@ -45,6 +52,7 @@ router.use(authMiddleware);
 router.post('/stream', userRateLimit(30, 60), asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.userId;
   const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+  const chatId = readChatId(req.body.chatId);
 
   if (!message) {
     return res.status(400).json({ success: false, error: 'Message is required' });
@@ -68,10 +76,11 @@ router.post('/stream', userRateLimit(30, 60), asyncHandler(async (req: Request, 
   const send = (data: object) => res.write(`data: ${JSON.stringify(data)}\n\n`);
 
   try {
-    for await (const event of bartenderService.reply(userId, message, controller.signal)) {
-      send(event.type === 'text' ? { text: event.text } : { action: event.action });
+    for await (const event of bartenderService.reply(userId, message, chatId, controller.signal)) {
+      if (event.type === 'text') send({ text: event.text });
+      else if (event.type === 'action') send({ action: event.action });
+      else send({ done: true, chatId: event.chatId });
     }
-    send({ done: true });
   } catch (error) {
     if (controller.signal.aborted) {
       logger.info('Chat reply abandoned by client', { userId });
@@ -84,12 +93,19 @@ router.post('/stream', userRateLimit(30, 60), asyncHandler(async (req: Request, 
 
 router.get('/history', asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.userId;
-  const [messages, tasteNotes] = await Promise.all([getChat(userId), getTasteNotes(userId)]);
-  res.json({ success: true, data: { messages, tasteNotes } });
+  const [chat, tasteNotes] = await Promise.all([getChat(userId, readChatId(req.query.chatId)), getTasteNotes(userId)]);
+  res.json({ success: true, data: { chatId: chat?.id ?? null, messages: chat?.messages ?? [], tasteNotes } });
 }));
 
-router.delete('/history', asyncHandler(async (req: Request, res: Response) => {
-  await clearChat(req.user!.userId);
+router.get('/chats', asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await listChats(req.user!.userId) });
+}));
+
+router.delete('/chats/:id', asyncHandler(async (req: Request, res: Response) => {
+  const chatId = readChatId(req.params.id);
+  if (chatId === null || !await deleteChat(req.user!.userId, chatId)) {
+    return res.status(404).json({ success: false, error: 'Chat not found' });
+  }
   res.json({ success: true });
 }));
 

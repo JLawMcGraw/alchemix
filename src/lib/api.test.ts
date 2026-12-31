@@ -575,7 +575,7 @@ describe('API Client', () => {
       });
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
       const received: unknown[] = [];
-      await aiApi.sendMessageStream('hi', {
+      await aiApi.sendMessageStream('hi', null, {
         onText: (text) => received.push(text),
         onAction: (action) => received.push(action),
       });

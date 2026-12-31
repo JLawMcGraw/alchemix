@@ -194,6 +194,14 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
   const collections = await queryAll('SELECT * FROM collections WHERE user_id = $1', [userId]);
   const drinkLog = await queryAll('SELECT * FROM drink_log WHERE user_id = $1 ORDER BY made_at, id', [userId]);
   const experiments = await queryAll('SELECT * FROM experiments WHERE user_id = $1 ORDER BY created_at, id', [userId]);
+  const chats = await queryAll(
+    `SELECT created_at, updated_at, (
+       SELECT COALESCE(json_agg(json_build_object('role', role, 'content', content, 'actions', actions, 'created_at', created_at) ORDER BY id), '[]')
+       FROM chat_messages WHERE chat_id = chats.id
+     ) AS messages
+     FROM chats WHERE user_id = $1 ORDER BY created_at, id`,
+    [userId]
+  );
 
   const exportData = {
     user: {
@@ -208,6 +216,7 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
     collections,
     drinkLog,
     experiments,
+    chats,
     exportedAt: new Date().toISOString()
   };
 
@@ -230,7 +239,8 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
  *     "favorites": [...],
  *     "collections": [...],
  *     "drinkLog": [...],
- *     "experiments": [...]
+ *     "experiments": [...],
+ *     "chats": [...]
  *   },
  *   "options": {
  *     "overwrite": false  // If true, clears existing data before import
@@ -266,7 +276,8 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
     recipes: 0,
     favorites: 0,
     collections: 0,
-    notebook: 0
+    notebook: 0,
+    chats: 0
   };
   /** Ids in the file to ids here, so that notebook entries still open their recipe */
   const recipeIds = new Map<unknown, number>();
@@ -280,8 +291,9 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
         await client.query('DELETE FROM recipes WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM collections WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM inventory_items WHERE user_id = $1', [userId]);
-        // Files from before the notebook existed don't replace it
+        // Files from before the notebook and chats were kept don't replace them
         if (Array.isArray(data.drinkLog)) await client.query('DELETE FROM drink_log WHERE user_id = $1', [userId]);
+        if (Array.isArray(data.chats)) await client.query('DELETE FROM chats WHERE user_id = $1', [userId]);
         if (Array.isArray(data.experiments)) await client.query('DELETE FROM experiments WHERE user_id = $1', [userId]);
       }
 
@@ -411,6 +423,37 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
             );
             imported.notebook++;
           }
+        }
+      }
+
+      // Import chats with the bartender
+      if (Array.isArray(data.chats)) {
+        for (const chat of data.chats) {
+          const messages = (Array.isArray(chat?.messages) ? chat.messages : []).filter(
+            (message: { role?: unknown; content?: unknown } | null) =>
+              ['user', 'assistant'].includes(message?.role as string) && typeof message?.content === 'string'
+          );
+          if (messages.length === 0) continue;
+          const { rows } = await client.query(
+            `INSERT INTO chats (user_id, created_at, updated_at)
+             VALUES ($1, COALESCE($2::timestamp, NOW()), COALESCE($3::timestamp, NOW())) RETURNING id`,
+            [userId, readDate(chat.created_at), readDate(chat.updated_at)]
+          );
+          for (const message of messages) {
+            await client.query(
+              `INSERT INTO chat_messages (user_id, chat_id, role, content, actions, created_at)
+               VALUES ($1, $2, $3, $4, $5::jsonb, COALESCE($6::timestamp, NOW()))`,
+              [
+                userId,
+                rows[0].id,
+                message.role,
+                message.content,
+                JSON.stringify(Array.isArray(message.actions) ? message.actions : []),
+                readDate(message.created_at)
+              ]
+            );
+          }
+          imported.chats++;
         }
       }
     });

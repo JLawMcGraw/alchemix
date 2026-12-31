@@ -34,7 +34,8 @@ vi.mock('./api', () => ({
   aiApi: {
     sendMessageStream: vi.fn(),
     getChat: vi.fn(),
-    clearChat: vi.fn(),
+    listChats: vi.fn(),
+    deleteChat: vi.fn(),
   },
   shoppingListApi: {
     getItems: vi.fn(),
@@ -565,16 +566,18 @@ describe('Zustand Store', () => {
     const earlier = [{ role: 'user' as const, content: 'Hello' }, { role: 'assistant' as const, content: 'Hi!' }];
     const action = { type: 'shopping_list' as const, label: 'Added Campari' };
 
-    beforeEach(() => useStore.setState({ chatHistory: earlier, streamingMessage: null, streamingActions: [] }));
+    beforeEach(() => useStore.setState({ chatHistory: earlier, chatId: 5, streamingMessage: null, streamingActions: [] }));
 
     it('streams a reply into the chat and returns the actions taken', async () => {
       const { aiApi } = await import('./api');
       const seen: (string | null)[] = [];
-      (aiApi.sendMessageStream as any).mockImplementation(async (_message: string, handlers: any) => {
+      (aiApi.sendMessageStream as any).mockImplementation(async (_message: string, chatId: number, handlers: any) => {
+        expect(chatId).toBe(5);
         handlers.onText('Try a ');
         seen.push(useStore.getState().streamingMessage);
         handlers.onAction(action);
         handlers.onText('Negroni');
+        return 5;
       });
 
       const actions = await useStore.getState().sendMessageStream('What can I make?');
@@ -601,18 +604,54 @@ describe('Zustand Store', () => {
 
     it('loads the saved chat', async () => {
       const { aiApi } = await import('./api');
-      (aiApi.getChat as any).mockResolvedValue({ messages: [earlier[0]], tasteNotes: 'No licorice' });
+      (aiApi.getChat as any).mockResolvedValue({ chatId: 5, messages: [earlier[0]], tasteNotes: 'No licorice' });
       expect(await useStore.getState().loadChat()).toBe('No licorice');
       expect(useStore.getState().chatHistory).toEqual([earlier[0]]);
     });
 
-    it('only clears the chat once the server has', async () => {
+    it('keeps a new chat empty when the notes reload, and saves its first message separately', async () => {
       const { aiApi } = await import('./api');
-      (aiApi.clearChat as any).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-      await expect(useStore.getState().clearChat()).rejects.toThrow('offline');
-      expect(useStore.getState().chatHistory).toEqual(earlier);
-      await useStore.getState().clearChat();
+      (aiApi.getChat as any).mockResolvedValue({ chatId: 5, messages: earlier, tasteNotes: '' });
+      useStore.getState().newChat();
+      await useStore.getState().loadChat();
       expect(useStore.getState().chatHistory).toEqual([]);
+
+      (aiApi.sendMessageStream as any).mockResolvedValue(6);
+      await useStore.getState().sendMessageStream('Hi');
+      expect((aiApi.sendMessageStream as any).mock.lastCall[1]).toBeNull();
+      expect(useStore.getState().chatId).toBe(6);
+    });
+
+    it('does not replace a chat opened while another was loading', async () => {
+      const { aiApi } = await import('./api');
+      let finish: (value: unknown) => void = () => {};
+      (aiApi.getChat as any)
+        .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+        .mockResolvedValueOnce({ chatId: 3, messages: [earlier[0]], tasteNotes: '' });
+      const loading = useStore.getState().loadChat();
+      await useStore.getState().openChat(3);
+      finish({ chatId: 5, messages: earlier, tasteNotes: '' });
+      await loading;
+      expect(useStore.getState()).toMatchObject({ chatId: 3, chatHistory: [earlier[0]] });
+    });
+
+    it('says so when a chat is gone, and keeps the open one', async () => {
+      const { aiApi } = await import('./api');
+      (aiApi.getChat as any).mockResolvedValue({ chatId: 5, messages: [], tasteNotes: '' });
+      await expect(useStore.getState().openChat(99)).rejects.toThrow('no longer there');
+      expect(useStore.getState().chatHistory).toEqual(earlier);
+    });
+
+    it('empties the page only when the open chat is deleted', async () => {
+      const { aiApi } = await import('./api');
+      (aiApi.deleteChat as any).mockResolvedValue(undefined);
+      await useStore.getState().deleteChat(4);
+      expect(useStore.getState().chatHistory).toEqual(earlier);
+      (aiApi.deleteChat as any).mockRejectedValueOnce(new Error('offline'));
+      await expect(useStore.getState().deleteChat(5)).rejects.toThrow('offline');
+      expect(useStore.getState().chatHistory).toEqual(earlier);
+      await useStore.getState().deleteChat(5);
+      expect(useStore.getState()).toMatchObject({ chatId: null, chatHistory: [] });
     });
   });
 

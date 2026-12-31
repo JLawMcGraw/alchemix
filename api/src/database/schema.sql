@@ -285,9 +285,18 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS taste_notes TEXT;
 
 -- ============================================================================
--- CHAT MESSAGES TABLE
+-- CHATS
 -- ============================================================================
--- The user's current conversation with the bartender. "New Chat" deletes it.
+-- Conversations with the bartender. The one used last is opened first.
+
+CREATE TABLE IF NOT EXISTS chats (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chats_user_id ON chats(user_id, updated_at);
 
 CREATE TABLE IF NOT EXISTS chat_messages (
   id SERIAL PRIMARY KEY,
@@ -299,6 +308,19 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id ON chat_messages(user_id, id);
+
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS chat_id INTEGER REFERENCES chats(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_chat_messages_chat_id ON chat_messages(chat_id, id);
+
+-- Messages from when each user had a single conversation become their first chat
+WITH moved AS (
+  INSERT INTO chats (user_id, created_at, updated_at)
+  SELECT user_id, COALESCE(MIN(created_at), NOW()), COALESCE(MAX(created_at), NOW())
+  FROM chat_messages WHERE chat_id IS NULL GROUP BY user_id
+  RETURNING id, user_id
+)
+UPDATE chat_messages SET chat_id = moved.id
+FROM moved WHERE chat_messages.user_id = moved.user_id AND chat_messages.chat_id IS NULL;
 
 -- Recipes the bartender has brought up. Kept when a new chat starts, so that it
 -- can suggest something different next time.

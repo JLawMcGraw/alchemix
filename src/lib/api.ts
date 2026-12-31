@@ -21,6 +21,7 @@ import type {
   ApiResponse,
   BartenderAction,
   ChatMessage,
+  ChatSummary,
   IdentifiedBottle,
   DrinkLogEntry,
   DrinkRating,
@@ -139,6 +140,13 @@ async function request<T>(
 }
 
 // Auth API
+/** A chat with the bartender, as it is in an export file */
+interface ExportedChat {
+  created_at: string;
+  updated_at: string;
+  messages: (Omit<ChatMessage, 'timestamp'> & { created_at: string })[];
+}
+
 export const authApi = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     return request<AuthResponse>('post', '/auth/login', credentials);
@@ -188,6 +196,7 @@ export const authApi = {
     collections: Collection[];
     drinkLog: DrinkLogEntry[];
     experiments: Experiment[];
+    chats: ExportedChat[];
     exportedAt: string;
   }> {
     return request('get', '/auth/export');
@@ -201,6 +210,7 @@ export const authApi = {
       collections?: Collection[];
       drinkLog?: DrinkLogEntry[];
       experiments?: Experiment[];
+      chats?: ExportedChat[];
     },
     options?: { overwrite?: boolean }
   ): Promise<{
@@ -211,6 +221,7 @@ export const authApi = {
       collections: number;
       /** Drinks made and tasting results */
       notebook: number;
+      chats: number;
     };
   }> {
     return request('post', '/auth/import', { data, options });
@@ -703,12 +714,15 @@ export const favoritesApi = {
 export const aiApi = {
   /**
    * Send a message and stream the reply (Server-Sent Events).
-   * Resolves when the reply is complete; rejects with a user-friendly message.
+   * Resolves with the chat it was saved in; rejects with a user-friendly message.
+   *
+   * @param chatId - The open chat, or null to start a new one
    */
   async sendMessageStream(
     message: string,
+    chatId: number | null,
     handlers: { onText: (text: string) => void; onAction: (action: BartenderAction) => void }
-  ): Promise<void> {
+  ): Promise<number> {
     const csrfToken = getCSRFToken();
 
     const response = await fetch(`${API_BASE_URL}/api/messages/stream`, {
@@ -718,7 +732,7 @@ export const aiApi = {
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
       },
       credentials: 'include',
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, chatId }),
     });
 
     if (!response.ok || !response.body) {
@@ -742,7 +756,7 @@ export const aiApi = {
       for (const event of events) {
         const data = JSON.parse(event.replace(/^data: /, ''));
         if (data.error) throw new Error(data.error);
-        if (data.done) return;
+        if (data.done) return data.chatId;
         if (data.text) handlers.onText(data.text);
         if (data.action) handlers.onAction(data.action);
       }
@@ -751,13 +765,22 @@ export const aiApi = {
     throw new Error('The connection dropped before the bartender finished. Please try again.');
   },
 
-  async getChat(): Promise<{ messages: ChatMessage[]; tasteNotes: string }> {
-    const { data } = await apiClient.get<{ data: { messages: ChatMessage[]; tasteNotes: string } }>('/api/messages/history');
+  /** A saved chat and the taste notes. Without a chat id, the chat used last. */
+  async getChat(chatId?: number): Promise<{ chatId: number | null; messages: ChatMessage[]; tasteNotes: string }> {
+    const { data } = await apiClient.get<{
+      data: { chatId: number | null; messages: ChatMessage[]; tasteNotes: string };
+    }>('/api/messages/history', { params: { chatId } });
     return data.data;
   },
 
-  async clearChat(): Promise<void> {
-    await apiClient.delete('/api/messages/history');
+  /** Every saved chat, the one used last first */
+  async listChats(): Promise<ChatSummary[]> {
+    const { data } = await apiClient.get<{ data: ChatSummary[] }>('/api/messages/chats');
+    return data.data;
+  },
+
+  async deleteChat(chatId: number): Promise<void> {
+    await apiClient.delete(`/api/messages/chats/${chatId}`);
   },
 
   async saveTasteNotes(notes: string): Promise<string> {

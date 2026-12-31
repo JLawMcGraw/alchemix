@@ -23,6 +23,7 @@ export type {
 
   // Chat
   ChatMessage,
+  ChatSummary,
   BartenderAction,
   IdentifiedBottle,
 

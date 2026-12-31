@@ -1,22 +1,26 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, History, RotateCcw } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { aiApi } from '@/lib/api';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { RecipeText } from '@/components/RecipeText';
-import { ConfirmModal } from '@/components/modals/ConfirmModal';
 import { RecipeDetailModal } from '@/components/modals';
 import { AlcheMixLogo, useToast } from '@/components/ui';
 import type { BartenderAction, Recipe } from '@/types';
 import { QUICK_PROMPTS, THINKING_PHRASES } from './constants';
+import { PreviousChats } from './PreviousChats';
 import styles from './ai.module.css';
 
 const MAX_NOTES_LENGTH = 1000;
 
 function formatTime(timestamp: string | undefined): string {
-  return timestamp ? new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const isToday = date.toDateString() === new Date().toDateString();
+  return isToday ? time : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
 function ActionList({ actions = [] }: { actions?: BartenderAction[] }) {
@@ -53,7 +57,7 @@ export default function AIPage() {
     streamingActions,
     loadChat,
     sendMessageStream,
-    clearChat,
+    newChat,
     recipes,
     collections,
     favorites,
@@ -72,7 +76,7 @@ export default function AIPage() {
   const [input, setInput] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-  const [confirmNewChat, setConfirmNewChat] = useState(false);
+  const [showChats, setShowChats] = useState(false);
   const [notes, setNotes] = useState('');
   const [savedNotes, setSavedNotes] = useState('');
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -98,7 +102,7 @@ export default function AIPage() {
   useEffect(() => {
     // Scroll only the conversation, not the whole page
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
-  }, [chatHistory, streamingMessage, streamingActions]);
+  }, [chatHistory, streamingMessage, streamingActions, showChats]);
 
   if (isValidating || !isAuthenticated) {
     return null;
@@ -115,6 +119,7 @@ export default function AIPage() {
 
   const send = async (message: string) => {
     if (loading) return;
+    setShowChats(false);
     setErrorMessage(null);
     try {
       refreshAfter(await sendMessageStream(message));
@@ -132,14 +137,10 @@ export default function AIPage() {
     void send(message);
   };
 
-  const handleNewChat = async () => {
-    setConfirmNewChat(false);
-    try {
-      await clearChat();
-      setErrorMessage(null);
-    } catch {
-      showToast('error', 'Failed to start a new chat');
-    }
+  const handleNewChat = () => {
+    newChat();
+    setShowChats(false);
+    setErrorMessage(null);
   };
 
   const handleSaveNotes = async () => {
@@ -226,16 +227,40 @@ export default function AIPage() {
                 <div className={styles.statusDotLarge} />
                 <span className={styles.chatTitle}>Bartender</span>
               </div>
-              {chatHistory.length > 0 && (
-                <button className={styles.newChatBtn} onClick={() => setConfirmNewChat(true)} disabled={loading}>
-                  <RotateCcw size={14} />
-                  New Chat
+              <div className={styles.chatHeaderRight}>
+                <button
+                  type="button"
+                  className={styles.newChatBtn}
+                  onClick={() => setShowChats((current) => !current)}
+                  aria-expanded={showChats}
+                  disabled={loading}
+                >
+                  <History size={14} aria-hidden="true" />
+                  <span>
+                    {showChats ? 'Back' : 'Previous'}
+                    <span className={styles.wideOnly}>{showChats ? ' to Chat' : ' Chats'}</span>
+                  </span>
                 </button>
-              )}
+                {chatHistory.length > 0 && (
+                  <button type="button" className={styles.newChatBtn} onClick={handleNewChat} disabled={loading}>
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>
+                      New<span className={styles.wideOnly}> Chat</span>
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className={styles.messages} ref={messagesRef}>
-              {chatHistory.length === 0 && !loading ? (
+              {showChats ? (
+                <PreviousChats
+                  onOpened={() => {
+                    setShowChats(false);
+                    setErrorMessage(null);
+                  }}
+                />
+              ) : chatHistory.length === 0 && !loading ? (
                 <div className={styles.emptyState}>
                   <div className={styles.emptyLogo}>
                     <AlcheMixLogo size="lg" showText={false} />
@@ -302,17 +327,6 @@ export default function AIPage() {
           </div>
         </div>
       </div>
-
-      <ConfirmModal
-        isOpen={confirmNewChat}
-        onClose={() => setConfirmNewChat(false)}
-        onConfirm={handleNewChat}
-        title="Start a new chat?"
-        message="This deletes the current conversation. What I remember about your taste is kept."
-        confirmText="New Chat"
-        cancelText="Keep Chatting"
-        variant="warning"
-      />
 
       {selectedRecipe && (
         <RecipeDetailModal

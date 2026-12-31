@@ -1153,6 +1153,33 @@ describe('Auth Routes', () => {
       expect(res.body.imported.collections).toBe(1);
     });
 
+    it('brings back chats, without empty ones, and only replaces chats if the file has some', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(await createMockUser());
+      const query = vi.fn().mockResolvedValue({ rows: [{ id: 9 }], rowCount: 1 });
+      (transaction as ReturnType<typeof vi.fn>).mockImplementation(async (fn) => { await fn({ query }); });
+      const loginRes = await request(app)
+        .post('/auth/login')
+        .send({ email: 'test@example.com', password: 'SecurePassword123!' });
+      const importFile = (data: object) => request(app)
+        .post('/auth/import')
+        .set('Cookie', extractCookies(loginRes))
+        .set('x-csrf-token', extractCsrfToken(loginRes))
+        .send({ data, options: { overwrite: true } });
+      const queries = () => query.mock.calls.map(([sql]) => sql as string);
+
+      await importFile({ recipes: [] });
+      expect(queries().some((sql) => sql.includes('chats'))).toBe(false);
+
+      const message = { role: 'user', content: 'Something with gin?', actions: [], created_at: '2026-12-20T20:00:00Z' };
+      const res = await importFile({
+        chats: [{ created_at: '2026-12-20T20:00:00Z', messages: [message, { role: 'system', content: 'x' }, null] }, { messages: [] }],
+      });
+      expect(res.body.imported.chats).toBe(1);
+      expect(queries()).toContain('DELETE FROM chats WHERE user_id = $1');
+      const saved = query.mock.calls.filter(([sql]) => sql.includes('INSERT INTO chat_messages')).map(([, params]) => params);
+      expect(saved).toEqual([[expect.any(Number), 9, 'user', 'Something with gin?', '[]', new Date('2026-12-20T20:00:00Z')]]);
+    });
+
     it('should reject without data', async () => {
       const mockUser = await createMockUser();
       (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);

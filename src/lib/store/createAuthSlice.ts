@@ -105,6 +105,7 @@ export const createAuthSlice: StateCreator<
       isAuthenticated: false,
       // Clear chat history to prevent leaking to next user
       chatHistory: [],
+      chatId: undefined,
       streamingMessage: null,
       streamingActions: [],
       // Clear inventory and recipes

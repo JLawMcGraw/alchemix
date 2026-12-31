@@ -173,6 +173,14 @@ export interface ChatMessage {
   timestamp?: string;
 }
 
+/** A saved chat with the bartender, for the list of previous chats */
+export interface ChatSummary {
+  id: number;
+  /** The first thing the user asked */
+  title: string;
+  updatedAt: string;
+}
+
 /**
  * Bottle details read from a photo of its label. Unknown fields are empty.
  */

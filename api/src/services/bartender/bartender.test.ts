@@ -295,9 +295,13 @@ function fakeResponse(text: string[], toolCalls: { name: string; input: unknown 
   };
 }
 
-async function collect(message = 'hi') {
+/** The parameters of every message saved */
+const savedMessages = () =>
+  clientQuery.mock.calls.filter(([sql]) => sql.includes('INSERT INTO chat_messages')).map(([, params]) => params);
+
+async function collect(message = 'hi', chatId: number | null = 5) {
   const events: BartenderEvent[] = [];
-  for await (const event of bartenderService.reply(7, message)) events.push(event);
+  for await (const event of bartenderService.reply(7, message, chatId)) events.push(event);
   return events;
 }
 
@@ -308,6 +312,11 @@ describe('bartenderService.reply', () => {
     mocked(queryAll).mockResolvedValue([]);
     mocked(queryOne).mockResolvedValue(null);
     mocked(transaction).mockImplementation(async (fn) => fn({ query: clientQuery }));
+    // Chat 5 exists. A new chat gets number 6.
+    clientQuery.mockImplementation(async (sql: string, params: unknown[]) => {
+      if (sql.includes('UPDATE chats')) return { rows: params[0] === 5 ? [{ id: 5 }] : [] };
+      return { rows: sql.includes('INSERT INTO chats') ? [{ id: 6 }] : [] };
+    });
   });
 
   it('streams text and saves the exchange', async () => {
@@ -315,11 +324,18 @@ describe('bartenderService.reply', () => {
     expect(await collect('something with gin')).toEqual([
       { type: 'text', text: 'Try a ' },
       { type: 'text', text: '**Gimlet**.' },
+      { type: 'saved', chatId: 5 },
     ]);
-    expect(clientQuery.mock.calls.map((call) => call[1])).toEqual([
-      [7, 'user', 'something with gin', '[]'],
-      [7, 'assistant', 'Try a **Gimlet**.', '[]'],
+    expect(savedMessages()).toEqual([
+      [7, 5, 'user', 'something with gin', '[]'],
+      [7, 5, 'assistant', 'Try a **Gimlet**.', '[]'],
     ]);
+  });
+
+  it.each([null, 99])('starts a new chat when there is none open or it was deleted (%s)', async (chatId) => {
+    streamMock.mockReturnValueOnce(fakeResponse(['Hello.']));
+    expect((await collect('hi', chatId)).at(-1)).toEqual({ type: 'saved', chatId: 6 });
+    expect(savedMessages().map((params) => params[1])).toEqual([6, 6]);
   });
 
   it('remembers which recipes it suggested', async () => {
@@ -346,10 +362,11 @@ describe('bartenderService.reply', () => {
       { type: 'text', text: 'Sure.' },
       { type: 'action', action },
       { type: 'text', text: '\n\nDone!' },
+      { type: 'saved', chatId: 5 },
     ]);
     const secondRequest = streamMock.mock.calls[1][0];
     expect(secondRequest.messages.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'call_0', is_error: false });
-    expect(clientQuery.mock.calls[1][1]).toEqual([7, 'assistant', 'Sure.\n\nDone!', JSON.stringify([action])]);
+    expect(savedMessages()[1]).toEqual([7, 5, 'assistant', 'Sure.\n\nDone!', JSON.stringify([action])]);
   });
 
   it('sends saved history and an unchanged system prompt on every round', async () => {
@@ -360,6 +377,7 @@ describe('bartenderService.reply', () => {
       .mockReturnValueOnce(fakeResponse([], [{ name: 'get_recipes', input: { recipe_names: ['x'] } }]))
       .mockReturnValueOnce(fakeResponse(['ok']));
     await collect('next');
+    expect(mocked(queryAll).mock.calls.find(([sql]) => sql.includes('chat_messages'))![1]).toEqual([7, 5]);
     const [first, second] = streamMock.mock.calls.map((call) => call[0]);
     expect(first.messages.slice(0, 2)).toEqual([{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'Evening!' }]);
     expect(second.system).toEqual(first.system);
