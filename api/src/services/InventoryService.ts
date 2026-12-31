@@ -134,6 +134,13 @@ export interface ImportResult {
  */
 const STOCK_COLUMNS = ['stock_number', 'Stock Number', 'stock number', 'Stock', 'stock', 'Number', '#'];
 
+/** Details a merge copies onto the kept item when it has none of its own */
+const MERGED_DETAIL_COLUMNS = [
+  'type', 'abv', 'spirit_classification', 'distillation_method', 'distillery_location',
+  'age_statement', 'additional_notes', 'profile_nose', 'palate', 'finish', 'tasting_notes',
+  'image_path',
+] as const;
+
 export class InventoryService {
   /**
    * Get paginated inventory items with optional category filter
@@ -371,6 +378,66 @@ export class InventoryService {
     ]);
 
     return result.rows[0] as InventoryItem;
+  }
+
+  /**
+   * Add to (or take from) an item's stock without touching any other field.
+   *
+   * The change is applied in SQL so quick taps can't overwrite each other.
+   * Stock never goes below zero; zero is stored as NULL, like create/update.
+   * Returns null if the item doesn't exist or doesn't belong to the user.
+   */
+  async adjustStock(itemId: number, userId: number, delta: number): Promise<InventoryItem | null> {
+    const result = await execute(`
+      UPDATE inventory_items
+      SET stock_number = NULLIF(GREATEST(COALESCE(stock_number, 0) + $1::int, 0), 0)
+      WHERE id = $2 AND user_id = $3
+      RETURNING *
+    `, [delta, itemId, userId]);
+
+    return (result.rows[0] as InventoryItem) ?? null;
+  }
+
+  /**
+   * Merge duplicate items into one.
+   *
+   * Stock is added together, details missing on the kept item are filled in from
+   * the others, and the others are deleted. All or nothing.
+   * Returns null if any of the items doesn't exist or doesn't belong to the user.
+   */
+  async merge(userId: number, keepId: number, removeIds: number[]): Promise<InventoryItem | null> {
+    const ids = [keepId, ...removeIds];
+
+    return transaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT * FROM inventory_items WHERE user_id = $1 AND id = ANY($2::int[]) ORDER BY id FOR UPDATE',
+        [userId, ids]
+      );
+      const items = rows as InventoryItem[];
+      const kept = items.find((item) => item.id === keepId);
+      if (!kept || items.length !== ids.length) {
+        return null;
+      }
+
+      const others = items.filter((item) => item.id !== keepId);
+      const stock = items.reduce((sum, item) => sum + Math.max(item.stock_number ?? 0, 0), 0);
+      const details = MERGED_DETAIL_COLUMNS.map((column) => {
+        const source = [kept, ...others].find((item) => item[column]);
+        return source ? source[column] : null;
+      });
+
+      const assignments = MERGED_DETAIL_COLUMNS.map((column, i) => `${column} = $${i + 4}`).join(', ');
+      const updated = await client.query(
+        `UPDATE inventory_items SET stock_number = $1, ${assignments} WHERE id = $2 AND user_id = $3 RETURNING *`,
+        [stock > 0 ? stock : null, keepId, userId, ...details]
+      );
+      await client.query(
+        'DELETE FROM inventory_items WHERE user_id = $1 AND id = ANY($2::int[])',
+        [userId, removeIds]
+      );
+
+      return updated.rows[0] as InventoryItem;
+    });
   }
 
   /**

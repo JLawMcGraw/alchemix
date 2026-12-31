@@ -311,7 +311,10 @@ function getStockCount(item: { stock_number?: number }): number {
 function matchesWholeWord(text: string, keyword: string): boolean {
   // Create a regex that matches the keyword as a whole word
   // \b matches word boundaries (start/end of string, spaces, punctuation)
-  const regex = new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  // "Limes" and "Cherries" count as lime and cherry
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const singularOrPlural = /[^aeiou]y$/i.test(escaped) ? `${escaped.slice(0, -1)}(?:y|ies)` : `${escaped}(?:e?s)?`;
+  const regex = new RegExp(`\\b${singularOrPlural}\\b`, 'i');
   return regex.test(text);
 }
 
@@ -407,6 +410,58 @@ export function getInventoryForElement(
   });
 }
 
+/** Syrups and other sweeteners share the 'sugar' group with liqueurs */
+const SWEETENER_ELEMENTS = new Set(
+  PERIODIC_SECTIONS.find((section) => section.title === 'SWEETENERS')?.elements
+);
+
+/** Last words that settle the category, whatever flavor comes before them */
+const CATEGORY_BY_LAST_WORD: Record<string, AddModalPreFill['category']> = {
+  syrup: 'syrup',
+  bitters: 'bitters',
+  liqueur: 'liqueur',
+  schnapps: 'liqueur',
+  amaro: 'liqueur',
+  vermouth: 'wine',
+  sherry: 'wine',
+  port: 'wine',
+  madeira: 'wine',
+};
+
+/**
+ * Guess an item's category from its name and type.
+ *
+ * @returns the category, or null when nothing is recognized (e.g. a bare brand name)
+ *
+ * @example
+ * guessCategory('Tanqueray Gin')    // 'spirit'
+ * guessCategory('Rosemary Syrup')   // 'syrup'
+ * guessCategory("Hendrick's")       // null
+ */
+export function guessCategory(name: string, type?: string): AddModalPreFill['category'] | null {
+  for (const text of [name, type ?? '']) {
+    const lastWord = text.trim().toLowerCase().split(/\s+/).pop() ?? '';
+    if (Object.hasOwn(CATEGORY_BY_LAST_WORD, lastWord)) {
+      return CATEGORY_BY_LAST_WORD[lastWord];
+    }
+  }
+
+  // The longest matching keyword is the most specific one
+  const text = `${name} ${type ?? ''}`.toLowerCase();
+  let best: { element: PeriodicElement; length: number } | null = null;
+  for (const element of ALL_ELEMENTS) {
+    if (!itemMatchesElement({ name, type }, element)) continue;
+    const length = Math.max(
+      ...[element.name.toLowerCase(), ...(element.keywords ?? [])].map((keyword) =>
+        matchesWholeWord(text, keyword) ? keyword.length : 0
+      )
+    );
+    if (!best || length > best.length) best = { element, length };
+  }
+
+  return best ? elementToAddModalPreFill(best.element).category : null;
+}
+
 /**
  * Pre-fill data for AddBottleModal when clicking a periodic element
  */
@@ -464,6 +519,8 @@ export function elementToAddModalPreFill(element: PeriodicElement): AddModalPreF
   const beerSymbols = ['Bx'];
   // Coffee/Tea should be 'pantry' category
   const pantrySymbols = ['Es', 'Te'];
+  // Absinthe and aquavit are spirits despite being in the botanical group
+  const spiritSymbols = ['Ab', 'Aq'];
   // Irish Cream is a liqueur despite being in dairy group
   const liqueurOverrideSymbols = ['Ic'];
 
@@ -478,6 +535,10 @@ export function elementToAddModalPreFill(element: PeriodicElement): AddModalPreF
     category = 'beer';
   } else if (pantrySymbols.includes(element.symbol)) {
     category = 'pantry';
+  } else if (spiritSymbols.includes(element.symbol)) {
+    category = 'spirit';
+  } else if (SWEETENER_ELEMENTS.has(element)) {
+    category = 'syrup';
   } else if (liqueurOverrideSymbols.includes(element.symbol)) {
     category = 'liqueur';
   } else {
@@ -497,8 +558,8 @@ export function elementToAddModalPreFill(element: PeriodicElement): AddModalPreF
       // Dairy items (cream, eggs, milk) go to pantry
       category = 'pantry';
     } else if (element.group === 'acid') {
-      // Citrus/acids go to mixer
-      category = 'mixer';
+      // Citrus/acids go to pantry, as in the API's auto-categorization
+      category = 'pantry';
     } else if (element.group === 'botanical') {
       // Amaros, aperitivos, etc. are typically liqueurs
       category = 'liqueur';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, FlaskConical } from 'lucide-react';
 import { ElementCard } from '@/components/ui/ElementCard';
 import {
@@ -49,6 +49,8 @@ const LEGEND_ITEMS: Array<{ group: ElementGroup; label: string }> = [
   { group: 'dairy', label: 'Dairy' },
   { group: 'garnish', label: 'Garnish' },
 ];
+
+const SHOW_ALL_KEY = 'alchemix-bar-show-all-elements';
 
 export function PeriodicTable({
   inventoryItems = [],
@@ -112,16 +114,28 @@ export function PeriodicTable({
     return hasInv;
   }, [inventoryItems]);
 
+  // Once the bar has something in it, start with just what's in it (remembered between visits)
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    setShowAll(localStorage.getItem(SHOW_ALL_KEY) === 'true');
+  }, []);
+  const toggleShowAll = () => {
+    localStorage.setItem(SHOW_ALL_KEY, String(!showAll));
+    setShowAll(!showAll);
+  };
+  const ownsSomething = elementsWithInventory.size > 0;
+  const ownedOnly = ownsSomething && !showAll;
+
   // Filter sections to only show sections with visible elements
   const visibleSections = useMemo(() => {
     return PERIODIC_SECTIONS.map((section) => {
       // Filter elements: show if NOT hidden, OR if user has matching inventory
       const visibleElements = section.elements.filter((element) => {
-        return !element.hidden || elementsWithInventory.has(element.symbol);
+        return elementsWithInventory.has(element.symbol) || (!element.hidden && !ownedOnly);
       });
       return { ...section, elements: visibleElements };
     }).filter((section) => section.elements.length > 0);
-  }, [elementsWithInventory]);
+  }, [elementsWithInventory, ownedOnly]);
 
   const containerClasses = [
     styles.periodicTable,
@@ -139,6 +153,11 @@ export function PeriodicTable({
           <FlaskConical size={16} />
           <h2 className={styles.title}>Periodic Table of Mixology</h2>
         </div>
+        {ownsSomething && (
+          <button type="button" className={styles.showAllBtn} onClick={toggleShowAll}>
+            {showAll ? 'Show only mine' : 'Show all ingredients'}
+          </button>
+        )}
       </div>
 
       {/* Active filter display */}
@@ -189,6 +208,8 @@ export function PeriodicTable({
 
       {/* Legend */}
       {showLegend && (
+        <details className={styles.legendDetails}>
+          <summary className={styles.legendSummary}>Color key</summary>
         <div className={styles.legend}>
           {LEGEND_ITEMS.map((item) => (
             <div key={item.group} className={styles.legendItem}>
@@ -200,6 +221,7 @@ export function PeriodicTable({
             </div>
           ))}
         </div>
+        </details>
       )}
     </div>
   );

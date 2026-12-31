@@ -182,14 +182,11 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isAuthenticated || isValidating) return;
 
-    // Backfill categories and periodic tags, then get updated counts
+    // Tag any items that have no periodic tags yet, then get counts.
+    // Categories and tags that are already set may be the user's own choice, so leave them alone.
     const loadCategoryCounts = async () => {
       try {
-        // Run both backfills in parallel with force=true to re-classify all items
-        await Promise.all([
-          inventoryApi.backfillCategories(),
-          inventoryApi.backfillPeriodicTags(true),
-        ]);
+        await inventoryApi.backfillPeriodicTags();
       } catch {
         // Backfill failed, continue to get counts anyway
       }

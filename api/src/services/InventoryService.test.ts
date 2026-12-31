@@ -498,6 +498,57 @@ describe('InventoryService', () => {
     });
   });
 
+  describe('adjustStock', () => {
+    it('changes only the stock, in one statement limited to the user', async () => {
+      const item = createMockItem({ stock_number: 3 });
+      (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [item], rowCount: 1 });
+
+      expect(await inventoryService.adjustStock(1, userId, 2)).toEqual(item);
+
+      const [sql, params] = (execute as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(sql).toMatch(/SET stock_number = [^,]*COALESCE\(stock_number, 0\)/);
+      expect(sql).toContain('user_id = $3');
+      expect(params).toEqual([2, 1, userId]);
+    });
+
+    it('returns null when the item is not found', async () => {
+      expect(await inventoryService.adjustStock(999, userId, 1)).toBeNull();
+    });
+  });
+
+  describe('merge', () => {
+    const mockClientWith = (items: InventoryItem[]) => {
+      const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+      query.mockResolvedValueOnce({ rows: items });
+      query.mockResolvedValueOnce({ rows: [items[0]] });
+      (transaction as ReturnType<typeof vi.fn>).mockImplementation(async (callback) => callback({ query }));
+      return query;
+    };
+
+    it('adds up stock, fills in missing details and deletes the rest', async () => {
+      const query = mockClientWith([
+        createMockItem({ id: 1, name: "Hendrick's", stock_number: null, type: 'Gin' }),
+        createMockItem({ id: 2, name: 'Gin', stock_number: 2, type: 'Other', abv: '41' }),
+      ]);
+
+      await inventoryService.merge(userId, 1, [2]);
+
+      const [updateSql, updateParams] = query.mock.calls[1];
+      expect(updateSql).toContain('UPDATE inventory_items');
+      expect(updateParams.slice(0, 5)).toEqual([2, 1, userId, 'Gin', '41']);
+      const [deleteSql, deleteParams] = query.mock.calls[2];
+      expect(deleteSql).toContain('DELETE FROM inventory_items');
+      expect(deleteParams).toEqual([userId, [2]]);
+    });
+
+    it("changes nothing when an item is missing or someone else's", async () => {
+      const query = mockClientWith([createMockItem({ id: 1 })]);
+
+      expect(await inventoryService.merge(userId, 1, [2])).toBeNull();
+      expect(query).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('delete', () => {
     it('should delete existing item', async () => {
       (queryOne as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1 });

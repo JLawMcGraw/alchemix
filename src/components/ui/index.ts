@@ -23,4 +23,7 @@ export { LoadingSpinner } from './LoadingSpinner';
 
 export { SuccessCheckmark } from './SuccessCheckmark';
 
+export { StockStepper } from './StockStepper';
+export type { StockStepperProps } from './StockStepper';
+
 export { ToastProvider, useToast } from './Toast';

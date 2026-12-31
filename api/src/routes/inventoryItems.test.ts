@@ -421,8 +421,8 @@ describe('Inventory Items Routes', () => {
         abv: '50',
       });
 
-      // Mock: exists check returns true, then execute returns updated item
-      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 1 }); // exists check
+      // Mock: the item is found, then execute returns updated item
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(createMockItem()); // current item, exists check
       (execute as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
         rows: [updatedItem],
         rowCount: 1,
@@ -485,6 +485,73 @@ describe('Inventory Items Routes', () => {
 
       expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
+    });
+  });
+
+  describe('PUT /api/inventory-items/:id with some fields', () => {
+    const existing = {
+      ...createMockItem({ name: 'Lagavulin', type: 'Scotch' }),
+      stock_number: 2,
+      age_statement: '16 years',
+      additional_notes: 'Gift',
+    };
+
+    const updateParams = async (body: object) => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(existing);
+      (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [existing], rowCount: 1 });
+      const res = await request(app).put('/api/inventory-items/1').send(body);
+      expect(res.status).toBe(200);
+      return (execute as ReturnType<typeof vi.fn>).mock.calls[0][1] as unknown[];
+    };
+
+    it('keeps the fields that were not sent', async () => {
+      const params = await updateParams({ stock_number: 5 });
+      expect(params[0]).toBe('Lagavulin');
+      expect(params[4]).toBe(5);
+      expect(params).toContain('16 years');
+      expect(params).toContain('Gift');
+    });
+
+    it('clears a field sent as an empty string', async () => {
+      const params = await updateParams({ type: '' });
+      expect(params[2]).toBeNull();
+      expect(params[4]).toBe(2);
+    });
+  });
+
+  describe('PATCH /api/inventory-items/:id/stock', () => {
+    it('returns the item with its new stock', async () => {
+      const item = { ...createMockItem(), stock_number: 3 };
+      (execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [item], rowCount: 1 });
+
+      const res = await request(app).patch('/api/inventory-items/1/stock').send({ delta: 1 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.stock_number).toBe(3);
+    });
+
+    it.each([0, 1.5, 1000, '1', null, undefined])('rejects a delta of %s', async (delta) => {
+      const res = await request(app).patch('/api/inventory-items/1/stock').send({ delta });
+      expect(res.status).toBe(400);
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when the item is not found', async () => {
+      const res = await request(app).patch('/api/inventory-items/999/stock').send({ delta: 1 });
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe('POST /api/inventory-items/merge', () => {
+    it.each([
+      [{}],
+      [{ keepId: 1, removeIds: [] }],
+      [{ keepId: 1, removeIds: [1, 2] }],
+      [{ keepId: 1, removeIds: [2, 2] }],
+      [{ keepId: 1, removeIds: ['2'] }],
+    ])('rejects %j', async (body) => {
+      const res = await request(app).post('/api/inventory-items/merge').send(body);
+      expect(res.status).toBe(400);
     });
   });
 

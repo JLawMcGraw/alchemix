@@ -8,6 +8,8 @@ import { aiApi, inventoryApi } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
 import { useStore } from '@/lib/store';
 import type { InventoryCategory, InventoryItem, InventoryItemInput, PeriodicGroup, PeriodicPeriod } from '@/types';
+import { findSameName } from '@/lib/inventoryDuplicates';
+import { guessCategory } from '@/lib/periodicTable';
 import { getPeriodicTags, PERIODIC_GROUPS, PERIODIC_PERIODS } from '@/lib/periodicTableV2';
 import styles from './AddBottleModal.module.css';
 
@@ -15,19 +17,25 @@ interface AddBottleModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAdd: (item: InventoryItemInput) => Promise<InventoryItem | void>;
-  /** Pre-fill form data when adding from periodic table element */
+  /** Starting values, e.g. from a periodic table element or a search */
   preFill?: {
     name: string;
-    category: InventoryCategory;
-    type: string;
-    periodic_group: PeriodicGroup;
-    periodic_period: PeriodicPeriod;
+    category?: InventoryCategory;
+    type?: string;
+    periodic_group?: PeriodicGroup;
+    periodic_period?: PeriodicPeriod;
   } | null;
+  /** A bottle photo to start from; its label is read right away */
+  initialPhoto?: File | null;
+  /**
+   * When given, a name that is already in the bar adds to that item's stock
+   * instead of making a second entry. Called after the stock is saved.
+   */
+  onStocked?: (item: InventoryItem, quantity: number) => void | Promise<void>;
 }
 
 type FormState = {
   name: string;
-  category: InventoryCategory;
   type: string;
   abv: string;
   stock_number: number;
@@ -46,7 +54,6 @@ type FormState = {
 
 const createInitialFormState = (): FormState => ({
   name: '',
-  category: 'spirit',
   type: '',
   abv: '',
   stock_number: 1,
@@ -75,8 +82,8 @@ const CATEGORIES: { value: InventoryCategory; label: string }[] = [
   { value: 'pantry', label: 'Pantry' },
 ];
 
-export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleModalProps) {
-  const { fetchItems } = useStore();
+export function AddBottleModal({ isOpen, onClose, onAdd, preFill, initialPhoto, onStocked }: AddBottleModalProps) {
+  const { fetchItems, fetchAllItems, adjustStock, inventoryItems } = useStore();
   const [formData, setFormData] = useState<FormState>(createInitialFormState());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +92,10 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
   const [showDetails, setShowDetails] = useState(false);
   const [addAnother, setAddAnother] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
+  // The category is guessed from the name and type until the user picks one
+  const [pickedCategory, setPickedCategory] = useState<InventoryCategory | null>(null);
+  const [showKind, setShowKind] = useState(false);
+  const [addSeparately, setAddSeparately] = useState(false);
   const [isReadingLabel, setIsReadingLabel] = useState(false);
   const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null);
 
@@ -93,27 +104,38 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingImageUrlRef = useRef<string | null>(null);
 
+  const category = pickedCategory ?? guessCategory(formData.name, formData.type);
+  const sameNameItem = onStocked && !addSeparately ? findSameName(formData.name, inventoryItems) : undefined;
+
   // Keep ref in sync with pending image preview URL for cleanup in doClose
   useEffect(() => {
     pendingImageUrlRef.current = pendingImage?.previewUrl ?? null;
   }, [pendingImage]);
+
+  /** Empty the form, or start it from preFill */
+  const resetForm = useCallback((start: AddBottleModalProps['preFill'] = null) => {
+    setFormData({ ...createInitialFormState(), ...start });
+    setPickedCategory(start?.category ?? null);
+    setShowKind(Boolean(start?.type));
+    setAddSeparately(false);
+    setShowDetails(false);
+    setError(null);
+    setIsDirty(false);
+  }, []);
 
   // Actually close the modal and reset state
   const doClose = useCallback(() => {
     if (pendingImageUrlRef.current) {
       URL.revokeObjectURL(pendingImageUrlRef.current);
     }
-    setFormData(createInitialFormState());
-    setError(null);
+    resetForm();
     setLoading(false);
-    setIsDirty(false);
     setShowSuccess(false);
-    setShowDetails(false);
     setAddAnother(false);
     setShowConfirmClose(false);
     setPendingImage(null);
     onClose();
-  }, [onClose]);
+  }, [onClose, resetForm]);
 
   // Handle close with dirty check - defined before effects that use it
   const handleClose = useCallback(() => {
@@ -124,38 +146,39 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
     doClose();
   }, [isDirty, loading, doClose]);
 
-  // Apply pre-fill data when modal opens, or reset if no preFill
+  // Apply pre-fill data when modal opens, or start empty if there is none
   useEffect(() => {
-    if (isOpen) {
-      if (preFill) {
-        setFormData(prev => ({
-          ...prev,
-          name: preFill.name,
-          category: preFill.category,
-          type: preFill.type,
-          periodic_group: preFill.periodic_group,
-          periodic_period: preFill.periodic_period,
-        }));
-      } else {
-        // Reset form when opening with no preFill (e.g., "Add Other")
-        setFormData(createInitialFormState());
-        setError(null);
-        setIsDirty(false);
-        setShowDetails(false);
-      }
+    if (isOpen) resetForm(preFill);
+  }, [isOpen, preFill, resetForm]);
+
+  // Spotting a name that is already in the bar needs the whole bar
+  const checksForSameName = Boolean(onStocked);
+  useEffect(() => {
+    if (isOpen && checksForSameName && !useStore.getState().inventoryComplete) {
+      fetchAllItems().catch(() => undefined); // Without it, adding still works
     }
-  }, [isOpen, preFill]);
+  }, [isOpen, checksForSameName, fetchAllItems]);
+
+  // Start from a photo
+  useEffect(() => {
+    if (isOpen && initialPhoto) {
+      setPendingImage({ file: initialPhoto, previewUrl: URL.createObjectURL(initialPhoto) });
+      setIsDirty(true);
+      void readLabel(initialPhoto);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per photo
+  }, [isOpen, initialPhoto]);
 
   // Auto-detect periodic tags when name or category changes (but not if pre-filled)
   useEffect(() => {
     // Skip auto-detection if we just applied preFill (preFill already has correct tags)
-    if (preFill && formData.name === preFill.name) {
+    if (preFill?.periodic_group && formData.name === preFill.name) {
       return;
     }
     if (formData.name.trim()) {
       const tags = getPeriodicTags({
         name: formData.name,
-        category: formData.category,
+        category: category ?? undefined,
         type: formData.type || undefined,
       });
       setFormData(prev => ({
@@ -164,15 +187,18 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
         periodic_period: tags.period,
       }));
     }
-  }, [formData.name, formData.category, formData.type, preFill]);
+  }, [formData.name, category, formData.type, preFill]);
+
+  // Auto-focus first input, only when the modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    setShowSuccess(false);
+    const timer = setTimeout(() => firstInputRef.current?.focus(), 100);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
-      setShowSuccess(false);
-
-      // Auto-focus first input
-      setTimeout(() => firstInputRef.current?.focus(), 100);
-
       // Handle keyboard events
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
@@ -204,6 +230,30 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
     }
   }, [isOpen, handleClose]);
 
+  /** Fill in the form from the label. The user reviews it before adding. */
+  async function readLabel(file: File): Promise<void> {
+    setIsReadingLabel(true);
+    setError(null);
+    try {
+      const bottle = await aiApi.identifyBottle(await shrinkImage(file));
+      setFormData((prev) => ({
+        ...prev,
+        name: bottle.name,
+        type: bottle.type || prev.type,
+        abv: bottle.abv || prev.abv,
+        distillery_location: bottle.origin || prev.distillery_location,
+      }));
+      setPickedCategory(bottle.category);
+      setShowKind(true);
+      setShowDetails(Boolean(bottle.abv || bottle.origin));
+      setIsDirty(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+    } finally {
+      setIsReadingLabel(false);
+    }
+  }
+
   if (!isOpen) return null;
 
   const handleChange = <K extends keyof FormState>(field: K, value: FormState[K]) => {
@@ -227,35 +277,22 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  /** Fill in the form from the label. The user reviews it before adding. */
-  const handleReadLabel = async () => {
-    if (!pendingImage) return;
-    setIsReadingLabel(true);
-    setError(null);
-    try {
-      const bottle = await aiApi.identifyBottle(await shrinkImage(pendingImage.file));
-      setFormData((prev) => ({
-        ...prev,
-        name: bottle.name,
-        category: bottle.category,
-        type: bottle.type || prev.type,
-        abv: bottle.abv || prev.abv,
-        distillery_location: bottle.origin || prev.distillery_location,
-      }));
-      setShowDetails(Boolean(bottle.abv || bottle.origin));
-      setIsDirty(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
-    } finally {
-      setIsReadingLabel(false);
-    }
-  };
-
   const handleRemoveImage = () => {
     if (pendingImage?.previewUrl) {
       URL.revokeObjectURL(pendingImage.previewUrl);
     }
     setPendingImage(null);
+  };
+
+  const finishAdding = () => {
+    if (!addAnother) {
+      // Success toast is shown by parent component
+      doClose();
+      return;
+    }
+    handleRemoveImage();
+    resetForm();
+    setTimeout(() => firstInputRef.current?.focus(), 100);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -265,14 +302,26 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
       setError('Name is required');
       return;
     }
+    if (!sameNameItem && !category) {
+      setShowKind(true);
+      setError('Pick a category');
+      return;
+    }
 
     setLoading(true);
     setError(null);
 
     try {
+      if (sameNameItem) {
+        await adjustStock(sameNameItem.id, formData.stock_number);
+        await onStocked?.(sameNameItem, formData.stock_number);
+        finishAdding();
+        return;
+      }
+
       const item: InventoryItemInput = {
-        name: formData.name,
-        category: formData.category,
+        name: formData.name.trim(),
+        category: category!,
         type: formData.type || undefined,
         abv: formData.abv || undefined,
         stock_number: formData.stock_number,
@@ -303,22 +352,7 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
         }
       }
 
-      if (pendingImage?.previewUrl) {
-        URL.revokeObjectURL(pendingImage.previewUrl);
-      }
-      setPendingImage(null);
-      setIsDirty(false);
-
-      if (addAnother) {
-        // Reset form for another entry
-        setFormData(createInitialFormState());
-        setShowDetails(false);
-        setError(null);
-        setTimeout(() => firstInputRef.current?.focus(), 100);
-      } else {
-        // Close modal - success toast is shown by parent component
-        doClose();
-      }
+      finishAdding();
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || 'Failed to add item');
@@ -329,6 +363,9 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
       setLoading(false);
     }
   };
+
+  // A few letters are too few to say the name isn't recognized
+  const kindOpen = showKind || (!category && formData.name.trim().length >= 3);
 
   if (showSuccess) {
     return (
@@ -375,10 +412,35 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                   className={styles.input}
                   value={formData.name}
                   onChange={(e) => handleChange('name', e.target.value)}
+                  aria-label="Name"
                   placeholder="e.g., Hendrick's Gin"
                 />
               </div>
 
+              {/* Already in the bar: add to it instead */}
+              {sameNameItem && (
+                <div className={styles.sameName} role="status">
+                  <span>
+                    You already have {sameNameItem.name} ({sameNameItem.stock_number ?? 0} in stock).
+                    This will add to it.
+                  </span>
+                  <button type="button" className={styles.linkBtn} onClick={() => setAddSeparately(true)}>
+                    Make a separate entry
+                  </button>
+                </div>
+              )}
+
+              {!sameNameItem && category && !kindOpen && (
+                <div className={styles.guessedCategory}>
+                  <span>{CATEGORIES.find((c) => c.value === category)?.label}</span>
+                  <button type="button" className={styles.linkBtn} onClick={() => setShowKind(true)}>
+                    Change
+                  </button>
+                </div>
+              )}
+
+              {/* What it is: only asked when the name doesn't say */}
+              {!sameNameItem && kindOpen && (<>
               {/* Category Buttons */}
               <div className={styles.fieldGroup}>
                 <label className={styles.label}>Category</label>
@@ -387,8 +449,13 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                     <button
                       key={cat.value}
                       type="button"
-                      className={`${styles.categoryBtn} ${formData.category === cat.value ? styles.categoryBtnActive : ''}`}
-                      onClick={() => handleChange('category', cat.value)}
+                      className={`${styles.categoryBtn} ${category === cat.value ? styles.categoryBtnActive : ''}`}
+                      aria-pressed={category === cat.value}
+                      onClick={() => {
+                        setPickedCategory(cat.value);
+                        setShowKind(true);
+                        setIsDirty(true);
+                      }}
                     >
                       {cat.label}
                     </button>
@@ -403,10 +470,15 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                   type="text"
                   className={styles.input}
                   value={formData.type}
-                  onChange={(e) => handleChange('type', e.target.value)}
+                  onChange={(e) => {
+                    handleChange('type', e.target.value);
+                    setShowKind(true);
+                  }}
+                  aria-label="Type"
                   placeholder="e.g., Bourbon, London Dry, Reposado"
                 />
               </div>
+              </>)}
 
               {/* Quantity Stepper */}
               <div className={styles.fieldGroup}>
@@ -434,6 +506,7 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
               </div>
 
               {/* Bottle Photo */}
+              {!sameNameItem && (pendingImage || showDetails) && (
               <div className={styles.fieldGroup}>
                 <label className={styles.label}>Photo</label>
                 {pendingImage ? (
@@ -447,7 +520,7 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                       <button
                         type="button"
                         className={styles.photoBtn}
-                        onClick={handleReadLabel}
+                        onClick={() => void readLabel(pendingImage.file)}
                         disabled={isReadingLabel}
                       >
                         <Sparkles size={12} aria-hidden="true" />
@@ -486,19 +559,20 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                   onChange={handleImageSelect}
                 />
               </div>
+              )}
 
               {/* Expandable Details Section */}
-              <button
+              {!sameNameItem && <button
                 type="button"
                 className={styles.detailsToggle}
                 onClick={() => setShowDetails(!showDetails)}
                 aria-expanded={showDetails}
               >
-                <span>Add more details</span>
+                <span>Photo and more details</span>
                 {showDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
+              </button>}
 
-              {showDetails && (
+              {!sameNameItem && showDetails && (
                 <div className={styles.detailsSection}>
                   {/* ABV */}
                   <div className={styles.fieldGroup}>
@@ -610,7 +684,7 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill }: AddBottleMod
                   className={styles.submitBtn}
                   disabled={loading || !formData.name.trim()}
                 >
-                  {loading ? 'Adding...' : 'Add to Bar'}
+                  {loading ? 'Adding...' : sameNameItem ? `Add ${formData.stock_number} to stock` : 'Add to Bar'}
                 </button>
               </div>
             </div>

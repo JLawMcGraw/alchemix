@@ -9,6 +9,8 @@
  * - GET /api/inventory-items/category-counts - Get counts for all categories
  * - POST /api/inventory-items - Add new item to inventory
  * - PUT /api/inventory-items/:id - Update existing item
+ * - PATCH /api/inventory-items/:id/stock - Add to or take from stock
+ * - POST /api/inventory-items/merge - Merge duplicate items
  * - DELETE /api/inventory-items/:id - Remove item from inventory
  * - DELETE /api/inventory-items/bulk - Bulk delete items
  * - POST /api/inventory-items/import - CSV import
@@ -207,6 +209,8 @@ router.post('/', asyncHandler(async (req: Request, res: Response) => {
 
 /**
  * PUT /api/inventory-items/:id - Update Existing Item
+ *
+ * Only the fields sent are changed. Send an empty string to clear a field.
  */
 router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
@@ -226,7 +230,16 @@ router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
     });
   }
 
-  const validation = inventoryService.validateItemData(req.body);
+  const existing = await inventoryService.getById(itemId, userId);
+
+  if (!existing) {
+    return res.status(404).json({
+      success: false,
+      error: 'Item not found'
+    });
+  }
+
+  const validation = inventoryService.validateItemData({ ...existing, ...req.body });
 
   if (!validation.isValid) {
     return res.status(400).json({
@@ -249,6 +262,78 @@ router.put('/:id', asyncHandler(async (req: Request, res: Response) => {
     success: true,
     data: updatedItem
   });
+}));
+
+/**
+ * PATCH /api/inventory-items/:id/stock - Add To or Take From Stock
+ *
+ * Request Body: { "delta": 1 }  // whole number from -999 to 999, not 0
+ */
+router.patch('/:id/stock', asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user?.userId;
+  const itemId = parseInt(req.params.id);
+  const delta: unknown = req.body?.delta;
+
+  if (!userId) {
+    return res.status(401).json({ success: false, error: 'Authentication required' });
+  }
+  if (isNaN(itemId) || itemId <= 0) {
+    return res.status(400).json({ success: false, error: 'Invalid item ID' });
+  }
+  if (typeof delta !== 'number' || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 999) {
+    return res.status(400).json({
+      success: false,
+      error: 'delta must be a whole number from -999 to 999, and not 0'
+    });
+  }
+
+  const item = await inventoryService.adjustStock(itemId, userId, delta);
+
+  if (!item) {
+    return res.status(404).json({ success: false, error: 'Item not found' });
+  }
+
+  res.json({ success: true, data: item });
+}));
+
+/**
+ * POST /api/inventory-items/merge - Merge Duplicate Items
+ *
+ * Request Body: { "keepId": 1, "removeIds": [2, 3] }
+ * Stock is added together; the removed items are deleted.
+ */
+router.post('/merge', asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user?.userId;
+
+  if (!userId) {
+    return res.status(401).json({ success: false, error: 'Authentication required' });
+  }
+
+  const { keepId, removeIds } = req.body ?? {};
+  const isId = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0;
+
+  if (
+    !isId(keepId) ||
+    !Array.isArray(removeIds) ||
+    removeIds.length === 0 ||
+    removeIds.length > 100 ||
+    !removeIds.every(isId) ||
+    removeIds.includes(keepId) ||
+    new Set(removeIds).size !== removeIds.length
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: 'keepId and removeIds must be different item IDs (1 to 100 to remove)'
+    });
+  }
+
+  const item = await inventoryService.merge(userId, keepId, removeIds);
+
+  if (!item) {
+    return res.status(404).json({ success: false, error: 'Item not found' });
+  }
+
+  res.json({ success: true, data: item });
 }));
 
 /**

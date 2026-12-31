@@ -136,7 +136,7 @@ export const corsOptions: CorsOptions = {
    * - DELETE: Remove data (delete bottle, remove favorite)
    * - OPTIONS: Preflight check (browser automatically sends before actual request)
    */
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
   /**
    * Allowed Request Headers

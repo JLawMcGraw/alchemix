@@ -88,8 +88,32 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.legendDetails {
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-border-default);
+}
+
+.legendSummary,
+.showAllBtn {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.showAllBtn {
+  padding: 4px 10px;
+  background: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius);
+}
+
+.legendSummary:hover,
+.showAllBtn:hover {
+  color: var(--color-primary);
 }
 
 .legendItem {

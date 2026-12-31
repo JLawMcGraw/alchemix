@@ -615,6 +615,9 @@ export default function ShoppingListPage() {
         isOpen={stockingItem !== null}
         onClose={() => setStockingItem(null)}
         onAdd={handleStock}
+        onStocked={async () => {
+          if (stockingItem) await removeShoppingListItem(stockingItem.id);
+        }}
         preFill={stockingPreFill}
       />
 

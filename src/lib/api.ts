@@ -109,7 +109,7 @@ apiClient.interceptors.response.use(
  * Eliminates boilerplate by handling response unwrapping and error normalization
  */
 async function request<T>(
-  method: 'get' | 'post' | 'put' | 'delete',
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete',
   url: string,
   data?: unknown,
   config?: Record<string, unknown>
@@ -277,6 +277,31 @@ export const inventoryApi = {
     return request<void>('delete', `/api/inventory-items/${id}`);
   },
 
+  /** Add to (or, with a negative delta, take from) an item's stock */
+  async adjustStock(id: number, delta: number): Promise<InventoryItem> {
+    return request<InventoryItem>('patch', `/api/inventory-items/${id}/stock`, { delta });
+  },
+
+  /** Merge duplicates into one item: stock is added up and the others are deleted */
+  async merge(keepId: number, removeIds: number[]): Promise<InventoryItem> {
+    return request<InventoryItem>('post', '/api/inventory-items/merge', { keepId, removeIds });
+  },
+
+  /** Delete items while the page is closing, when a normal request would be cancelled */
+  deleteOnPageExit(ids: number[]): void {
+    const csrfToken = getCSRFToken();
+    void fetch(`${API_BASE_URL}/api/inventory-items/bulk`, {
+      method: 'DELETE',
+      body: JSON.stringify({ ids }),
+      credentials: 'include',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+      },
+    }).catch(() => undefined);
+  },
+
   async deleteBulk(ids: number[]): Promise<{ deleted: number }> {
     const { data } = await apiClient.delete<{ success: boolean; deleted: number; message: string }>(
       '/api/inventory-items/bulk',
@@ -304,13 +329,6 @@ export const inventoryApi = {
   async backfillPeriodicTags(force: boolean = false): Promise<{ success: boolean; updated: number; total: number }> {
     const { data } = await apiClient.post<{ success: boolean; updated: number; total: number }>(
       `/api/inventory-items/backfill-periodic-tags${force ? '?force=true' : ''}`
-    );
-    return data;
-  },
-
-  async backfillCategories(): Promise<{ success: boolean; updated: number; total: number }> {
-    const { data } = await apiClient.post<{ success: boolean; updated: number; total: number }>(
-      '/api/inventory-items/backfill-categories'
     );
     return data;
   },

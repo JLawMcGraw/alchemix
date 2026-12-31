@@ -5,7 +5,7 @@ import { inventoryApi } from '@/lib/api';
 import { X, Pencil, Plus, Minus } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui';
-import type { InventoryCategory, InventoryItem, PeriodicGroup, PeriodicPeriod } from '@/types';
+import type { InventoryCategory, InventoryItem, InventoryItemInput, PeriodicGroup, PeriodicPeriod } from '@/types';
 import { getPeriodicTags, PERIODIC_GROUPS, PERIODIC_PERIODS, GROUP_COLORS, PERIOD_COLORS } from '@/lib/periodicTableV2';
 import { CATEGORY_COLORS } from '@/lib/colors';
 import styles from './ItemDetailModal.module.css';
@@ -15,6 +15,10 @@ interface ItemDetailModalProps {
   onClose: () => void;
   item: InventoryItem | null;
   onItemUpdated?: (updatedItem: InventoryItem) => void;
+  /** Handles deleting instead of the modal, e.g. to offer Undo. Skips the confirmation. */
+  onDelete?: (item: InventoryItem) => void;
+  /** Open ready to edit */
+  startInEditMode?: boolean;
 }
 
 type FormState = {
@@ -41,7 +45,7 @@ const CATEGORIES: { value: InventoryCategory; label: string }[] = [
   { value: 'pantry', label: 'Pantry' },
 ];
 
-export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated }: ItemDetailModalProps) {
+export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete, startInEditMode = false }: ItemDetailModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -99,7 +103,7 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated }: ItemDe
       };
       setFormData(data);
       setOriginalData(data);
-      setIsEditMode(false);
+      setIsEditMode(startInEditMode);
       setShowDeleteConfirm(false);
       // Clean up any pending image preview URL
       if (pendingImage?.previewUrl) {
@@ -192,22 +196,36 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated }: ItemDe
     handleChange('quantity', newValue);
   };
 
+  /** Only what was changed; an empty string clears a field */
+  const getChanges = (): Partial<InventoryItemInput> => {
+    const changed = (field: keyof FormState) => formData[field] !== originalData?.[field];
+    const changes: Partial<InventoryItemInput> = {};
+    if (changed('name')) changes.name = formData.name;
+    if (changed('category')) changes.category = formData.category;
+    if (changed('type')) changes.type = formData.type;
+    if (changed('quantity')) changes.stock_number = formData.quantity;
+    if (changed('abv')) changes.abv = formData.abv;
+    if (changed('origin')) changes.distillery_location = formData.origin;
+    if (changed('tasting_notes')) {
+      changes.tasting_notes = formData.tasting_notes;
+      if (!formData.tasting_notes.trim()) {
+        // Empty notes are rebuilt from these, so clear them too
+        changes.profile_nose = '';
+        changes.palate = '';
+        changes.finish = '';
+      }
+    }
+    if (changed('periodic_group')) changes.periodic_group = formData.periodic_group;
+    if (changed('periodic_period')) changes.periodic_period = formData.periodic_period;
+    return changes;
+  };
+
   const handleSave = async () => {
     if (!item?.id || !hasUnsavedChanges) return;
 
     setIsSaving(true);
     try {
-      const updatedItem = await updateItem(item.id, {
-        name: formData.name,
-        category: formData.category,
-        type: formData.type || undefined,
-        stock_number: formData.quantity,
-        abv: formData.abv || undefined,
-        distillery_location: formData.origin || undefined,
-        tasting_notes: formData.tasting_notes || undefined,
-        periodic_group: formData.periodic_group,
-        periodic_period: formData.periodic_period,
-      });
+      const updatedItem = await updateItem(item.id, getChanges());
 
       // Handle pending image changes
       if (pendingImageRemove) {
@@ -668,7 +686,14 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated }: ItemDe
               <button
                 type="button"
                 className={styles.deleteBtn}
-                onClick={() => setShowDeleteConfirm(true)}
+                onClick={() => {
+                  if (onDelete) {
+                    onDelete(item);
+                    onClose();
+                  } else {
+                    setShowDeleteConfirm(true);
+                  }
+                }}
               >
                 Delete
               </button>

@@ -11,6 +11,7 @@ import {
   countInventoryForElement,
   getInventoryForElement,
   elementToAddModalPreFill,
+  guessCategory,
   ElementGroup,
 } from './periodicTable';
 
@@ -265,6 +266,23 @@ describe('periodicTable utility', () => {
     });
   });
 
+  describe('guessCategory', () => {
+    it.each([
+      ['Tanqueray Gin', undefined, 'spirit'],
+      ["Hendrick's", 'Gin', 'spirit'],
+      ['Ginger Beer', undefined, 'mixer'],
+      ['Simple Syrup', undefined, 'syrup'],
+      ['Rosemary Syrup', undefined, 'syrup'],
+      ['Orange Bitters', undefined, 'bitters'],
+      ['Cointreau', undefined, 'liqueur'],
+      ['Absinthe', undefined, 'spirit'],
+      ["Hendrick's", undefined, null],
+      ['', undefined, null],
+    ])('%s (%s) is %s', (name, type, expected) => {
+      expect(guessCategory(name, type)).toBe(expected);
+    });
+  });
+
   describe('elementToAddModalPreFill', () => {
     it('should return spirit category for base spirit elements', () => {
       const rumElement = ALL_ELEMENTS.find((el) => el.symbol === 'Rm')!;
@@ -418,5 +436,19 @@ describe('periodicTable utility', () => {
       const gin = ALL_ELEMENTS.find((el) => el.symbol === 'Gn');
       expect(gin?.hidden).toBeFalsy();
     });
+  });
+});
+
+describe('plural names', () => {
+  const matches = (name: string): string[] =>
+    ALL_ELEMENTS.filter((element) => itemMatchesElement({ name }, element)).map((element) => element.name);
+
+  it('match the same element as the singular, so quick add finds them', () => {
+    expect(matches('Limes')).toContain('Lime');
+    expect(matches('Fresh Lemons')).toContain('Lemon');
+  });
+
+  it('still need a whole word', () => {
+    expect(matches('Ginger syrup')).not.toContain('Gin');
   });
 });

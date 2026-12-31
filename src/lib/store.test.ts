@@ -12,6 +12,8 @@ vi.mock('./api', () => ({
   },
   inventoryApi: {
     getAll: vi.fn(),
+    adjustStock: vi.fn(),
+    merge: vi.fn(),
     add: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -259,6 +261,55 @@ describe('Zustand Store', () => {
   });
 
   describe('Inventory Item Actions', () => {
+
+    describe('adjustStock', () => {
+      const stockOf = () => useStore.getState().inventoryItems[0].stock_number;
+
+      it('counts every quick tap and sends them one at a time', async () => {
+        const { inventoryApi } = await import('./api');
+        let saved = 0;
+        let running = 0;
+        (inventoryApi.adjustStock as any).mockImplementation(async (_id: number, delta: number) => {
+          expect(++running).toBe(1);
+          await Promise.resolve();
+          running--;
+          saved += delta;
+          return { id: 1, name: 'Gin', stock_number: saved };
+        });
+        useStore.setState({ inventoryItems: [{ id: 1, name: 'Gin', stock_number: 0 } as InventoryItem] });
+
+        const taps = [1, 1, 1].map((delta) => useStore.getState().adjustStock(1, delta));
+        expect(stockOf()).toBe(3);
+        await Promise.all(taps);
+        expect(stockOf()).toBe(3);
+      });
+
+      it('takes a change back when saving fails', async () => {
+        const { inventoryApi } = await import('./api');
+        (inventoryApi.adjustStock as any).mockRejectedValue(new Error('offline'));
+        useStore.setState({ inventoryItems: [{ id: 1, name: 'Gin', stock_number: 2 } as InventoryItem] });
+
+        await expect(useStore.getState().adjustStock(1, 1)).rejects.toThrow('offline');
+        expect(stockOf()).toBe(2);
+      });
+    });
+
+    describe('fetchAllItems', () => {
+      it('loads every page', async () => {
+        const { inventoryApi } = await import('./api');
+        (inventoryApi.getAll as any).mockImplementation(async ({ page }: { page: number }) => ({
+          items: [{ id: page, name: `Item ${page}` }],
+          pagination: { hasNextPage: page < 3 },
+        }));
+
+        await useStore.getState().fetchAllItems();
+
+        expect(useStore.getState().inventoryItems.map((i) => i.id)).toEqual([1, 2, 3]);
+        expect(useStore.getState().inventoryComplete).toBe(true);
+        useStore.setState({ inventoryComplete: false });
+      });
+    });
+
     describe('fetchItems', () => {
       it('should fetch items successfully', async () => {
         const { inventoryApi } = await import('./api');

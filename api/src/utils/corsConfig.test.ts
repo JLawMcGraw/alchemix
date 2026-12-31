@@ -92,6 +92,7 @@ describe('corsConfig', () => {
       expect(corsOptions.methods).toContain('GET');
       expect(corsOptions.methods).toContain('POST');
       expect(corsOptions.methods).toContain('PUT');
+      expect(corsOptions.methods).toContain('PATCH');
       expect(corsOptions.methods).toContain('DELETE');
       expect(corsOptions.methods).toContain('OPTIONS');
     });

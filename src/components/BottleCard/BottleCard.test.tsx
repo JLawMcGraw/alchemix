@@ -138,6 +138,38 @@ describe('BottleCard', () => {
     });
   });
 
+  describe('stock and remove buttons', () => {
+    it('adjusts stock without opening the item', () => {
+      const onAdjustStock = vi.fn();
+      render(<BottleCard item={mockItem} onClick={mockOnClick} onAdjustStock={onAdjustStock} />);
+      const add = screen.getByRole('button', { name: 'Add one Buffalo Trace to stock' });
+      fireEvent.keyDown(add, { key: 'Enter' });
+      fireEvent.click(add);
+      expect(onAdjustStock).toHaveBeenCalledWith(mockItem, 1);
+      expect(mockOnClick).not.toHaveBeenCalled();
+    });
+
+    it('reads "Out" at zero, with only + available', () => {
+      render(<BottleCard item={{ ...mockItem, stock_number: 0 }} onAdjustStock={vi.fn()} />);
+      expect(screen.getByText('Out')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Take one/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Add one/ })).toBeEnabled();
+    });
+
+    it('removes without opening the item', () => {
+      const onDelete = vi.fn();
+      render(<BottleCard item={mockItem} onClick={mockOnClick} onDelete={onDelete} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Buffalo Trace from your bar' }));
+      expect(onDelete).toHaveBeenCalledWith(mockItem);
+      expect(mockOnClick).not.toHaveBeenCalled();
+    });
+
+    it('has no checkbox unless selecting', () => {
+      render(<BottleCard item={mockItem} />);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    });
+  });
+
   describe('click handling', () => {
     it('should call onClick when card is clicked', () => {
       render(<BottleCard item={mockItem} onClick={mockOnClick} />);

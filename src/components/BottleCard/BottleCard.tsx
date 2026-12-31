@@ -1,16 +1,30 @@
 'use client';
 
+import { Trash2 } from 'lucide-react';
+import { StockStepper } from '@/components/ui/StockStepper';
 import type { InventoryItem } from '@/types';
 import styles from './BottleCard.module.css';
 
 interface BottleCardProps {
   item: InventoryItem;
   isSelected?: boolean;
+  /** Shows a checkbox when given */
   onSelect?: (id: number) => void;
   onClick?: (item: InventoryItem) => void;
+  /** Shows - / + stock buttons when given */
+  onAdjustStock?: (item: InventoryItem, delta: number) => void;
+  /** Shows a remove button when given */
+  onDelete?: (item: InventoryItem) => void;
 }
 
-export function BottleCard({ item, isSelected = false, onSelect, onClick }: BottleCardProps) {
+export function BottleCard({
+  item,
+  isSelected = false,
+  onSelect,
+  onClick,
+  onAdjustStock,
+  onDelete,
+}: BottleCardProps) {
   const isOutOfStock = (item.stock_number ?? 0) === 0;
   const stockCount = item.stock_number ?? 0;
 
@@ -37,6 +51,8 @@ export function BottleCard({ item, isSelected = false, onSelect, onClick }: Bott
   };
 
   const handleCardKeyDown = (e: React.KeyboardEvent) => {
+    // Keys pressed on a button inside the card belong to that button
+    if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       handleCardClick();
@@ -55,23 +71,26 @@ export function BottleCard({ item, isSelected = false, onSelect, onClick }: Bott
       {/* Header */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <div
-            className={`${styles.checkbox} ${isSelected ? styles.checkboxChecked : ''}`}
-            onClick={handleCheckboxClick}
-            onKeyDown={handleCheckboxKeyDown}
-            role="checkbox"
-            aria-checked={isSelected}
-            tabIndex={0}
-          >
-            {isSelected && (
-              <svg className={styles.checkIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-              </svg>
-            )}
-          </div>
+          {onSelect && (
+            <div
+              className={`${styles.checkbox} ${isSelected ? styles.checkboxChecked : ''}`}
+              onClick={handleCheckboxClick}
+              onKeyDown={handleCheckboxKeyDown}
+              role="checkbox"
+              aria-checked={isSelected}
+              aria-label={`Select ${item.name}`}
+              tabIndex={0}
+            >
+              {isSelected && (
+                <svg className={styles.checkIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+              )}
+            </div>
+          )}
           <div className={styles.nameBlock}>
             <h3 className={styles.name}>
-              {item.name} ({stockCount})
+              {onAdjustStock ? item.name : `${item.name} (${stockCount})`}
             </h3>
             {item.distillery_location && (
               <span className={styles.location}>{item.distillery_location}</span>
@@ -110,6 +129,29 @@ export function BottleCard({ item, isSelected = false, onSelect, onClick }: Bott
           </div>
         )}
       </div>
+
+      {(onAdjustStock || onDelete) && (
+        <div className={styles.footer} onClick={(e) => e.stopPropagation()}>
+          {onAdjustStock && (
+            <StockStepper
+              name={item.name}
+              count={stockCount}
+              onAdjust={(delta) => onAdjustStock(item, delta)}
+            />
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              className={styles.deleteBtn}
+              onClick={() => onDelete(item)}
+              aria-label={`Remove ${item.name} from your bar`}
+              title="Remove from your bar"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -6,14 +6,27 @@ import styles from './Toast.module.css';
 
 type ToastType = 'success' | 'error' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastOptions {
+  /** Buttons such as "Undo". Using one closes the toast. */
+  actions?: ToastAction[];
+  /** How long the toast stays, in milliseconds (default: 4000) */
+  duration?: number;
+}
+
 interface Toast {
   id: string;
   type: ToastType;
   message: string;
+  actions: ToastAction[];
 }
 
 interface ToastContextType {
-  showToast: (type: ToastType, message: string) => void;
+  showToast: (type: ToastType, message: string, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -21,16 +34,15 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const showToast = useCallback((type: ToastType, message: string) => {
+  const showToast = useCallback((type: ToastType, message: string, options: ToastOptions = {}) => {
     const id = Math.random().toString(36).substring(2, 9);
-    const newToast: Toast = { id, type, message };
+    const newToast: Toast = { id, type, message, actions: options.actions ?? [] };
 
     setToasts((prev) => [...prev, newToast]);
 
-    // Auto-dismiss after 4 seconds
     setTimeout(() => {
       setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 4000);
+    }, options.duration ?? 4000);
   }, []);
 
   const removeToast = useCallback((id: string) => {
@@ -65,6 +77,19 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
     >
       <div className={styles.toastIcon} aria-hidden="true">{icons[toast.type]}</div>
       <div className={styles.toastMessage}>{toast.message}</div>
+      {toast.actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          className={styles.toastAction}
+          onClick={() => {
+            action.onClick();
+            onClose();
+          }}
+        >
+          {action.label}
+        </button>
+      ))}
       <button
         className={styles.toastClose}
         onClick={onClose}

@@ -109,6 +109,7 @@ export const createAuthSlice: StateCreator<
       streamingActions: [],
       // Clear inventory and recipes
       inventoryItems: [],
+      inventoryComplete: false,
       recipes: [],
       collections: [],
       favorites: [],

@@ -7,6 +7,18 @@ const rum = PERIODIC_SECTIONS[0].elements[0];
 const agricole = PERIODIC_SECTIONS[0].elements[1];
 const cell = (name: string) => screen.getByTitle(name);
 
+describe('PeriodicTable owned ingredients', () => {
+  it('shows only what is in the bar until asked for everything', () => {
+    localStorage.clear();
+    render(<PeriodicTable inventoryItems={[{ name: 'Tanqueray', type: 'Gin', stock_number: 1 }]} />);
+    expect(screen.getByTitle(/^Gin/)).toBeInTheDocument();
+    expect(screen.queryByTitle(rum.name)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all ingredients' }));
+    expect(cell(rum.name)).toBeInTheDocument();
+  });
+});
+
 describe('PeriodicTable selection', () => {
   it('selects an element on click', () => {
     const onElementClick = vi.fn();
