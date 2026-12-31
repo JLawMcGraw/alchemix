@@ -50,14 +50,15 @@ const rateLimitHandler = (req: Request, res: Response) => {
 /**
  * General API Rate Limiter
  *
- * Applies to all /api/* routes.
- * Limit: 100 requests per 15 minutes per IP.
+ * Applies to all signed-in /api/* requests. Each router uses it right after
+ * authMiddleware, so that it counts per account and not per network address.
+ * Limit: 1000 requests per 15 minutes per account, far more than using the app takes.
  *
- * Use case: General API protection
+ * Use case: Stops runaway scripts
  */
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // 100 requests per window
+  max: 1000, // 1000 requests per window
   message: 'Too many requests, please try again later.',
   standardHeaders: true, // Return rate limit info in RateLimit-* headers
   legacyHeaders: false, // Disable X-RateLimit-* headers
@@ -98,9 +99,10 @@ export const authLimiter = rateLimit({
 });
 
 /**
- * CSV Import Rate Limiter
+ * Import Rate Limiter
  *
- * Applies to CSV import endpoints.
+ * Applies to the CSV imports and the import of an export file, counted together.
+ * Use it after authMiddleware.
  * Prevents abuse of resource-intensive import operations.
  * Limit: 10 imports per hour per user.
  *
@@ -116,7 +118,7 @@ export const importLimiter = rateLimit({
   handler: (req: Request, res: Response) => {
     res.status(429).json({
       success: false,
-      error: 'Import rate limit exceeded',
+      error: 'You can import 10 files an hour. Please try again later.',
       message: 'You can only perform 10 imports per hour',
       retryAfter: 3600,
     });

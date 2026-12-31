@@ -147,6 +147,12 @@ interface ExportedChat {
   messages: (Omit<ChatMessage, 'timestamp'> & { created_at: string })[];
 }
 
+interface ExportedShoppingItem {
+  name: string;
+  checked: boolean;
+  created_at: string;
+}
+
 export const authApi = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     return request<AuthResponse>('post', '/auth/login', credentials);
@@ -197,6 +203,9 @@ export const authApi = {
     drinkLog: DrinkLogEntry[];
     experiments: Experiment[];
     chats: ExportedChat[];
+    shoppingList: ExportedShoppingItem[];
+    customGlasses: { name: string; created_at: string }[];
+    tasteNotes: string;
     exportedAt: string;
   }> {
     return request('get', '/auth/export');
@@ -211,6 +220,9 @@ export const authApi = {
       drinkLog?: DrinkLogEntry[];
       experiments?: Experiment[];
       chats?: ExportedChat[];
+      shoppingList?: ExportedShoppingItem[];
+      customGlasses?: { name: string; created_at: string }[];
+      tasteNotes?: string;
     },
     options?: { overwrite?: boolean }
   ): Promise<{
@@ -222,6 +234,7 @@ export const authApi = {
       /** Drinks made and tasting results */
       notebook: number;
       chats: number;
+      shoppingList: number;
     };
   }> {
     return request('post', '/auth/import', { data, options });

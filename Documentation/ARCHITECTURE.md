@@ -802,7 +802,7 @@ sequenceDiagram
 - **HttpOnly Cookies**: JWT stored in httpOnly cookie (XSS protection)
 - **Token Versioning**: Database-backed version for instant invalidation
 - **Token Blacklist**: Persisted blacklist for logout/password change
-- **Rate Limiting**: On sign-in, bulk deletes, emails and AI requests (see the table below)
+- **Rate Limiting**: On all signed-in requests, with lower limits on sign-in, imports, bulk deletes, emails and AI requests (see the table below)
 - **CSRF Protection**: Double-submit `X-CSRF-Token` header on `/api` changes, and SameSite=strict cookies
 - **Password Hashing**: bcrypt with 10 rounds
 - **Password Security**:
@@ -1206,10 +1206,12 @@ Request Flow:
 | `logoutLimiter` | 15 min | 10 | Token blacklist exhaustion |
 | `changePasswordLimiter` | 1 hour | 3 | Password brute-force |
 | `verificationLimiter` | 1 hour | 3 | Verification email spam |
+| `apiLimiter` | 15 min | 1000 per account | Runaway scripts |
+| `importLimiter` | 1 hour | 10 per account | Large imports (CSV and export files together) |
 | `bulkOperationsLimiter` | 15 min | 10 | Mass deletion DoS |
 | `recipeEmailLimiter` | 15 min | 10 | Recipe email spam |
 
-`apiLimiter` and `importLimiter` are also defined in `config/rateLimiter.ts`, but no route uses them. Ordinary API requests and imports have no rate limit.
+`apiLimiter` and `importLimiter` count per account, so routers use them after `authMiddleware`. `/api/inventory-items` gets its `apiLimiter` from `classifications.ts`, which handles those requests first.
 
 ### Logging Architecture
 

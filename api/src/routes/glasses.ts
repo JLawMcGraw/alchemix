@@ -18,13 +18,14 @@
 
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { asyncHandler } from '../utils/asyncHandler';
 import { glassService } from '../services/GlassService';
 
 const router = Router();
 
 // All routes require authentication
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/glasses - List User's Custom Glasses

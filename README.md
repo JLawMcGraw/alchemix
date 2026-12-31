@@ -8,7 +8,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 2,153
+**Version:** v1.37.0 | **Tests:** 2,158
 
 ## Features
 
@@ -24,7 +24,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 - **Onboarding** - 3-step first-time flow: welcome, quick-add bottles, preview makeable cocktails
 - **Mobile** - Bottom tab bar and full-screen recipes on phones
 - **Dark Mode** - Full theme support (light/dark/system) with persistence
-- **Export and Import** - Bottles, recipes, collections, favorites, notebook and chats in one file
+- **Export and Import** - Everything except bottle photos in one file
 - **Secure Auth** - HttpOnly JWT cookies, CSRF protection, email verification, password reset
 
 ## Tech Stack
@@ -125,11 +125,11 @@ npm run build                   # Frontend and backend build
 
 | Suite | Tests |
 |-------|-------|
-| Frontend | 584 |
-| Backend | 1,218 |
+| Frontend | 585 |
+| Backend | 1,222 |
 | Recipe Molecule | 337 |
 | Spirits | 14 |
-| **Total** | **2,153** |
+| **Total** | **2,158** |
 
 ```bash
 npm test                                          # Frontend

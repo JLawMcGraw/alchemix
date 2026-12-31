@@ -1085,6 +1085,24 @@ describe('Auth Routes', () => {
       expect(res.body.success).toBe(false);
     });
 
+    it('exports each chat with its own messages, and the taste notes', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue({ ...(await createMockUser()), taste_notes: 'No licorice' });
+      (queryAll as ReturnType<typeof vi.fn>).mockImplementation(async (sql: string) => {
+        if (sql.includes('FROM chats')) return [{ id: 1 }, { id: 2 }];
+        if (sql.includes('FROM chat_messages')) {
+          return [{ chat_id: 1, content: 'a' }, { chat_id: 2, content: 'b' }, { chat_id: 1, content: 'c' }];
+        }
+        return [];
+      });
+      const loginRes = await request(app)
+        .post('/auth/login')
+        .send({ email: 'test@example.com', password: 'SecurePassword123!' });
+      const { data } = (await request(app).get('/auth/export').set('Cookie', extractCookies(loginRes))).body;
+      expect(data.chats).toEqual([{ messages: [{ content: 'a' }, { content: 'c' }] }, { messages: [{ content: 'b' }] }]);
+      expect(data.tasteNotes).toBe('No licorice');
+      (queryAll as ReturnType<typeof vi.fn>).mockReset().mockResolvedValue([]);
+    });
+
     it('should return empty arrays for user with no data', async () => {
       const mockUser = await createMockUser();
       (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
@@ -1178,6 +1196,57 @@ describe('Auth Routes', () => {
       expect(queries()).toContain('DELETE FROM chats WHERE user_id = $1');
       const saved = query.mock.calls.filter(([sql]) => sql.includes('INSERT INTO chat_messages')).map(([, params]) => params);
       expect(saved).toEqual([[expect.any(Number), 9, 'user', 'Something with gin?', '[]', new Date('2026-12-20T20:00:00Z')]]);
+    });
+
+    it('restores links between things, and never points a bottle at a photo that is not the user\'s', async () => {
+      (queryOne as ReturnType<typeof vi.fn>).mockResolvedValue(await createMockUser());
+      let nextId = 100;
+      const query = vi.fn(async (sql: string) => ({
+        rows: sql.includes('SELECT image_path') ? [{ image_path: 'mine.jpg' }] : sql.includes('RETURNING id') ? [{ id: nextId++ }] : [],
+        rowCount: 1,
+      }));
+      (transaction as ReturnType<typeof vi.fn>).mockImplementation(async (fn) => { await fn({ query }); });
+      const loginRes = await request(app)
+        .post('/auth/login')
+        .send({ email: 'test@example.com', password: 'SecurePassword123!' });
+      const importFile = (overwrite: boolean) => request(app)
+        .post('/auth/import')
+        .set('Cookie', extractCookies(loginRes))
+        .set('x-csrf-token', extractCsrfToken(loginRes))
+        .send({
+          data: {
+            collections: [{ id: 1, name: 'Death & Co.' }],
+            recipes: [{ id: 2, collection_id: 1, name: 'Negroni', ingredients: ['gin'] }],
+            favorites: [{ recipe_id: 2, recipe_name: 'Negroni' }],
+            inventory: ['mine.jpg', 'mine.jpg', 'theirs.jpg'].map((image_path) => ({
+              name: 'Gin', category: 'spirit', image_path, stock_number: 0, tasting_notes: 'Pine', periodic_group: 'Base', periodic_period: 'nonsense',
+            })),
+            shoppingList: [{ name: 'Campari', checked: true }, { name: ' ' }],
+            customGlasses: [{ name: 'Tiki mug' }],
+            tasteNotes: 'No licorice',
+          },
+          options: { overwrite },
+        });
+      const inserted = (table: string) =>
+        query.mock.calls.filter(([sql]) => sql.includes(`INSERT INTO ${table}`)).map((call) => (call as unknown[])[1] as unknown[]);
+
+      const res = await importFile(true);
+      expect(res.body.imported.shoppingList).toBe(1);
+      const [recipe] = inserted('recipes');
+      expect(recipe.slice(1, 3)).toEqual([100, 'Negroni']);
+      const bottles = inserted('inventory_items');
+      expect(bottles.map((params) => params[17])).toEqual(['mine.jpg', null, null]);
+      expect(bottles[0][5]).toBe(0);
+      expect(bottles[0].slice(14, 17)).toEqual(['Pine', 'Base', null]);
+      expect(inserted('favorites')[0][2]).toBe(101);
+      expect(inserted('custom_glasses')[0][1]).toBe('Tiki mug');
+      expect(query.mock.calls.some(([sql]) => sql.includes('SET taste_notes = $2'))).toBe(true);
+
+      // Merging leaves the photo with the bottle that has it
+      query.mockClear();
+      await importFile(false);
+      expect(inserted('inventory_items').map((params) => params[17])).toEqual([null, null, null]);
+      expect(query.mock.calls.some(([sql]) => sql.includes('DELETE'))).toBe(false);
     });
 
     it('should reject without data', async () => {

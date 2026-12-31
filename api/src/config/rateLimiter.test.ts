@@ -2,6 +2,8 @@
  * Rate Limiter Configuration Tests
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import express from 'express';
+import request from 'supertest';
 import {
   apiLimiter,
   authLimiter,
@@ -22,6 +24,31 @@ describe('Rate Limiter Configuration', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe('limits per account', () => {
+    const app = express();
+    app.use((req, _res, next) => {
+      req.user = { userId: Number(req.headers['x-user']), email: 'test@example.com' };
+      next();
+    });
+    app.get('/api', apiLimiter, (_req, res) => { res.end(); });
+    app.post('/import', importLimiter, (_req, res) => { res.end(); });
+
+    it('counts each account separately, even on one network', async () => {
+      process.env.NODE_ENV = 'development';
+      const remaining = async (user: string) => (await request(app).get('/api').set('x-user', user)).headers['ratelimit-remaining'];
+      expect([await remaining('1'), await remaining('1'), await remaining('2')]).toEqual(['999', '998', '999']);
+    });
+
+    it('stops the 11th import in an hour, and says why', async () => {
+      process.env.NODE_ENV = 'development';
+      const importFile = () => request(app).post('/import').set('x-user', '1');
+      for (let i = 0; i < 10; i++) expect((await importFile()).status).toBe(200);
+      const res = await importFile();
+      expect(res.status).toBe(429);
+      expect(res.body.error).toContain('10 files an hour');
+    });
   });
 
   describe('Limiter exports', () => {

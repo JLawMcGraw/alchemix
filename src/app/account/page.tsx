@@ -51,6 +51,7 @@ export default function AccountPage() {
     collections: number;
     notebook: number;
     chats: number;
+    shoppingList: number;
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [overwriteData, setOverwriteData] = useState(false);
@@ -189,8 +190,11 @@ export default function AccountPage() {
         recipes: importData.recipes || [],
         favorites: importData.favorites || [],
         collections: importData.collections || [],
-        // Left out when the file has none, so that "overwrite" keeps the notebook and chats
+        // Left out when the file has none, so that "overwrite" keeps what the user has
         ...(importData.drinkLog && { drinkLog: importData.drinkLog }),
+        ...(importData.shoppingList && { shoppingList: importData.shoppingList }),
+        ...(importData.customGlasses && { customGlasses: importData.customGlasses }),
+        ...(typeof importData.tasteNotes === 'string' && { tasteNotes: importData.tasteNotes }),
         ...(importData.chats && { chats: importData.chats }),
         ...(importData.experiments && { experiments: importData.experiments }),
       };
@@ -691,6 +695,10 @@ export default function AccountPage() {
                 <div className={styles.importResultItem}>
                   <span>Chats:</span>
                   <span>{importResult.chats}</span>
+                </div>
+                <div className={styles.importResultItem}>
+                  <span>Shopping list:</span>
+                  <span>{importResult.shoppingList}</span>
                 </div>
               </div>
               <div className={styles.modalActions}>

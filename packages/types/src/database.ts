@@ -27,6 +27,7 @@ export interface UserRow {
   token_version: number;
   has_seeded_classics: boolean; // Onboarding flag
   password_changed_at: string | null; // Last password change timestamp
+  taste_notes: string | null; // What the bartender remembers
   created_at: string;
 }
 

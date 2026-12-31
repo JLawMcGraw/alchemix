@@ -11,12 +11,13 @@
 import { Router, Request, Response } from 'express';
 import { NotFoundError, ValidationError } from '../errors/AppError';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { notebookService } from '../services/NotebookService';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const router = Router();
 
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 router.get('/', asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.userId;

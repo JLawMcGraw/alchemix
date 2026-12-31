@@ -12,11 +12,11 @@ Last updated: 2026-12-31 (Session 38)
 **Blockers**: None
 
 **Test Coverage**:
-- Backend: 1218 tests (42 test files)
-- Frontend: 584 tests (29 test files)
+- Backend: 1222 tests (42 test files)
+- Frontend: 585 tests (29 test files)
 - Recipe-Molecule: 337 tests
 - Spirits: 14 tests
-- **Total: 2153 tests**
+- **Total: 2158 tests**
 
 **Redesign Progress**:
 - Phase 1-4 (Batch A - Foundation): **Complete**
@@ -43,21 +43,21 @@ Last updated: 2026-12-31 (Session 38)
 - Make It: a step-by-step view with scaled amounts and which of your bottles suits each ingredient.
 - Notebook: drinks made with ratings, notes and bottles, and side-by-side tastings. The bartender reads it.
 - Previous chats with the bartender: open, continue or delete them. New Chat no longer deletes anything.
-- The notebook and chats are in the data export and import.
+- The notebook, chats, shopping list, custom glasses and taste notes are in the data export and import.
+- Rate limits per account: 1000 requests in 15 minutes and 10 imports an hour.
 
 ### Changed
 - Molecules label wine and liqueurs, and draw every ingredient in the collection.
 - The molecule sits beside the recipe on wide screens.
 
 ### Fixed
+- Importing an export file puts recipes back in their collections, and keeps favorites, tasting notes and
+  periodic tags. It no longer fails when a collection with the same name exists.
 - Imported ingredients that wrap onto a second line stay together.
 - In dark mode, the user's own chat messages and the Send label were unreadable.
 
 ### Known gaps
-- Importing an export file doesn't put recipes back in their collections.
-- The export leaves out the shopping list, taste notes, custom glasses and bottle photos.
-- General API requests and imports have no rate limit.
-- `d3-force` is installed but nothing uses it.
+- The export leaves out bottle photos. Importing with "overwrite" keeps the photos of bottles already in the account.
 
 ---
 

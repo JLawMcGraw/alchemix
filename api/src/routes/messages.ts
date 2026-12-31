@@ -15,6 +15,7 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { userRateLimit } from '../middleware/userRateLimit';
 import { BartenderError, bartenderService, type LabelImageType } from '../services/bartender/BartenderService';
 import { deleteChat, getChat, getTasteNotes, listChats, setTasteNotes } from '../services/bartender/chatHistory';
@@ -47,7 +48,7 @@ function sendBartenderError(res: Response, error: unknown): void {
   res.status(error.status).json({ success: false, error: error.message });
 }
 
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 router.post('/stream', userRateLimit(30, 60), asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user!.userId;

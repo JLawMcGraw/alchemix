@@ -489,35 +489,14 @@ app.use(healthRoutes);
  *
  * Security Layers (Defense in Depth):
  *
- * 1. IP-Based Rate Limiting (First Line of Defense):
- *    - /auth/* routes: 5 attempts per IP per 15 min (prevent brute-force)
- *    - /api/* routes: 100 requests per IP per 15 min (prevent API abuse)
- *    - Protects unauthenticated endpoints
- *    - Stops network-level DoS attacks
+ * 1. Rate limits on /auth/* routes, before signing in (prevents brute-force)
  *
- * 2. Authentication (Identity Verification):
- *    - All /api/* routes require valid JWT token
- *    - Implemented in individual route files via authMiddleware
- *    - Rejects requests without valid authentication
+ * 2. Authentication: each router uses authMiddleware, which rejects requests
+ *    without a valid JWT
  *
- * 3. User-Based Rate Limiting (SECURITY FIX #14 - Second Line of Defense):
- *    - /api/* routes: 100 requests per user per 15 min
- *    - Tracks limits by userId (from JWT)
- *    - Prevents abuse by individual accounts
- *    - Fair usage enforcement (shared IPs don't interfere)
- *    - More precise than IP-based limiting
- *
- * Why Both IP and User Rate Limiting?
- * - IP limiting: Stops attacks before authentication (no JWT needed)
- * - User limiting: Prevents authenticated users from abusing API
- * - Multiple users on same IP get independent rate limits
- * - Defense in depth: If one layer fails, other protects
- *
- * Example Scenario:
- * - Office with 100 employees sharing same IP
- * - IP limit: 100 requests/15 min total (all employees)
- * - User limit: 100 requests/15 min per employee
- * - Result: Each employee can make 100 requests independently
+ * 3. Rate limits per account on /api/* routes, right after authMiddleware:
+ *    1000 requests per 15 min, with lower limits on imports, bulk deletes,
+ *    emails and AI requests
  */
 
 // Authentication routes (login, signup, logout)

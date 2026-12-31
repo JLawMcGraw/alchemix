@@ -36,7 +36,7 @@ import { shoppingListService } from '../services/ShoppingListService';
 import { recipeService } from '../services/RecipeService';
 import { emailService } from '../services/email';
 import { getRecipeShareEmailContent } from '../services/email/templates';
-import { recipeEmailLimiter } from '../config/rateLimiter';
+import { apiLimiter, importLimiter, recipeEmailLimiter } from '../config/rateLimiter';
 import { logger } from '../utils/logger';
 import { queryOne } from '../database/db';
 
@@ -97,7 +97,7 @@ router.get('/classics', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 // ============ Protected Routes (Auth Required) ============
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/recipes - List User's Recipes with Pagination and Search
@@ -213,7 +213,7 @@ router.post('/', asyncHandler(async (req: Request, res: Response) => {
 /**
  * POST /api/recipes/import - CSV Import
  */
-router.post('/import', upload.single('file'), asyncHandler(async (req: Request, res: Response) => {
+router.post('/import', importLimiter, upload.single('file'), asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
 
   if (!userId) {

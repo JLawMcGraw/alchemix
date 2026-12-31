@@ -20,6 +20,7 @@
 
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { asyncHandler } from '../utils/asyncHandler';
 import { shoppingListService } from '../services/ShoppingListService';
 import { validateNumber } from '../utils/inputValidator';
@@ -32,7 +33,7 @@ const router = Router();
  * All shopping list routes require valid JWT token.
  * Ensures users only get recommendations based on their own data.
  */
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/shopping-list/smart - Smart Shopping List Recommendations

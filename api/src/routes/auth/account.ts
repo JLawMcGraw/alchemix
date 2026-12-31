@@ -11,12 +11,18 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { queryOne, queryAll, execute, transaction } from '../../database/db';
 import { authMiddleware } from '../../middleware/auth';
+import { importLimiter } from '../../config/rateLimiter';
+import { MAX_TASTE_NOTES_LENGTH } from '../../services/bartender/chatHistory';
 import { UserRow } from '../../types';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { getClearCookieOptions } from './utils';
 import { logger } from '../../utils/logger';
 
 const router = Router();
+
+// The values the database accepts
+const PERIODIC_GROUPS = ['Base', 'Bridge', 'Modifier', 'Sweetener', 'Reagent', 'Catalyst'];
+const PERIODIC_PERIODS = ['Agave', 'Cane', 'Grain', 'Grape', 'Fruit', 'Botanic'];
 
 /**
  * GET /auth/me - Get Current User Info
@@ -176,7 +182,7 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
 
   // Get user info (without sensitive fields)
   const user = await queryOne<UserRow>(
-    'SELECT id, email, created_at, is_verified FROM users WHERE id = $1',
+    'SELECT id, email, created_at, is_verified, taste_notes FROM users WHERE id = $1',
     [userId]
   );
 
@@ -188,20 +194,26 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
   }
 
   // Get all user data
-  const inventory = await queryAll('SELECT * FROM inventory_items WHERE user_id = $1', [userId]);
-  const recipes = await queryAll('SELECT * FROM recipes WHERE user_id = $1', [userId]);
-  const favorites = await queryAll('SELECT * FROM favorites WHERE user_id = $1', [userId]);
-  const collections = await queryAll('SELECT * FROM collections WHERE user_id = $1', [userId]);
+  const inventory = await queryAll('SELECT * FROM inventory_items WHERE user_id = $1 ORDER BY id', [userId]);
+  const recipes = await queryAll('SELECT * FROM recipes WHERE user_id = $1 ORDER BY id', [userId]);
+  const favorites = await queryAll('SELECT * FROM favorites WHERE user_id = $1 ORDER BY id', [userId]);
+  const collections = await queryAll('SELECT * FROM collections WHERE user_id = $1 ORDER BY id', [userId]);
   const drinkLog = await queryAll('SELECT * FROM drink_log WHERE user_id = $1 ORDER BY made_at, id', [userId]);
   const experiments = await queryAll('SELECT * FROM experiments WHERE user_id = $1 ORDER BY created_at, id', [userId]);
-  const chats = await queryAll(
-    `SELECT created_at, updated_at, (
-       SELECT COALESCE(json_agg(json_build_object('role', role, 'content', content, 'actions', actions, 'created_at', created_at) ORDER BY id), '[]')
-       FROM chat_messages WHERE chat_id = chats.id
-     ) AS messages
-     FROM chats WHERE user_id = $1 ORDER BY created_at, id`,
+  const chats = await queryAll<{ id: number; created_at: Date; updated_at: Date }>(
+    'SELECT id, created_at, updated_at FROM chats WHERE user_id = $1 ORDER BY created_at, id',
     [userId]
   );
+  const chatMessages = await queryAll<{ chat_id: number }>(
+    'SELECT chat_id, role, content, actions, created_at FROM chat_messages WHERE user_id = $1 ORDER BY id',
+    [userId]
+  );
+  const messagesByChat = new Map<number, object[]>();
+  for (const { chat_id, ...message } of chatMessages) {
+    messagesByChat.set(chat_id, [...(messagesByChat.get(chat_id) ?? []), message]);
+  }
+  const shoppingList = await queryAll('SELECT name, checked, created_at FROM shopping_list_items WHERE user_id = $1 ORDER BY id', [userId]);
+  const customGlasses = await queryAll('SELECT name, created_at FROM custom_glasses WHERE user_id = $1 ORDER BY id', [userId]);
 
   const exportData = {
     user: {
@@ -216,7 +228,10 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
     collections,
     drinkLog,
     experiments,
-    chats,
+    chats: chats.map(({ id, ...chat }) => ({ ...chat, messages: messagesByChat.get(id) ?? [] })),
+    shoppingList,
+    customGlasses,
+    tasteNotes: user.taste_notes ?? '',
     exportedAt: new Date().toISOString()
   };
 
@@ -240,7 +255,10 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
  *     "collections": [...],
  *     "drinkLog": [...],
  *     "experiments": [...],
- *     "chats": [...]
+ *     "chats": [...],
+ *     "shoppingList": [...],
+ *     "customGlasses": [...],
+ *     "tasteNotes": "..."
  *   },
  *   "options": {
  *     "overwrite": false  // If true, clears existing data before import
@@ -252,7 +270,7 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
  * - Only imports data for the authenticated user
  * - Validates data structure before import
  */
-router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Response) => {
+router.post('/import', authMiddleware, importLimiter, asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
   const { data, options } = req.body;
 
@@ -277,21 +295,33 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
     favorites: 0,
     collections: 0,
     notebook: 0,
-    chats: 0
+    chats: 0,
+    shoppingList: 0
   };
-  /** Ids in the file to ids here, so that notebook entries still open their recipe */
+  /** Ids in the file to ids here, so that favorites and notebook entries still open their recipe */
   const recipeIds = new Map<unknown, number>();
+  const collectionIds = new Map<unknown, number>();
+  /** Photos of the bottles being replaced. The file can only point to these, never to someone else's. */
+  const ownPhotos = new Set<unknown>();
 
   try {
     // Use transaction for atomicity
     await transaction(async (client) => {
       // If overwrite, clear existing data first
       if (overwrite) {
+        const { rows: photos } = await client.query(
+          'SELECT image_path FROM inventory_items WHERE user_id = $1 AND image_path IS NOT NULL',
+          [userId]
+        );
+        photos?.forEach(({ image_path }) => ownPhotos.add(image_path));
         await client.query('DELETE FROM favorites WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM recipes WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM collections WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM inventory_items WHERE user_id = $1', [userId]);
-        // Files from before the notebook and chats were kept don't replace them
+        // Files from before these were exported don't replace them
+        if (Array.isArray(data.shoppingList)) await client.query('DELETE FROM shopping_list_items WHERE user_id = $1', [userId]);
+        if (Array.isArray(data.customGlasses)) await client.query('DELETE FROM custom_glasses WHERE user_id = $1', [userId]);
+        if (typeof data.tasteNotes === 'string') await client.query('UPDATE users SET taste_notes = NULL WHERE id = $1', [userId]);
         if (Array.isArray(data.drinkLog)) await client.query('DELETE FROM drink_log WHERE user_id = $1', [userId]);
         if (Array.isArray(data.chats)) await client.query('DELETE FROM chats WHERE user_id = $1', [userId]);
         if (Array.isArray(data.experiments)) await client.query('DELETE FROM experiments WHERE user_id = $1', [userId]);
@@ -301,10 +331,15 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
       if (Array.isArray(data.collections)) {
         for (const collection of data.collections) {
           if (collection.name) {
-            await client.query(
-              'INSERT INTO collections (user_id, name, description) VALUES ($1, $2, $3)',
-              [userId, collection.name, collection.description || null]
+            // A collection that already has this name takes in the file's recipes
+            const { rows } = await client.query(
+              `INSERT INTO collections (user_id, name, description, created_at)
+               VALUES ($1, $2, $3, COALESCE($4::timestamp, NOW()))
+               ON CONFLICT (user_id, name) DO UPDATE SET name = EXCLUDED.name
+               RETURNING id`,
+              [userId, collection.name, collection.description || null, readDate(collection.created_at)]
             );
+            if (collection.id && rows?.[0]) collectionIds.set(collection.id, rows[0].id);
             imported.collections++;
           }
         }
@@ -318,15 +353,17 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
               INSERT INTO inventory_items (
                 user_id, name, category, type, abv, stock_number,
                 spirit_classification, distillation_method, distillery_location,
-                age_statement, additional_notes, profile_nose, palate, finish
-              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                age_statement, additional_notes, profile_nose, palate, finish,
+                tasting_notes, periodic_group, periodic_period, image_path, created_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+                COALESCE($19::timestamp, NOW()))
             `, [
               userId,
               item.name,
               item.category,
               item.type || null,
               item.abv || null,
-              item.stock_number || null,
+              item.stock_number ?? null,
               item.spirit_classification || null,
               item.distillation_method || null,
               item.distillery_location || null,
@@ -334,7 +371,13 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
               item.additional_notes || null,
               item.profile_nose || null,
               item.palate || null,
-              item.finish || null
+              item.finish || null,
+              item.tasting_notes || null,
+              PERIODIC_GROUPS.includes(item.periodic_group) ? item.periodic_group : null,
+              PERIODIC_PERIODS.includes(item.periodic_period) ? item.periodic_period : null,
+              // delete() is true once, so two bottles never share a photo
+              ownPhotos.delete(item.image_path) ? item.image_path : null,
+              readDate(item.created_at)
             ]);
             imported.inventory++;
           }
@@ -349,18 +392,23 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
               ? recipe.ingredients
               : JSON.stringify(recipe.ingredients);
             const { rows } = await client.query(`
-              INSERT INTO recipes (user_id, name, ingredients, instructions, glass, category, times_made, last_made_at)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+              INSERT INTO recipes (
+                user_id, collection_id, name, ingredients, instructions, glass, category,
+                times_made, last_made_at, last_recommended_at, created_at
+              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::timestamp, NOW()))
               RETURNING id
             `, [
               userId,
+              collectionIds.get(recipe.collection_id) ?? null,
               recipe.name,
               ingredients,
               recipe.instructions || null,
               recipe.glass || null,
               recipe.category || null,
               Number.isInteger(recipe.times_made) && recipe.times_made > 0 ? recipe.times_made : 0,
-              readDate(recipe.last_made_at)
+              readDate(recipe.last_made_at),
+              readDate(recipe.last_recommended_at),
+              readDate(recipe.created_at)
             ]);
             if (recipe.id && rows?.[0]) recipeIds.set(recipe.id, rows[0].id);
             imported.recipes++;
@@ -374,8 +422,10 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
           const recipeName = favorite.recipe_name || favorite.name;
           if (recipeName) {
             await client.query(
-              'INSERT INTO favorites (user_id, recipe_name) VALUES ($1, $2)',
-              [userId, recipeName]
+              `INSERT INTO favorites (user_id, recipe_name, recipe_id, created_at)
+               VALUES ($1, $2, $3, COALESCE($4::timestamp, NOW()))
+               ON CONFLICT DO NOTHING`,
+              [userId, recipeName, recipeIds.get(favorite.recipe_id) ?? null, readDate(favorite.created_at)]
             );
             imported.favorites++;
           }
@@ -455,6 +505,43 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
           }
           imported.chats++;
         }
+      }
+
+      // Import the shopping list, without repeating what's already on it
+      if (Array.isArray(data.shoppingList)) {
+        for (const item of data.shoppingList) {
+          if (typeof item?.name === 'string' && item.name.trim()) {
+            const { rowCount } = await client.query(
+              `INSERT INTO shopping_list_items (user_id, name, checked, created_at)
+               SELECT $1::int, $2::text, $3::boolean, COALESCE($4::timestamp, NOW())
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM shopping_list_items WHERE user_id = $1::int AND LOWER(name) = LOWER($2::text)
+               )`,
+              [userId, item.name.trim(), item.checked === true, readDate(item.created_at)]
+            );
+            imported.shoppingList += rowCount ?? 0;
+          }
+        }
+      }
+
+      if (Array.isArray(data.customGlasses)) {
+        for (const glass of data.customGlasses) {
+          if (typeof glass?.name === 'string' && glass.name.trim()) {
+            await client.query(
+              `INSERT INTO custom_glasses (user_id, name, created_at) VALUES ($1, $2, COALESCE($3::timestamp, NOW()))
+               ON CONFLICT DO NOTHING`,
+              [userId, glass.name.trim(), readDate(glass.created_at)]
+            );
+          }
+        }
+      }
+
+      // Taste notes the user already has are kept, unless they chose to overwrite
+      if (typeof data.tasteNotes === 'string' && data.tasteNotes.trim()) {
+        await client.query(
+          "UPDATE users SET taste_notes = $2 WHERE id = $1 AND COALESCE(taste_notes, '') = ''",
+          [userId, data.tasteNotes.trim().slice(0, MAX_TASTE_NOTES_LENGTH)]
+        );
       }
     });
 

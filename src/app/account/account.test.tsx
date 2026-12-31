@@ -334,6 +334,23 @@ describe('Account Page', () => {
     });
   });
 
+  it('sends everything in the file, and nothing it does not have', async () => {
+    const choose = async (contents: object) => {
+      await userEvent.click(screen.getByText('Import data'));
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+      const file = new File([''], 'export.json', { type: 'application/json' });
+      file.text = async () => JSON.stringify(contents);
+      fireEvent.change(input, { target: { files: [file] } });
+      await userEvent.click(await screen.findByText('Done'));
+    };
+    render(<AccountPage />);
+    const extras = { shoppingList: [{ name: 'Campari' }], customGlasses: [{ name: 'Tiki mug' }], tasteNotes: '' };
+    await choose({ recipes: [], ...extras });
+    expect(mockImportData.mock.calls[0][0]).toMatchObject(extras);
+    await choose({ recipes: [] });
+    expect(Object.keys(mockImportData.mock.calls[1][0])).toEqual(['inventory', 'recipes', 'favorites', 'collections']);
+  });
+
   describe('Logout', () => {
     it('should call logout and redirect when Log out is clicked', async () => {
       render(<AccountPage />);

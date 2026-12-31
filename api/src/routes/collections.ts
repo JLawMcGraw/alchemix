@@ -19,6 +19,7 @@
 
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { asyncHandler } from '../utils/asyncHandler';
 import { collectionService } from '../services/CollectionService';
 import { validateNumber } from '../utils/inputValidator';
@@ -26,7 +27,7 @@ import { validateNumber } from '../utils/inputValidator';
 const router = Router();
 
 // All routes require authentication
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/collections - List User's Collections

@@ -19,6 +19,7 @@
 
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { asyncHandler } from '../utils/asyncHandler';
 import { validateNumber } from '../utils/inputValidator';
 import ClassificationService from '../services/ClassificationService';
@@ -27,7 +28,8 @@ import type { MixologyGroup, MixologyPeriod } from '../types/periodicTable';
 const router = Router();
 
 // All routes require authentication
-router.use(authMiddleware);
+// Every /api/inventory-items request passes through here first, so inventoryItems.ts doesn't count it again
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/inventory-items/classifications

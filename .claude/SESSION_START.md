@@ -6,7 +6,7 @@
 |-------|-------|
 | Version | v1.37.0 |
 | Branch | `main` |
-| Tests | 2153 total (1218 backend, 584 frontend, 337 recipe-molecule, 14 spirits) |
+| Tests | 2158 total (1222 backend, 585 frontend, 337 recipe-molecule, 14 spirits) |
 | Last Updated | December 31, 2026 |
 
 ---

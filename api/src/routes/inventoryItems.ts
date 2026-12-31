@@ -29,6 +29,7 @@ import path from 'path';
 import fs from 'fs';
 import { parse } from 'csv-parse/sync';
 import { authMiddleware } from '../middleware/auth';
+import { importLimiter } from '../config/rateLimiter';
 import { validateNumber } from '../utils/inputValidator';
 import { asyncHandler } from '../utils/asyncHandler';
 import { inventoryService, VALID_CATEGORIES } from '../services/InventoryService';
@@ -547,7 +548,7 @@ router.post('/backfill-categories', asyncHandler(async (req: Request, res: Respo
 /**
  * POST /api/inventory-items/import - CSV Import
  */
-router.post('/import', upload.single('file'), asyncHandler(async (req: Request, res: Response) => {
+router.post('/import', importLimiter, upload.single('file'), asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
 
   if (!userId) {

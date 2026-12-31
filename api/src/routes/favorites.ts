@@ -18,6 +18,7 @@
 
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../middleware/auth';
+import { apiLimiter } from '../config/rateLimiter';
 import { asyncHandler } from '../utils/asyncHandler';
 import { favoriteService } from '../services/FavoriteService';
 import { validateNumber } from '../utils/inputValidator';
@@ -25,7 +26,7 @@ import { validateNumber } from '../utils/inputValidator';
 const router = Router();
 
 // All routes require authentication
-router.use(authMiddleware);
+router.use(authMiddleware, apiLimiter);
 
 /**
  * GET /api/favorites - List User's Favorite Recipes
