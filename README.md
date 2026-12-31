@@ -8,7 +8,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 
 ![AlcheMix Login](public/login%20screenshot.png)
 
-**Version:** v1.37.0 | **Tests:** 2,158
+**Version:** v1.37.0
 
 ## Features
 
@@ -123,14 +123,6 @@ npm run build                   # Frontend and backend build
 
 ## Testing
 
-| Suite | Tests |
-|-------|-------|
-| Frontend | 585 |
-| Backend | 1,222 |
-| Recipe Molecule | 337 |
-| Spirits | 14 |
-| **Total** | **2,158** |
-
 ```bash
 npm test                                          # Frontend
 cd api && npm test                                # Backend
@@ -169,7 +161,7 @@ For more details, see `Documentation/DEV_NOTES.md` or [open an issue](https://gi
 - [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md) - System architecture, dependency maps, security
 - [`Documentation/PERIODIC_TABLE.md`](Documentation/PERIODIC_TABLE.md) - Elements, groups and periods
 - [`Documentation/MOLECULE_VISUALIZATION.md`](Documentation/MOLECULE_VISUALIZATION.md) - How recipe molecules are drawn
-- [`Documentation/PROJECT_PROGRESS.md`](Documentation/PROJECT_PROGRESS.md) - Development session history
+- [`Documentation/PROJECT_PROGRESS.md`](Documentation/PROJECT_PROGRESS.md) - Current status, known gaps and what's next
 - [`Documentation/DEV_NOTES.md`](Documentation/DEV_NOTES.md) - Technical decisions and gotchas
 - [`alchemix-design-system.md`](alchemix-design-system.md) - Full design specification (colors, typography, components)
 
