@@ -49,6 +49,28 @@ describe('matching rum', () => {
     }
   });
 
+  describe('Coconut Cartel, an aged rum that only sounds flavored', () => {
+    const cartel = bottle('Coconut Cartel Special Dark Rum', 'Rum', '40', 'Guatemala');
+    const isMissing = (ingredient: string): boolean =>
+      shoppingListService.findMissingIngredients([ingredient], [cartel]).length > 0;
+
+    it.each(['2 ounces blended aged rum', '1 oz dark rum', '2 oz rum', '2 oz Coconut Cartel rum'])('makes %s', (ingredient) => {
+      expect(isMissing(ingredient)).toBe(false);
+      expect(shoppingListService.matchBottles([ingredient], [cartel, BAR.mango])[0].bottles.map(({ name }) => name)).toEqual([cartel.name]);
+    });
+
+    it.each(['1 ounce coconut rum', '2 ounces coconut water', '1 coconut', '1 ounce coconut cream', '2 oz white rum', '1 oz dark Jamaican rum'])(
+      'does not stand in for %s',
+      (ingredient) => expect(isMissing(ingredient)).toBe(true)
+    );
+
+    it('leaves real coconut rum flavored', () => {
+      const malibu = bottle('Malibu Coconut Rum', 'Rum', '40');
+      expect(shoppingListService.findMissingIngredients(['1 ounce coconut rum'], [malibu])).toEqual([]);
+      expect(shoppingListService.findMissingIngredients(['2 ounces blended aged rum'], [malibu])).toHaveLength(1);
+    });
+  });
+
   it('marks a stand-in as one', () => {
     const [{ bottles }] = shoppingListService.matchBottles(['1½ ounces 151-proof Demerara rum'], ALL);
     expect(bottles).toEqual([

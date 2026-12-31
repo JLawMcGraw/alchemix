@@ -25,6 +25,8 @@ interface RumProfile {
   color: RumColor | null;
   /** Aged, then filtered clear or sold as light: "Light Rum Aged 5 Years" */
   isAgedWhite: boolean;
+  /** Labeled dark, but an aged rum that also suits recipes asking for one */
+  isAgedDark: boolean;
   origin: string | null;
   isAgricole: boolean;
   /** 151 is a style of its own, well above other overproof rums */
@@ -77,6 +79,7 @@ const KNOWN_RUMS: [RegExp, Partial<RumProfile>][] = [
     { color: 'aged' },
   ],
   [/\bpusser'?s\b/, { color: 'dark' }],
+  [/\bcartel\b/, { color: 'dark', isAgedDark: true }],
   [/\bbacardi\b/, { color: 'white' }],
   [/\b(neisson|clement|damoiseau|la favorite|rhum j\.?m|saint james|depaz|trois rivieres|duquesne)\b/, { isAgricole: true }],
 ];
@@ -106,8 +109,16 @@ const NOT_RUM =
 const FLAVORS =
   /\b(vanilla|chocolate|coconut|mango|\w*berry|cherry|pineapple|banana|apple|pear|peach|apricot|citrus|lemon(?! hart)|lime|orange|coffee|ginger|honey|tropical|passion ?fruit|guava)\b/;
 
+/** Brands named after a flavor their bottles don't have, with what to read instead */
+const FLAVOR_NAMED_BRANDS: [RegExp, string][] = [[/\bcoconut cartel\b/g, 'cartel']];
+
+/** Lowercase text without flavor words that are only part of a brand's name */
+export function hideFlavorBrands(text: string): string {
+  return FLAVOR_NAMED_BRANDS.reduce((result, [pattern, name]) => result.replace(pattern, name), text);
+}
+
 function normalize(text: string): string {
-  return text
+  const plain = text
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -116,6 +127,7 @@ function normalize(text: string): string {
     .replace(/\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+  return hideFlavorBrands(plain);
 }
 
 /** White rums that carry an age or "añejo" in the name */
@@ -146,6 +158,7 @@ function readProfile(text: string): RumProfile {
   return {
     color: color ?? known.color ?? null,
     isAgedWhite: color === 'white' && (AGED_WHITE.test(text) || /\baged|\d+[- ]?(years?|yrs?)\b/.test(text)),
+    isAgedDark: known.isAgedDark === true,
     origin,
     isAgricole: /\bagricole\b/.test(text) || known.isAgricole === true || origin === 'martinique' || origin === 'guadeloupe',
     strength: /\b151\b/.test(text) ? '151' : /\b(overproof|high-strength|navy[- ]strength)\b/.test(text) ? 'overproof' : known.strength ?? 'normal',
@@ -212,6 +225,7 @@ function rateColor(call: RumProfile, bottle: RumProfile): number {
       if (bottle.color === 'aged') return 3;
       if (bottle.color === 'lightly aged') return 2;
       if (bottle.color === 'white') return bottle.isAgedWhite ? 1 : 0;
+      if (bottle.isAgedDark) return 2.5;
       return bottle.color === 'dark' && isSameDistinctOrigin ? 1.5 : 0;
     case 'dark':
       if (bottle.color === 'dark') return 3;

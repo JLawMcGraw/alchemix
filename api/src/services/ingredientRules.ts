@@ -2,6 +2,7 @@
  * Bar-knowledge rules used by ShoppingListService when matching a recipe
  * ingredient to a bottle. All inputs are lowercase with accents removed.
  */
+import { hideFlavorBrands } from './rumRules';
 
 const CITRUS = 'lime|lemon|orange|grapefruit';
 
@@ -72,8 +73,9 @@ export function stripHerbForm(ingredient: string): string {
 
 /** Bottle fields as they should be compared against one specific ingredient. */
 export function resolveBottleFields(fields: string[], ingredient: string): string[] {
-  let resolved = fields;
-  const text = fields.join(' ');
+  // A recipe that names the brand still has to find it
+  let resolved = hideFlavorBrands(ingredient) === ingredient ? fields.map(hideFlavorBrands) : fields;
+  const text = resolved.join(' ');
 
   // Strawberry vodka isn't a strawberry
   if (FLAVORED_BOTTLE.test(text) && BARE_FLAVOR.test(ingredient)) return [];
