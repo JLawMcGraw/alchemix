@@ -11,6 +11,7 @@ import type {
   ShoppingListStats,
   ShoppingListItem,
   CraftableRecipe,
+  DrinkReadiness,
   NearMissRecipe,
   NeedFewRecipe,
   MajorGapsRecipe
@@ -39,11 +40,15 @@ export interface ChatSlice {
   shoppingListStats: ShoppingListStats | null;
   shoppingListItems: ShoppingListItem[];
   craftableRecipes: CraftableRecipe[];
+  /** How close each drink is, and what it still needs */
+  readiness: DrinkReadiness[];
   nearMissRecipes: NearMissRecipe[];
   needFewRecipes: NeedFewRecipe[];
   majorGapsRecipes: MajorGapsRecipe[];
   dashboardInsight: string;
   isLoadingShoppingList: boolean;
+  /** The last request failed, so what's shown may be old or missing */
+  hasShoppingListError: boolean;
   isDashboardInsightLoading: boolean;
 
   // Actions
@@ -74,8 +79,10 @@ export const createChatSlice: StateCreator<
   streamingActions: [],
   shoppingListSuggestions: [],
   shoppingListStats: null,
+  hasShoppingListError: false,
   shoppingListItems: [],
   craftableRecipes: [],
+  readiness: [],
   nearMissRecipes: [],
   needFewRecipes: [],
   majorGapsRecipes: [],
@@ -136,13 +143,15 @@ export const createChatSlice: StateCreator<
         shoppingListSuggestions: response.data,
         shoppingListStats: response.stats,
         craftableRecipes: response.craftableRecipes,
+        readiness: response.readiness ?? [],
         nearMissRecipes: response.nearMissRecipes,
         needFewRecipes: response.needFewRecipes || [],
         majorGapsRecipes: response.majorGapsRecipes || [],
         isLoadingShoppingList: false,
+        hasShoppingListError: false,
       });
     } catch (error) {
-      set({ isLoadingShoppingList: false });
+      set({ isLoadingShoppingList: false, hasShoppingListError: true });
       throw new Error(getErrorMessage(error, 'Failed to fetch shopping list'));
     }
   },

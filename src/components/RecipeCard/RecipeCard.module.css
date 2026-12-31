@@ -21,6 +21,7 @@
 
 /* Thumbnail Area */
 .thumbnail {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,6 +29,13 @@
   border-bottom: 1px solid var(--color-border-default, #E0E8F3);
   height: 160px;
   overflow: hidden;
+}
+
+.glass {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--fg-secondary);
 }
 
 /* Content Area */
@@ -196,8 +204,15 @@
 }
 
 .missingText {
+  display: block;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-secondary, #64748B);
+}
+
+/* A bottle is a purchase. Groceries and syrups are not worth alarming anyone. */
+.missingBottle {
   color: var(--status-critical, #EF4444);
 }
 

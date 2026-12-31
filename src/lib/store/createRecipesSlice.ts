@@ -5,7 +5,7 @@
 
 import { StateCreator } from 'zustand';
 import type { Recipe, Collection, Favorite } from '@/types';
-import { recipeApi, collectionsApi, favoritesApi, glassesApi, type CustomGlass } from '../api';
+import { recipeApi, collectionsApi, favoritesApi, glassesApi, type CustomGlass, type MadeDetails } from '../api';
 import { AxiosError } from 'axios';
 
 /** Extract error message from Axios or standard Error */
@@ -31,7 +31,7 @@ export interface RecipesSlice {
   fetchRecipes: (page?: number, limit?: number) => Promise<Recipe[]>;
   addRecipe: (recipe: Recipe) => Promise<void>;
   updateRecipe: (id: number, recipe: Partial<Recipe>) => Promise<void>;
-  markRecipeMade: (id: number, made: boolean) => Promise<number>;
+  markRecipeMade: (id: number, made: boolean, details?: MadeDetails) => Promise<number>;
   deleteRecipe: (id: number) => Promise<void>;
   bulkDeleteRecipes: (ids: number[]) => Promise<number>;
 
@@ -69,7 +69,7 @@ export const createRecipesSlice: StateCreator<
   isLoadingRecipes: false,
 
   // Recipe Actions
-  fetchRecipes: async (page: number = 1, limit: number = 50) => {
+  fetchRecipes: async (page: number = 1, limit: number = 100) => {
     // Deduplicate concurrent requests for full recipe list
     if (page === 1 && fetchRecipesPromise) {
       return fetchRecipesPromise;
@@ -80,25 +80,15 @@ export const createRecipesSlice: StateCreator<
       try {
         // When requesting the default page, fetch the entire collection to keep UI in sync
         if (page === 1) {
-          const aggregated: Recipe[] = [];
-          let currentPage = page;
-          let hasMore = true;
-
-          while (hasMore) {
-            const { recipes: pageRecipes, pagination } = await recipeApi.getAll(currentPage, limit);
-            if (Array.isArray(pageRecipes)) {
-              aggregated.push(...pageRecipes);
-            }
-
-            const shouldContinue =
-              Boolean(pagination?.hasNextPage) &&
-              Boolean(pageRecipes?.length);
-
-            if (shouldContinue) {
-              currentPage += 1;
-            } else {
-              hasMore = false;
-            }
+          const first = await recipeApi.getAll(1, limit);
+          const aggregated: Recipe[] = Array.isArray(first.recipes) ? [...first.recipes] : [];
+          // The first page says how many there are, so the rest can load together
+          const pageCount = first.pagination?.hasNextPage ? first.pagination.totalPages : 1;
+          const rest = await Promise.all(
+            Array.from({ length: pageCount - 1 }, (_, index) => recipeApi.getAll(index + 2, limit))
+          );
+          for (const { recipes: pageRecipes } of rest) {
+            if (Array.isArray(pageRecipes)) aggregated.push(...pageRecipes);
           }
 
           set({ recipes: aggregated, isLoadingRecipes: false });
@@ -149,9 +139,9 @@ export const createRecipesSlice: StateCreator<
     }
   },
 
-  markRecipeMade: async (id, made) => {
+  markRecipeMade: async (id, made, details) => {
     try {
-      const result = made ? await recipeApi.markMade(id) : await recipeApi.unmarkMade(id);
+      const result = made ? await recipeApi.markMade(id, details) : await recipeApi.unmarkMade(id);
       set((state) => ({
         recipes: state.recipes.map((r) =>
           r.id === id ? { ...r, times_made: result.times_made, last_made_at: result.last_made_at } : r

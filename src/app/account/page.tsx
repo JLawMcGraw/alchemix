@@ -49,6 +49,7 @@ export default function AccountPage() {
     recipes: number;
     favorites: number;
     collections: number;
+    notebook: number;
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [overwriteData, setOverwriteData] = useState(false);
@@ -187,6 +188,9 @@ export default function AccountPage() {
         recipes: importData.recipes || [],
         favorites: importData.favorites || [],
         collections: importData.collections || [],
+        // Left out when the file has none, so that "overwrite" keeps the notebook
+        ...(importData.drinkLog && { drinkLog: importData.drinkLog }),
+        ...(importData.experiments && { experiments: importData.experiments }),
       };
 
       const result = await authApi.importData(dataToImport, { overwrite: overwriteData });
@@ -677,6 +681,10 @@ export default function AccountPage() {
                 <div className={styles.importResultItem}>
                   <span>Collections:</span>
                   <span>{importResult.collections}</span>
+                </div>
+                <div className={styles.importResultItem}>
+                  <span>Notebook entries:</span>
+                  <span>{importResult.notebook}</span>
                 </div>
               </div>
               <div className={styles.modalActions}>

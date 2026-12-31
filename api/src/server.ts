@@ -73,6 +73,7 @@ import classificationsRoutes from './routes/classifications';
 import recipesRoutes from './routes/recipes';
 import collectionsRoutes from './routes/collections';
 import favoritesRoutes from './routes/favorites';
+import notebookRoutes from './routes/notebook';
 import messagesRoutes from './routes/messages';
 import shoppingListRoutes from './routes/shoppingList';
 import healthRoutes from './routes/health';
@@ -547,6 +548,7 @@ app.use('/api/collections', csrfMiddleware, collectionsRoutes);
 app.use('/api/glasses', csrfMiddleware, glassesRoutes);                 // Custom glassware types
 app.use('/api/shopping-list', csrfMiddleware, shoppingListRoutes);
 app.use('/api/favorites', csrfMiddleware, favoritesRoutes);
+app.use('/api/notebook', csrfMiddleware, notebookRoutes);
 app.use('/api/messages', csrfMiddleware, messagesRoutes);               // AI bartender (rate limited per user in the router)
 
 /**

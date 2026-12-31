@@ -17,6 +17,7 @@
  * - Common pantry items auto-available
  */
 
+import type { DrinkReadiness, IngredientMatch, MissingKind } from '@alchemix/types';
 import { queryOne, queryAll, execute } from '../database/db';
 import { Recipe } from '../types';
 import { logger } from '../utils/logger';
@@ -33,6 +34,10 @@ import {
   splitIngredient,
   stripHerbForm,
 } from './ingredientRules';
+import { shortTastingNote } from './tastingNotes';
+import { getRecipeStyle } from './bartender/recipeStyle';
+import { describeMissing, findHouseRecipes, getReadiness } from './missingKinds';
+import { GOOD_RUM_FIT, MIN_RUM_FIT, rateRum, readRumCall } from './rumRules';
 
 /**
  * Bottle Data Interface
@@ -43,6 +48,12 @@ export interface BottleData {
   name: string;
   liquorType: string | null;
   detailedClassification: string | null;
+  /** As stored, such as "40%" */
+  abv?: string | null;
+  /** Where it's distilled */
+  location?: string | null;
+  /** Tasting notes. Shown with a match, but never used to decide one. */
+  notes?: string | null;
 }
 
 /**
@@ -62,6 +73,9 @@ export interface ShoppingListItem {
 export interface ShoppingRecommendation {
   ingredient: string;
   unlocks: number;
+  kind: MissingKind;
+  /** The user's own recipe for it, when it's homemade and they have one */
+  recipeId?: number;
 }
 
 /**
@@ -102,6 +116,8 @@ export interface SmartShoppingResult {
   nearMissRecipes: (ParsedRecipe & { missingIngredient: string })[];
   needFewRecipes: (ParsedRecipe & { missingCount: number; missingIngredients: string[] })[];
   majorGapsRecipes: (ParsedRecipe & { missingCount: number; missingIngredients: string[] })[];
+  /** How close each drink is. Syrups, infusions and the like are left out. */
+  readiness: DrinkReadiness[];
 }
 
 /**
@@ -351,12 +367,25 @@ const PREFIXES_TO_REMOVE = [
   'bacardi', 'havana club', 'captain morgan'
 ];
 
+const NO_BOTTLES: BottleData[] = [];
+
+/** One choice an ingredient line gives: the name to match, its style, and the rum it asks for, if any */
+interface IngredientOption {
+  name: string;
+  style: string | null;
+  rum: ReturnType<typeof readRumCall>;
+}
+
+const MAX_CACHED_OPTIONS = 10_000;
+
 class ShoppingListService {
   /**
    * Answers already worked out for one loaded set of bottles. Recipes repeat the
    * same few ingredients, and each request loads a fresh array, so entries never go stale.
    */
   private readonly matchCache = new WeakMap<BottleData[], Map<string, boolean>>();
+  /** Reading a line takes many regex passes, and what it says never changes */
+  private readonly optionCache = new Map<string, IngredientOption[]>();
   private readonly wordCache = new WeakMap<BottleData[], Set<string>>();
 
   /**
@@ -368,7 +397,6 @@ class ShoppingListService {
    * - "Bourbon or Rye" -> ["bourbon", "rye"]
    */
   parseIngredientName(ingredientStr: string): string | string[] {
-    logger.debug('[TRACE-v2] parseIngredientName ENTER', { ingredientStr });
     if (!ingredientStr || typeof ingredientStr !== 'string') {
       return '';
     }
@@ -469,18 +497,15 @@ class ShoppingListService {
         .map(alt => alt.trim())
         .filter(alt => alt.length > 0);
       if (alternatives.length > 1) {
-        logger.debug('[TRACE-v2] parseIngredientName EXIT array', { alternatives });
         return alternatives;
       }
     }
 
     // Filter non-ingredient phrases
     if (NON_INGREDIENT_PHRASES.some(phrase => normalized.includes(phrase))) {
-      logger.debug('[TRACE-v2] parseIngredientName EXIT (filtered phrase)');
       return '';
     }
 
-    logger.debug('[TRACE-v2] parseIngredientName EXIT', { normalized });
     return normalized;
   }
 
@@ -538,18 +563,6 @@ class ShoppingListService {
 
     const normalizedIngredient = this.normalizeForMatching(ingredientName);
 
-    // Debug logging for specific ingredients we're having trouble with
-    const debugIngredients = ['orgeat', 'passion fruit', 'passion', 'passionfruit', 'grapefruit', 'lime'];
-    const isDebugIngredient = debugIngredients.some(d => normalizedIngredient.includes(d));
-    if (isDebugIngredient) {
-      logger.info('[CRAFTABILITY-DEBUG] Checking ingredient', {
-        original: ingredientName,
-        normalized: normalizedIngredient,
-        bottleCount: bottles.length,
-        bottleNames: bottles.map(b => b.name).slice(0, 10)
-      });
-    }
-
     // Check pantry items
     if (ALWAYS_AVAILABLE_INGREDIENTS.has(normalizedIngredient) || isPantryForm(normalizedIngredient)) {
       return true;
@@ -586,7 +599,6 @@ class ShoppingListService {
         // Tier 1: Exact match
         for (const field of fields) {
           if (field === candidate) {
-            logger.debug('[MATCH-TRACE] SUCCESS (Exact)', { candidate, bottleName: bottle.name });
             return true;
           }
         }
@@ -596,7 +608,6 @@ class ShoppingListService {
           for (const field of fields) {
             // Whole words only, or "apple juice" would match "pineapple juice"
             if (` ${field} `.includes(` ${candidate} `)) {
-              logger.debug('[MATCH-TRACE] SUCCESS (Substring)', { candidate, bottleName: bottle.name });
               return true;
             }
           }
@@ -638,18 +649,12 @@ class ShoppingListService {
           const escaped = singleToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const regex = new RegExp(`\\b${escaped}\\b`, 'i');
           const match = fields.some(field => field && regex.test(field));
-          if (match) {
-            logger.debug('[MATCH-TRACE] SUCCESS (Token-1)', { candidate, bottleName: bottle.name });
-          }
           return match;
         }
 
         // Two-token ingredients
         if (ingredientTokens.length === 2) {
           const match = matchingTokens.length === ingredientTokens.length;
-          if (match) {
-            logger.debug('[MATCH-TRACE] SUCCESS (Token-2)', { candidate, bottleName: bottle.name });
-          }
           return match;
         }
 
@@ -658,22 +663,12 @@ class ShoppingListService {
         // (where only generic tokens like "fresh" and "juice" match, missing the key ingredient "lime")
         const matchPercentage = matchingTokens.length / ingredientTokens.length;
         if (matchPercentage >= 0.75 && matchingTokens.length >= 2) {
-          logger.debug('[MATCH-TRACE] SUCCESS (Token-3+)', { candidate, bottleName: bottle.name });
           return true;
         }
 
         return false;
       });
     });
-
-    // Debug logging for problematic ingredients
-    if (isDebugIngredient) {
-      logger.info('[CRAFTABILITY-DEBUG] Result for ingredient', {
-        ingredient: normalizedIngredient,
-        hasMatch: result,
-        candidates
-      });
-    }
 
     return result;
   }
@@ -696,33 +691,120 @@ class ShoppingListService {
    * named by style, so shopping suggestions add up across books.
    */
   findMissingIngredients(ingredients: string[], bottles: BottleData[]): string[] {
-    return (ingredients ?? [])
+    const missing = (ingredients ?? [])
       .filter(ingredient => typeof ingredient === 'string')
       .flatMap(splitIngredient)
       .map(ingredient => this.findMissing(ingredient, bottles))
-      .filter((missing): missing is string => missing !== null);
+      .filter((name): name is string => name !== null);
+    return [...new Set(missing)];
   }
 
-  /** What is missing for one ingredient, or null if the user has it or doesn't need it */
-  private findMissing(ingredient: string, bottles: BottleData[]): string | null {
+  /** The choices one ingredient line gives, such as "bourbon or rye" */
+  private readOptions(ingredient: string): IngredientOption[] {
+    let options = this.optionCache.get(ingredient);
+    if (!options) {
+      options = this.parseOptions(ingredient);
+      if (this.optionCache.size >= MAX_CACHED_OPTIONS) this.optionCache.clear();
+      this.optionCache.set(ingredient, options);
+    }
+    return options;
+  }
+
+  private parseOptions(ingredient: string): IngredientOption[] {
     const parsed = this.parseIngredientName(ingredient);
-    const options = (Array.isArray(parsed) ? parsed : [parsed]).filter(option => option.trim() !== '');
-    if (options.length === 0) return null;
+    const names = (Array.isArray(parsed) ? parsed : [parsed]).filter(option => option.trim() !== '');
     // "passion fruit puree or juice" means passion fruit juice, not any juice
-    for (let i = 1; i < options.length; i++) {
-      if (GENERIC_TOKENS.has(options[i])) options[i] = options[0].replace(/\S+$/, options[i]);
+    for (let i = 1; i < names.length; i++) {
+      if (GENERIC_TOKENS.has(names[i])) names[i] = names[0].replace(/\S+$/, names[i]);
     }
 
     // The parser drops brands, which can be the only sign of the style ("Appleton Estate rum")
     const fullText = cleanIngredient(ingredient).replace(/,.*$/, '').trim();
-    if (isGarnish(fullText)) return null;
-    const styles = options.map(option => getStyle(options.length === 1 ? fullText : option));
+    if (names.length === 0 || isGarnish(fullText)) return [];
 
-    const hasIt = options.some((option, index) => {
-      const style = styles[index];
-      return this.hasIngredient(bottles, option) || (style !== null && this.hasIngredient(bottles, style));
+    // It drops color and age words too, and rum is told apart by those
+    const written = names.length === 1 ? [ingredient] : fullText.split(/\s+or\s+/);
+    return names.map((name, index) => {
+      // "gold or dark Jamaican rum": the first choice is a rum as well
+      const isColorOnly = /^(white|light|gold|amber|aged|dark|black)$/.test(name) && /\brum$/.test(fullText);
+      const text = written.length === names.length ? written[index] : name;
+      return {
+        name: isColorOnly ? `${name} rum` : name,
+        style: getStyle(names.length === 1 ? fullText : name),
+        rum: readRumCall(isColorOnly ? `${name} rum` : text),
+      };
     });
-    return hasIt ? null : [...new Set(options.map((option, index) => styles[index] ?? option))].join(' or ');
+  }
+
+  /** What is missing for one ingredient, or null if the user has it or doesn't need it */
+  private findMissing(ingredient: string, bottles: BottleData[]): string | null {
+    const options = this.readOptions(ingredient);
+    if (options.length === 0) return null;
+
+    const hasIt = options.some(({ name, style, rum }) =>
+      rum
+        ? bottles.some(bottle => rateRum(rum, bottle) >= MIN_RUM_FIT)
+        : this.hasIngredient(bottles, name) || (style !== null && this.hasIngredient(bottles, style))
+    );
+    return hasIt ? null : [...new Set(options.map(({ name, style }) => style ?? name))].join(' or ');
+  }
+
+  /**
+   * Which of the user's bottles to use for each line of a recipe, best first
+   *
+   * @example
+   * matchBottles(['2 ounces blended aged rum'], bottles)
+   * // [{ ingredient: '...', status: 'have', bottles: [{ name: 'El Dorado 8', isCloseMatch: true }] }]
+   */
+  matchBottles(ingredients: string[], bottles: BottleData[]): IngredientMatch[] {
+    // Each bottle on its own, so that the match cache keeps their answers apart
+    const single = bottles.map(bottle => ({ bottle, alone: [bottle] }));
+
+    return ingredients
+      .filter(ingredient => typeof ingredient === 'string')
+      .map(ingredient => {
+        const ratings = new Map<string, number>();
+        for (const part of splitIngredient(ingredient)) {
+          for (const { name, style, rum } of this.readOptions(part)) {
+            const names = [name, style].filter((value): value is string => value !== null);
+            // A basic like sugar matches with no bottles at all
+            if (!rum && names.some(value => this.hasIngredient(NO_BOTTLES, value))) continue;
+            for (const { bottle, alone } of single) {
+              const rating = rum
+                ? rateRum(rum, bottle)
+                : names.some(value => this.hasIngredient(alone, value)) ? GOOD_RUM_FIT : 0;
+              if (rating >= MIN_RUM_FIT) ratings.set(bottle.name, Math.max(rating, ratings.get(bottle.name) ?? 0));
+            }
+          }
+        }
+
+        const noteFor = (name: string) => shortTastingNote(bottles.find(bottle => bottle.name === name && bottle.notes)?.notes);
+        const matches = [...ratings]
+          .sort(([, a], [, b]) => b - a)
+          .map(([name, rating]) => {
+            const note = noteFor(name);
+            return { name, isCloseMatch: rating >= GOOD_RUM_FIT, ...(note && { note }) };
+          });
+        const isMissing = this.findMissingIngredients([ingredient], bottles).length > 0;
+        const status = isMissing ? 'missing' : matches.length > 0 ? 'have' : 'basic';
+        return { ingredient, status, bottles: isMissing ? [] : matches };
+      });
+  }
+
+  /** The same for one of the user's recipes, or null if it isn't theirs */
+  async matchRecipe(userId: number, recipeId: number): Promise<IngredientMatch[] | null> {
+    const recipe = await queryOne<{ ingredients: string }>(
+      'SELECT ingredients FROM recipes WHERE id = $1 AND user_id = $2',
+      [recipeId, userId]
+    );
+    if (!recipe) return null;
+    let ingredients: unknown;
+    try {
+      ingredients = JSON.parse(recipe.ingredients);
+    } catch {
+      ingredients = [];
+    }
+    return this.matchBottles(Array.isArray(ingredients) ? ingredients : [], await this.getUserBottles(userId));
   }
 
   /**
@@ -733,12 +815,18 @@ class ShoppingListService {
       name: string;
       liquorType: string | null;
       detailedClassification: string | null;
+      abv: string | null;
+      location: string | null;
+      notes: string | null;
       stockNumber: number | null;
     }>(`
       SELECT
         name,
         type as "liquorType",
         spirit_classification as "detailedClassification",
+        abv,
+        distillery_location as "location",
+        COALESCE(NULLIF(tasting_notes, ''), NULLIF(palate, '')) as "notes",
         stock_number as "stockNumber"
       FROM inventory_items
       WHERE user_id = $1
@@ -748,7 +836,10 @@ class ShoppingListService {
     return bottlesRaw.map(b => ({
       name: b.name,
       liquorType: b.liquorType,
-      detailedClassification: b.detailedClassification
+      detailedClassification: b.detailedClassification,
+      abv: b.abv ?? null,
+      location: b.location ?? null,
+      notes: b.notes ?? null
     }));
   }
 
@@ -790,23 +881,24 @@ class ShoppingListService {
    * Get smart shopping recommendations
    */
   async getSmartRecommendations(userId: number): Promise<SmartShoppingResult> {
-    logger.debug('[DEBUG-VERIFY-v2] Smart Shopping List Request Received');
 
     const bottles = await this.getUserBottles(userId);
     const parsedRecipes = await this.getUserRecipes(userId);
 
+    // A syrup or an infusion isn't something to drink tonight
+    const houseRecipes = findHouseRecipes(parsedRecipes);
+    const drinks = parsedRecipes.filter(({ name, ingredients }) => getRecipeStyle(name, ingredients) !== 'not-a-drink');
+
     // Find craftable recipes
-    const craftableRecipes = parsedRecipes.filter(recipe =>
-      this.isCraftable(recipe.ingredients, bottles)
-    );
+    const checked = drinks.map(recipe => ({
+      ...recipe,
+      missingIngredients: this.findMissingIngredients(recipe.ingredients, bottles)
+    }));
+    const isReady = (recipe: RecipeWithMissing) => recipe.ingredients.length > 0 && recipe.missingIngredients.length === 0;
+    const craftableRecipes = checked.filter(isReady);
 
     // Find non-craftable recipes with missing ingredients
-    const allNonCraftable = parsedRecipes
-      .filter(recipe => !this.isCraftable(recipe.ingredients, bottles))
-      .map(recipe => ({
-        ...recipe,
-        missingIngredients: this.findMissingIngredients(recipe.ingredients, bottles)
-      }));
+    const allNonCraftable = checked.filter(recipe => !isReady(recipe));
 
     // Near-miss recipes (missing exactly 1 ingredient)
     const nearMissRecipes = allNonCraftable.filter(recipe => recipe.missingIngredients.length === 1);
@@ -821,7 +913,10 @@ class ShoppingListService {
 
     // Sort recommendations by unlock count
     const recommendations = Array.from(ingredientUnlockCount.entries())
-      .map(([ingredient, unlocks]) => ({ ingredient, unlocks }))
+      .map(([ingredient, unlocks]) => {
+        const { kind, recipeId } = describeMissing(ingredient, houseRecipes);
+        return { ingredient, unlocks, kind, ...(recipeId !== undefined && { recipeId }) };
+      })
       .sort((a, b) => b.unlocks - a.unlocks);
 
     // Calculate breakdown by missing ingredient count
@@ -842,6 +937,14 @@ class ShoppingListService {
         .reduce((sum, [, recipeCount]) => sum + recipeCount, 0)
     };
 
+    const readiness: DrinkReadiness[] = [
+      ...craftableRecipes.map(({ id }) => ({ id, missing: [] })),
+      ...allNonCraftable.map(({ id, missingIngredients }) => ({
+        id,
+        missing: missingIngredients.map(name => describeMissing(name, houseRecipes)),
+      })),
+    ].map(({ id, missing }) => ({ id, readiness: getReadiness(missing), missing }));
+
     // Categorize recipes
     const needFewRecipes = allNonCraftable.filter(r =>
       r.missingIngredients.length >= 2 && r.missingIngredients.length <= 3
@@ -853,6 +956,7 @@ class ShoppingListService {
     return {
       recommendations,
       stats,
+      readiness,
       craftableRecipes: craftableRecipes.map(r => ({
         id: r.id,
         name: r.name,

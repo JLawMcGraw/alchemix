@@ -601,6 +601,12 @@ describe('InventoryService', () => {
   });
 
   describe('validateItemData', () => {
+    it('reads a Proof column as ABV', () => {
+      const row = { name: 'Cruzan White', type: 'Rum', category: 'spirit' };
+      expect(inventoryService.validateItemData({ ...row, Proof: '80' }).sanitized?.abv).toBe('40%');
+      expect(inventoryService.validateItemData({ ...row, ABV: '40', Proof: '80' }).sanitized?.abv).toBe('40');
+    });
+
     it('should validate item with standard column names', () => {
       const result = inventoryService.validateItemData({
         name: 'Test Item',

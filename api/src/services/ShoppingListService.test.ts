@@ -623,6 +623,7 @@ describe('brands, spelling and odd measurements', () => {
   it.each([
     // A named brand is covered by the same style
     '2 ounces Plymouth gin',
+    '2 ounces Anchor Genevieve gin',
     '1 ounce Rittenhouse 100 Rye',
     '1½ ounces Buffalo Trace Bourbon',
     '2 ounces Siembra Azul Blanco Tequila',
@@ -658,6 +659,7 @@ describe('brands, spelling and odd measurements', () => {
     ['1½ ounces Laphroaig 10-Year Scotch', 'islay scotch'],
     ["2 ounces Hayman's Old Tom Gin", 'old tom gin'],
     ['2 ounces Plymouth Sloe Gin', 'sloe gin'],
+    ['2 ounces Bols Genever', 'genever'],
     ['½ ounce Cruzan Black Strap Rum', 'black strap rum'],
     ['1 ounce coconut rum', 'coconut rum'],
     ['1 ounce Chamomile-infused Old Overholt Rye', 'chamomile-infused old overholt rye'],

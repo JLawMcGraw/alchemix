@@ -41,6 +41,13 @@ const IMPLIED_SPIRITS: { style: RegExp; unless?: RegExp; spirit: string }[] = [
   },
 ];
 
+const FLAVORED_BOTTLE =
+  /\b(vanilla|chocolate|coconut|mango|\w*berry|cherry|pineapple|banana|apple|pear|peach|apricot|citrus|citron|orange|coffee|ginger|honey|sorrel|flavou?red)\b.*\b(rum|vodka|gin|tequila|whiske?y|bourbon)\b/;
+/** The fruit or spice by itself, which a bottle flavored with it can't replace. */
+const BARE_FLAVOR =
+  /^((fresh|ripe|whole|frozen) )*(vanilla|chocolate|coconut|mango|\w*berry|cherry|pineapple|banana|apple|pear|peach|apricot|coffee|ginger|honey|sorrel)s?$/;
+const FLAVORED_BASE = /\b(rum|vodka|gin|tequila|whiske?y|bourbon)\b/g;
+
 export function singularizeProduce(text: string): string {
   return PRODUCE_PLURALS.reduce((result, [pattern, singular]) => result.replace(pattern, singular), text);
 }
@@ -67,6 +74,14 @@ export function stripHerbForm(ingredient: string): string {
 export function resolveBottleFields(fields: string[], ingredient: string): string[] {
   let resolved = fields;
   const text = fields.join(' ');
+
+  // Strawberry vodka isn't a strawberry
+  if (FLAVORED_BOTTLE.test(text) && BARE_FLAVOR.test(ingredient)) return [];
+
+  // Strawberry vodka doesn't stand in for vodka
+  if (FLAVORED_BOTTLE.test(text) && !FLAVORED_BOTTLE.test(ingredient)) {
+    resolved = resolved.map((field) => field.replace(FLAVORED_BASE, ' ').replace(/\s+/g, ' ').trim());
+  }
 
   for (const { pattern, base } of LOOKALIKES) {
     if (pattern.test(text) && !pattern.test(ingredient)) {
@@ -128,7 +143,7 @@ const STYLES: [RegExp, string][] = [
   // Gin
   [/\bsloe gin$/, 'sloe gin'],
   [/\bold tom gin$/, 'old tom gin'],
-  [/\bgenever$|\bgenevieve gin$/, 'genever'],
+  [/\bgenever$/, 'genever'],
   [/\bgin$/, 'gin'],
   // Whiskey
   [/\b(laphroaig|lagavulin|ardbeg|caol ila|bowmore|port charlotte|islay)\b/, 'islay scotch'],

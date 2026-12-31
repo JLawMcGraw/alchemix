@@ -86,6 +86,22 @@ describe('buildCollectionPrompt', () => {
     expect(buildTastePrompt(changed)).toContain('Mai Tai (1x); Gimlet (Classics) (2x)');
   });
 
+  it('tells the bartender what they thought of their drinks', () => {
+    const base = { recipe_id: 1, made_at: '2026-12-31', bottles: [] };
+    const taste = buildTastePrompt({
+      ...bar,
+      log: [
+        { ...base, id: 2, recipe_name: 'Mai Tai', rating: 3, note: 'Less\nlime', bottles: ['El Dorado 8'] },
+        { ...base, id: 1, recipe_name: 'Gimlet', rating: null, note: null },
+      ],
+      experiments: [{
+        id: 1, title: 'Bombo', recipe_a_id: 5, recipe_b_id: 5, label_a: 'El Dorado 8', label_b: 'Hampden', winner: 'b', note: null, created_at: '2026-12-31',
+      }],
+    });
+    expect(taste).toContain('newest first\n- Mai Tai: loved it; "Less lime"; made with El Dorado 8\n\n');
+    expect(taste).toContain('- Bombo: preferred Hampden to El Dorado 8');
+  });
+
   it('is identical between turns, so it can be cached', () => {
     expect(buildCollectionPrompt(bar)).toBe(buildCollectionPrompt(structuredClone(bar)));
   });

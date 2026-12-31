@@ -616,7 +616,7 @@ export class InventoryService {
       name: name!,
       category: category as InventoryCategory,
       type,
-      abv: safeString(this.findField(record, ['abv', 'ABV', 'ABV (%)', 'Alcohol', 'alcohol', 'Proof', 'proof'])),
+      abv: safeString(this.findField(record, ['abv', 'ABV', 'ABV (%)', 'Alcohol', 'alcohol'])) ?? this.readProof(record),
       // No stock column at all means "I own these", not "I have zero of these"
       stock_number: STOCK_COLUMNS.some(column => column in record)
         ? safeNumber(this.findField(record, STOCK_COLUMNS))
@@ -635,6 +635,12 @@ export class InventoryService {
     };
 
     return { isValid: true, errors: [], sanitized };
+  }
+
+  /** A "Proof" column as ABV. US proof is twice the percentage. */
+  private readProof(record: Record<string, unknown>): string | null {
+    const proof = parseFloat(String(this.findField(record, ['Proof', 'proof']) ?? ''));
+    return proof > 0 ? `${proof / 2}%` : null;
   }
 
   /**

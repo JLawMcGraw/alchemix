@@ -30,6 +30,9 @@ import { parse } from 'csv-parse/sync';
 import { authMiddleware } from '../middleware/auth';
 import { validateNumber } from '../utils/inputValidator';
 import { asyncHandler } from '../utils/asyncHandler';
+import { NotFoundError, ValidationError } from '../errors/AppError';
+import { readMadeDetails } from '../services/NotebookService';
+import { shoppingListService } from '../services/ShoppingListService';
 import { recipeService } from '../services/RecipeService';
 import { emailService } from '../services/email';
 import { getRecipeShareEmailContent } from '../services/email/templates';
@@ -577,10 +580,27 @@ router.delete('/:id', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 /**
+ * GET /api/recipes/:id/bottles - Which of the user's bottles to use
+ *
+ * Response (200 OK): { success: true, data: IngredientMatch[] }, one per ingredient line
+ */
+router.get('/:id/bottles', asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user!.userId;
+  const recipeId = parseInt(req.params.id, 10);
+  if (isNaN(recipeId) || recipeId <= 0) throw new ValidationError('Invalid recipe ID');
+
+  const matches = await shoppingListService.matchRecipe(userId, recipeId);
+  if (!matches) throw new NotFoundError('Recipe not found');
+  res.json({ success: true, data: matches });
+}));
+
+/**
  * POST /api/recipes/:id/made - Mark a recipe as made
  *
- * Increments times_made and stamps last_made_at. Powers "haven't tried" filtering
- * in the AI bartender.
+ * Increments times_made, stamps last_made_at and adds the drink to the notebook.
+ * Powers "haven't tried" filtering in the AI bartender.
+ *
+ * Body (optional): { rating?: 1 | 2 | 3, note?: string, bottles?: string[] }
  *
  * Response (200 OK): { success: true, data: { times_made, last_made_at } }
  */
@@ -595,7 +615,11 @@ router.post('/:id/made', asyncHandler(async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, error: 'Invalid recipe ID' });
   }
 
-  const result = await recipeService.markMade(recipeId, userId);
+  // The body is optional: a plain "I made it" has none
+  const hasDetails = req.body && Object.keys(req.body).length > 0;
+  const result = hasDetails
+    ? await recipeService.markMade(recipeId, userId, readMadeDetails(req.body))
+    : await recipeService.markMade(recipeId, userId);
   if (!result) {
     return res.status(404).json({ success: false, error: 'Recipe not found' });
   }

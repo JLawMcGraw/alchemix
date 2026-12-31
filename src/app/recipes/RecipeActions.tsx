@@ -5,8 +5,9 @@ import { Upload } from 'lucide-react';
 import styles from './recipes.module.css';
 
 interface PageHeaderProps {
-  totalCount: number;
-  craftableCount: number;
+  /** Null while loading */
+  totalCount: number | null;
+  craftableCount: number | null;
   onImportCSV: () => void;
   onNewRecipe: () => void;
 }
@@ -22,7 +23,10 @@ export function PageHeader({
       <div className={styles.headerLeft}>
         <h1 className={styles.title}>Recipes</h1>
         <p className={styles.subtitle}>
-          {totalCount} total · <span className={styles.subtitleHighlight}>{craftableCount} craftable tonight</span>
+          {totalCount === null ? 'Loading…' : `${totalCount} total`}
+          {craftableCount !== null && (
+            <> · <span className={styles.subtitleHighlight}>{craftableCount} ready to make</span></>
+          )}
         </p>
       </div>
       <div className={styles.headerActions}>

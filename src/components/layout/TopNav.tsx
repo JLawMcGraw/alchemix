@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '@/lib/store';
-import { Settings, LogOut, LayoutDashboard, Wine, MessageCircle, BookOpen, ShoppingCart } from 'lucide-react';
+import { Settings, LogOut, LayoutDashboard, Wine, MessageCircle, BookOpen, NotebookPen, ShoppingCart } from 'lucide-react';
 import { AlcheMixLogo } from '@/components/ui';
 import styles from './TopNav.module.css';
 
@@ -80,6 +80,7 @@ export const TopNav: React.FC = () => {
     { href: '/bar', label: 'My Bar', short: 'Bar', icon: Wine },
     { href: '/ai', label: 'Ask the Bartender', short: 'Ask', icon: MessageCircle, indicator: true },
     { href: '/recipes', label: 'Recipes', short: 'Recipes', icon: BookOpen },
+    { href: '/notebook', label: 'Notebook', short: 'Notes', icon: NotebookPen },
     { href: '/shopping-list', label: 'Shopping List', short: 'Shop', icon: ShoppingCart, badge: shoppingListCount > 0 ? shoppingListCount : undefined },
   ];
 

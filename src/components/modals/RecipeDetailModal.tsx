@@ -4,9 +4,14 @@ import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone, MoreHorizontal } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { useStore } from '@/lib/store';
-import { useMissingIngredients } from '@/hooks/useMissingIngredients';
+import { isWorthNaming, useIngredientMatches } from '@/hooks/useIngredientMatches';
+import { useReadiness } from '@/hooks/useReadiness';
+import { readGlass } from '@/lib/glass';
+import { groupMissing } from '@/lib/readiness';
+import { MakeMode } from '@/components/MakeMode';
 import { recipeApi } from '@/lib/api';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
+import { GlassIcon } from '@/components/GlassIcon';
 import { GlassSelector } from '@/components/GlassSelector';
 import { classifyIngredient, parseIngredient, generateFormula, toOunces, TYPE_COLORS, type IngredientType } from '@alchemix/recipe-molecule';
 import { FormulaTooltip } from '@/components/FormulaTooltip';
@@ -111,7 +116,10 @@ export function RecipeDetailModal({
   const { updateRecipe, deleteRecipe, collections, fetchCollections, fetchShoppingList, user, shoppingListItems, addShoppingListItem, recipes, markRecipeMade } = useStore();
   // The recipe prop is a snapshot, so read the live count from the store
   const timesMade = (recipes ?? []).find((r) => r.id === recipe?.id)?.times_made ?? recipe?.times_made ?? 0;
-  const missingIngredients = useMissingIngredients().get(recipe?.id ?? -1);
+  const missing = useReadiness().get(recipe?.id ?? -1)?.missing;
+  const bottleMatches = useIngredientMatches(isOpen ? recipe : undefined);
+  const [isMaking, setIsMaking] = useState(false);
+  const glass = recipe && readGlass(recipe);
   const { showToast } = useToast();
 
   // Helper function to parse ingredients
@@ -140,6 +148,7 @@ export function RecipeDetailModal({
       setIsEditMode(false);
       setShowCollectionSelect(false);
       setShowMoreActions(false);
+      setIsMaking(false);
       setSelectedCollectionId(recipe.collection_id || null);
       // Fetch collections when modal opens
       fetchCollections().catch(console.error);
@@ -665,7 +674,7 @@ export function RecipeDetailModal({
     if (!recipe?.id) return;
     try {
       const count = await markRecipeMade(recipe.id, made);
-      showToast('success', !made ? 'Removed one' : count > 1 ? `Made ${count} times` : 'Marked as made');
+      showToast('success', !made ? 'Removed one. Notes in your notebook are kept.' : count > 1 ? `Made ${count} times` : 'Marked as made');
     } catch {
       showToast('error', 'Failed to update made status');
     }
@@ -725,11 +734,13 @@ export function RecipeDetailModal({
   const ingredientsArray = isEditMode
     ? (Array.isArray(editedRecipe.ingredients) ? editedRecipe.ingredients : [])
     : parseIngredients(recipe.ingredients);
+  const showMolecule = !isEditMode && ingredientsArray.length > 0;
 
   return (
+    <>
     <div className={styles.overlay} onClick={onClose}>
       <div
-        className={styles.modal}
+        className={`${styles.modal} ${showMolecule ? styles.modalWide : ''}`}
         onClick={(e) => e.stopPropagation()}
         ref={modalRef}
         role="dialog"
@@ -788,34 +799,36 @@ export function RecipeDetailModal({
         </div>
 
         {/* Content */}
-        <div className={styles.content}>
+        <div className={`${styles.content} ${showMolecule ? styles.contentSplit : ''}`}>
           {/* Availability: can I make this, and if not, what do I need? */}
-          {!isEditMode && missingIngredients && (
+          {!isEditMode && missing && (
             <section className={styles.availability} aria-label="Availability">
-              {missingIngredients.length === 0 ? (
+              {missing.length === 0 ? (
                 <span className={styles.availabilityReady}>Ready to make with your bar</span>
               ) : (
-                <>
-                  <span className={styles.availabilityLabel}>Missing {missingIngredients.length}</span>
-                  {missingIngredients.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      className={styles.missingItem}
-                      disabled={isOnShoppingList(name)}
-                      onClick={() => handleAddMissing(name)}
-                      title={isOnShoppingList(name) ? 'On your shopping list' : 'Add to shopping list'}
-                    >
-                      {isOnShoppingList(name) ? `✓ ${name}` : `+ ${name}`}
-                    </button>
-                  ))}
-                </>
+                groupMissing(missing).map(({ kind, label, names }) => (
+                  <div key={kind} className={styles.availabilityGroup}>
+                    <span className={styles.availabilityLabel}>{label}</span>
+                    {names.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`${styles.missingItem} ${kind === 'bottle' ? '' : styles.missingEasy}`}
+                        disabled={isOnShoppingList(name)}
+                        onClick={() => handleAddMissing(name)}
+                        title={isOnShoppingList(name) ? 'On your shopping list' : 'Add to shopping list'}
+                      >
+                        {isOnShoppingList(name) ? `✓ ${name}` : `+ ${name}`}
+                      </button>
+                    ))}
+                  </div>
+                ))
               )}
             </section>
           )}
 
           {/* Molecule Visualization (View Mode Only) */}
-          {!isEditMode && ingredientsArray.length > 0 && (
+          {showMolecule && (
             <section className={styles.moleculeSection}>
               <RecipeMolecule
                 recipe={recipe}
@@ -824,118 +837,212 @@ export function RecipeDetailModal({
                 showExport={false}
                 svgRef={moleculeSvgRef}
               />
+              {glass && <GlassIcon glass={glass} size={40} className={styles.glassIcon} />}
             </section>
           )}
 
+          {/* The recipe itself: beside the molecule on wide screens, below it on narrow ones */}
+          <div className={styles.recipe}>
+            {/* Ingredients */}
+            <section className={styles.section}>
+              <h3 className={styles.sectionTitle}>Ingredients</h3>
+              {isEditMode ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {Array.isArray(editedRecipe.ingredients) && editedRecipe.ingredients.map((ingredient: string, index: number) => (
+                    <div key={index} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        value={ingredient}
+                        onChange={(e) => handleIngredientChange(index, e.target.value)}
+                        onKeyDown={(e) => handleIngredientKeyDown(index, e)}
+                        className={styles.textInput}
+                        placeholder={index === 0 ? 'e.g., 2 oz Bourbon' : `Ingredient ${index + 1}`}
+                        style={{ flex: 1 }}
+                      />
+                      {(editedRecipe.ingredients?.length ?? 0) > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeIngredient(index)}
+                          style={{ padding: '8px', minWidth: 'auto', color: 'var(--color-semantic-error)' }}
+                          aria-label="Remove ingredient"
+                        >
+                          <Trash2 size={18} />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={addIngredient}
+                    style={{ alignSelf: 'flex-start' }}
+                  >
+                    <Plus size={16} />
+                    Add Ingredient
+                  </Button>
+                  <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                    Press Enter to quickly add another ingredient
+                  </span>
+                </div>
+              ) : (
+                <>
+                  {ingredientsArray.length > 0 ? (
+                    <ul className={styles.ingredientsList}>
+                      {ingredientsArray.map((ingredient: string, index: number) => {
+                        const parsed = parseIngredient(ingredient);
+                        const classified = classifyIngredient(parsed);
+                        const cssVar = TYPE_TO_CSS_VAR[classified.type];
+                        const symbol = TYPE_SYMBOLS[classified.type];
+                        const bottles = (bottleMatches[index]?.bottles ?? []).filter(({ name }) => isWorthNaming(ingredient, name));
+                        const others = bottles.slice(1).filter(({ isCloseMatch }) => isCloseMatch).slice(0, 2);
 
-          {/* Ingredients */}
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>Ingredients</h3>
-            {isEditMode ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {Array.isArray(editedRecipe.ingredients) && editedRecipe.ingredients.map((ingredient: string, index: number) => (
-                  <div key={index} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      value={ingredient}
-                      onChange={(e) => handleIngredientChange(index, e.target.value)}
-                      onKeyDown={(e) => handleIngredientKeyDown(index, e)}
-                      className={styles.textInput}
-                      placeholder={index === 0 ? 'e.g., 2 oz Bourbon' : `Ingredient ${index + 1}`}
-                      style={{ flex: 1 }}
-                    />
-                    {(editedRecipe.ingredients?.length ?? 0) > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeIngredient(index)}
-                        style={{ padding: '8px', minWidth: 'auto', color: 'var(--color-semantic-error)' }}
-                        aria-label="Remove ingredient"
-                      >
-                        <Trash2 size={18} />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={addIngredient}
-                  style={{ alignSelf: 'flex-start' }}
-                >
-                  <Plus size={16} />
-                  Add Ingredient
-                </Button>
-                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
-                  Press Enter to quickly add another ingredient
-                </span>
-              </div>
-            ) : (
-              <>
-                {ingredientsArray.length > 0 ? (
-                  <ul className={styles.ingredientsList}>
-                    {ingredientsArray.map((ingredient: string, index: number) => {
-                      const parsed = parseIngredient(ingredient);
-                      const classified = classifyIngredient(parsed);
-                      const cssVar = TYPE_TO_CSS_VAR[classified.type];
-                      const symbol = TYPE_SYMBOLS[classified.type];
+                        return (
+                          <li key={index} className={styles.ingredientItem}>
+                            <span
+                              className={styles.ingredientPip}
+                              style={{ backgroundColor: `var(${cssVar})` }}
+                              title={TYPE_COLORS[classified.type].legend}
+                            >
+                              {symbol}
+                            </span>
+                            <span className={styles.ingredientText}>
+                              {ingredient}
+                              {bottles.length > 0 && (
+                                <span className={styles.ingredientBottle}>
+                                  {bottles[0].isCloseMatch ? 'Use' : 'Closest you have:'} <strong>{bottles[0].name}</strong>
+                                  {others.length > 0 && ` or ${others.map(({ name }) => name).join(', ')}`}
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className={styles.emptyText}>No ingredients listed</p>
+                  )}
+                </>
+              )}
+            </section>
 
-                      return (
-                        <li key={index} className={styles.ingredientItem}>
-                          <span
-                            className={styles.ingredientPip}
-                            style={{ backgroundColor: `var(${cssVar})` }}
-                            title={TYPE_COLORS[classified.type].legend}
-                          >
-                            {symbol}
-                          </span>
-                          <span className={styles.ingredientText}>{ingredient}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+            {/* Instructions */}
+            {(isEditMode || recipe.instructions) && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Instructions</h3>
+                {isEditMode ? (
+                  <textarea
+                    value={editedRecipe.instructions || ''}
+                    onChange={(e) => setEditedRecipe({ ...editedRecipe, instructions: e.target.value })}
+                    className={styles.textarea}
+                    placeholder="Describe how to make this cocktail..."
+                    rows={3}
+                  />
                 ) : (
-                  <p className={styles.emptyText}>No ingredients listed</p>
+                  <p className={styles.instructions}>{recipe.instructions}</p>
                 )}
-              </>
+              </section>
             )}
-          </section>
 
-          {/* Instructions */}
-          {(isEditMode || recipe.instructions) && (
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>Instructions</h3>
-              {isEditMode ? (
-                <textarea
-                  value={editedRecipe.instructions || ''}
-                  onChange={(e) => setEditedRecipe({ ...editedRecipe, instructions: e.target.value })}
-                  className={styles.textarea}
-                  placeholder="Describe how to make this cocktail..."
-                  rows={3}
-                />
-              ) : (
-                <p className={styles.instructions}>{recipe.instructions}</p>
-              )}
-            </section>
-          )}
+            {/* Glass Type */}
+            {(isEditMode || recipe.glass) && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Serve In</h3>
+                {isEditMode ? (
+                  <GlassSelector
+                    value={editedRecipe.glass || ''}
+                    onChange={(glass) => setEditedRecipe({ ...editedRecipe, glass })}
+                  />
+                ) : (
+                  <span className={styles.glassChip}>{recipe.glass}</span>
+                )}
+              </section>
+            )}
 
-          {/* Glass Type */}
-          {(isEditMode || recipe.glass) && (
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>Serve In</h3>
-              {isEditMode ? (
-                <GlassSelector
-                  value={editedRecipe.glass || ''}
-                  onChange={(glass) => setEditedRecipe({ ...editedRecipe, glass })}
-                />
-              ) : (
-                <span className={styles.glassChip}>{recipe.glass}</span>
-              )}
-            </section>
-          )}
+            {/* Compatibility */}
+            {recipe.compatibility !== undefined && recipe.compatibility !== null && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Bar Compatibility</h3>
+                <div className={styles.compatibility}>
+                  <div className={styles.compatibilityBar}>
+                    <div
+                      className={styles.compatibilityFill}
+                      style={{ width: `${recipe.compatibility}%` }}
+                    />
+                  </div>
+                  <span className={styles.compatibilityText}>
+                    {recipe.compatibility}% match with your bar
+                  </span>
+                </div>
+              </section>
+            )}
+
+            {/* Missing Ingredients */}
+            {recipe.missing && recipe.missing.length > 0 && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Missing Ingredients</h3>
+                <ul className={styles.missingList}>
+                  {recipe.missing.map((item: string, index: number) => (
+                    <li key={index} className={styles.missingItem}>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Collection Assignment Section */}
+            {!isEditMode && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Collection</h3>
+                {showCollectionSelect ? (
+                  <div className={styles.collectionPicker}>
+                    <select
+                      value={selectedCollectionId ?? ''}
+                      onChange={(e) => setSelectedCollectionId(e.target.value ? parseInt(e.target.value, 10) : null)}
+                      className={styles.collectionSelect}
+                    >
+                      <option value="">No collection</option>
+                      {(Array.isArray(collections) ? collections : []).map((collection) => (
+                        <option key={collection.id} value={collection.id}>
+                          {collection.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className={styles.collectionActions}>
+                      <button onClick={handleAssignCollection} className={styles.collectionSaveBtn}>
+                        Save
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowCollectionSelect(false);
+                          setSelectedCollectionId(recipe?.collection_id || null);
+                        }}
+                        className={styles.collectionCancelBtn}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className={styles.collectionDisplay}>
+                    <span className={styles.collectionName}>
+                      {recipe?.collection_id
+                        ? (Array.isArray(collections) ? collections : []).find((c) => c.id === recipe.collection_id)?.name || 'Unknown'
+                        : 'None'}
+                    </span>
+                    <button onClick={() => setShowCollectionSelect(true)} className={styles.collectionChangeBtn}>
+                      <FolderOpen size={12} />
+                      Change
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
 
           {/* Stoichiometric Balance */}
-          {!isEditMode && ingredientsArray.length > 0 && (() => {
+          {showMolecule && (() => {
             // Calculate balance from ingredients (converting all to oz equivalents)
             const balanceCounts = { spirit: 0, bitter: 0, sweet: 0, acid: 0 };
             let totalVolume = 0;
@@ -961,7 +1068,7 @@ export function RecipeDetailModal({
             if (totalVolume === 0) return null;
 
             return (
-              <section className={styles.section}>
+              <section className={`${styles.section} ${styles.balance}`}>
                 <h3 className={styles.sectionTitle}>Stoichiometric Balance</h3>
                 <div className={styles.balanceSection}>
                   <div className={styles.balanceRow}>
@@ -1020,87 +1127,6 @@ export function RecipeDetailModal({
               </section>
             );
           })()}
-
-          {/* Compatibility */}
-          {recipe.compatibility !== undefined && recipe.compatibility !== null && (
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>Bar Compatibility</h3>
-              <div className={styles.compatibility}>
-                <div className={styles.compatibilityBar}>
-                  <div
-                    className={styles.compatibilityFill}
-                    style={{ width: `${recipe.compatibility}%` }}
-                  />
-                </div>
-                <span className={styles.compatibilityText}>
-                  {recipe.compatibility}% match with your bar
-                </span>
-              </div>
-            </section>
-          )}
-
-          {/* Missing Ingredients */}
-          {recipe.missing && recipe.missing.length > 0 && (
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>Missing Ingredients</h3>
-              <ul className={styles.missingList}>
-                {recipe.missing.map((item: string, index: number) => (
-                  <li key={index} className={styles.missingItem}>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Collection Assignment Section */}
-          {!isEditMode && (
-            <section className={styles.section}>
-              <h3 className={styles.sectionTitle}>Collection</h3>
-              {showCollectionSelect ? (
-                <div className={styles.collectionPicker}>
-                  <select
-                    value={selectedCollectionId ?? ''}
-                    onChange={(e) => setSelectedCollectionId(e.target.value ? parseInt(e.target.value, 10) : null)}
-                    className={styles.collectionSelect}
-                  >
-                    <option value="">No collection</option>
-                    {(Array.isArray(collections) ? collections : []).map((collection) => (
-                      <option key={collection.id} value={collection.id}>
-                        {collection.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className={styles.collectionActions}>
-                    <button onClick={handleAssignCollection} className={styles.collectionSaveBtn}>
-                      Save
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowCollectionSelect(false);
-                        setSelectedCollectionId(recipe?.collection_id || null);
-                      }}
-                      className={styles.collectionCancelBtn}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className={styles.collectionDisplay}>
-                  <span className={styles.collectionName}>
-                    {recipe?.collection_id
-                      ? (Array.isArray(collections) ? collections : []).find((c) => c.id === recipe.collection_id)?.name || 'Unknown'
-                      : 'None'}
-                  </span>
-                  <button onClick={() => setShowCollectionSelect(true)} className={styles.collectionChangeBtn}>
-                    <FolderOpen size={12} />
-                    Change
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
         </div>
 
         {/* Footer */}
@@ -1123,9 +1149,12 @@ export function RecipeDetailModal({
             </>
           ) : (
             <>
+              <button type="button" onClick={() => setIsMaking(true)} className={styles.makeBtn}>
+                Make It
+              </button>
               <button
                 onClick={onToggleFavorite}
-                className={styles.favoriteBtn}
+                className={styles.madeBtn}
               >
                 <Star
                   size={16}
@@ -1176,5 +1205,8 @@ export function RecipeDetailModal({
         </div>
       </div>
     </div>
+    {/* Outside the overlay, where a click would close the recipe */}
+    {isMaking && <MakeMode recipe={recipe} onClose={() => setIsMaking(false)} />}
+    </>
   );
 }

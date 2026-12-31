@@ -2,33 +2,33 @@
 
 import React from 'react';
 import { Search, X } from 'lucide-react';
-import type { Collection } from '@/types';
+import type { Collection, Readiness } from '@/types';
 import type { SpiritCategory } from '@/lib/spirits';
-import { MASTERY_FILTERS, getMasteryCount } from './recipeUtils';
+import { READINESS_TIERS } from '@/lib/readiness';
 import styles from './recipes.module.css';
 
 interface MasteryFilterBarProps {
   masteryFilter: string | null;
-  shoppingListStats: { craftable?: number; almost?: number; needFew?: number; majorGaps?: number } | null;
+  /** Null until it's known */
+  counts: Record<Readiness, number> | null;
   onFilterClick: (filterKey: string) => void;
   onClear: () => void;
 }
 
 export function MasteryFilterBar({
   masteryFilter,
-  shoppingListStats,
+  counts,
   onFilterClick,
   onClear,
 }: MasteryFilterBarProps) {
   return (
     <div className={styles.filterBar}>
       <span className={styles.filterLabel}>Filter:</span>
-      {MASTERY_FILTERS.map((stat) => {
+      {READINESS_TIERS.map((stat) => {
         const isActive = masteryFilter === stat.filter;
-        const count = getMasteryCount(stat.key, shoppingListStats);
         return (
           <button
-            key={stat.key}
+            key={stat.readiness}
             onClick={() => onFilterClick(stat.filter)}
             className={`${styles.masteryPill} ${isActive ? styles.active : ''}`}
           >
@@ -41,7 +41,7 @@ export function MasteryFilterBar({
                 color: isActive ? 'white' : stat.color
               }}
             >
-              {count}
+              {counts ? counts[stat.readiness] : '–'}
             </span>
           </button>
         );
@@ -132,7 +132,7 @@ export function SearchControls({
   spiritTypes,
   placeholder = 'Search recipes...',
   showCount = false,
-  count = 0,
+  count,
   showBackButton = false,
   onSearchChange,
   onSpiritChange,
@@ -176,7 +176,7 @@ export function SearchControls({
           </option>
         ))}
       </select>
-      {showCount && (
+      {showCount && count !== undefined && (
         <span className={styles.recipeCount}>{count} recipes</span>
       )}
     </div>

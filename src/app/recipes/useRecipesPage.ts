@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
+import { useReadiness } from '@/hooks/useReadiness';
+import { READINESS_TIERS, countReadiness } from '@/lib/readiness';
 import { useToast } from '@/components/ui';
 import { recipeApi } from '@/lib/api';
 import type { Recipe, Collection } from '@/types';
@@ -44,16 +46,14 @@ export function useRecipesPage() {
     updateRecipe,
     markRecipeMade,
     bulkDeleteRecipes,
+    hasShoppingListError,
     shoppingListStats,
-    craftableRecipes,
-    nearMissRecipes,
-    needFewRecipes,
-    majorGapsRecipes,
     isLoadingRecipes,
     fetchShoppingList,
     fetchItems,
   } = useStore();
   const { showToast } = useToast();
+  const readinessById = useReadiness();
   const [hasInitiallyLoaded, setHasInitiallyLoaded] = useState(false);
 
   // State
@@ -108,10 +108,10 @@ export function useRecipesPage() {
         const firstResult = await recipeApi.getAll(1, 100, options);
         let allRecipes = [...firstResult.recipes];
         const totalPages = firstResult.pagination.totalPages;
-        for (let p = 2; p <= totalPages; p++) {
-          const pageResult = await recipeApi.getAll(p, 100, options);
-          allRecipes = [...allRecipes, ...pageResult.recipes];
-        }
+        const rest = await Promise.all(
+          Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => recipeApi.getAll(index + 2, 100, options))
+        );
+        allRecipes = allRecipes.concat(...rest.map((pageResult) => pageResult.recipes));
         // Deduplicate to prevent React key warnings
         const uniqueRecipes = deduplicateRecipes(allRecipes);
         useStore.setState({ recipes: uniqueRecipes });
@@ -216,10 +216,8 @@ export function useRecipesPage() {
 
   // Check if recipe is craftable
   const isRecipeCraftable = useCallback((recipe: Recipe): boolean => {
-    return craftableRecipes.some(c =>
-      c.id === recipe.id || c.name.toLowerCase() === recipe.name.toLowerCase()
-    );
-  }, [craftableRecipes]);
+    return readinessById.get(recipe.id ?? -1)?.readiness === 'ready';
+  }, [readinessById]);
 
   // Filter recipes (client-side for spirit filter, server handled search)
   const filteredRecipes = useMemo(() => {
@@ -238,25 +236,9 @@ export function useRecipesPage() {
         recipeSpirits.includes(filterSpirit);
 
       if (masteryFilter) {
-        const matchesList = (list: Array<{ id?: number; name: string }> = []) => {
-          return list.some(entry => {
-            if (recipe.id && entry.id) return entry.id === recipe.id;
-            return entry.name.toLowerCase() === recipe.name.toLowerCase();
-          });
-        };
-
-        switch (masteryFilter) {
-          case 'craftable':
-            return matchesSearch && matchesSpirit && matchesList(craftableRecipes);
-          case 'almost':
-            return matchesSearch && matchesSpirit && matchesList(nearMissRecipes);
-          case 'need-few':
-            return matchesSearch && matchesSpirit && matchesList(needFewRecipes);
-          case 'major-gaps':
-            return matchesSearch && matchesSpirit && matchesList(majorGapsRecipes);
-          default:
-            return false;
-        }
+        const tier = READINESS_TIERS.find(({ filter }) => filter === masteryFilter);
+        return matchesSearch && matchesSpirit && tier !== undefined
+          && readinessById.get(recipe.id ?? -1)?.readiness === tier.readiness;
       }
 
       const matchesCollection = activeCollection
@@ -265,7 +247,7 @@ export function useRecipesPage() {
 
       return matchesSearch && matchesSpirit && matchesCollection;
     });
-  }, [recipesArray, searchQuery, filterSpirit, masteryFilter, activeCollection, activeTab, craftableRecipes, nearMissRecipes, needFewRecipes, majorGapsRecipes]);
+  }, [recipesArray, searchQuery, filterSpirit, masteryFilter, activeCollection, activeTab, readinessById]);
 
   // Pagination for collection view
   const collectionTotalPages = activeCollection
@@ -333,7 +315,10 @@ export function useRecipesPage() {
   // Counts
   const uncategorizedCount = uncategorizedRecipes.length;
   const totalRecipeCount = pagination.total || recipesArray.length;
-  const craftableCount = shoppingListStats?.craftable || 0;
+  const readinessCounts = useMemo(
+    () => (shoppingListStats ? countReadiness([...readinessById.values()]) : null),
+    [shoppingListStats, readinessById]
+  );
   const favoritesCount = favoritesArray.length;
 
   // Get favorite recipes (full recipe data for each favorite)
@@ -646,7 +631,9 @@ export function useRecipesPage() {
     // Counts
     uncategorizedCount,
     totalRecipeCount,
-    craftableCount,
+    readinessCounts,
+    hasShoppingListError,
+    fetchShoppingList,
     favoritesCount,
     shoppingListStats,
 

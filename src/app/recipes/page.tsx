@@ -14,6 +14,7 @@ import {
   RecipeGrid,
   PaginationControls,
   LoadingState,
+  ReadinessError,
   EmptyState,
   CollectionsEmptyState,
   CollectionsGrid,
@@ -45,8 +46,8 @@ function RecipesPageContent() {
       <div className={styles.container}>
         {/* Header */}
         <PageHeader
-          totalCount={state.totalRecipeCount}
-          craftableCount={state.craftableCount}
+          totalCount={state.hasInitiallyLoaded ? state.totalRecipeCount : null}
+          craftableCount={state.readinessCounts?.ready ?? null}
           onImportCSV={() => state.setCsvModalOpen(true)}
           onNewRecipe={() => state.setAddRecipeModalOpen(true)}
         />
@@ -54,7 +55,7 @@ function RecipesPageContent() {
         {/* Mastery Filter Pills */}
         <MasteryFilterBar
           masteryFilter={state.masteryFilter}
-          shoppingListStats={state.shoppingListStats}
+          counts={state.readinessCounts}
           onFilterClick={state.handleMasteryFilterClick}
           onClear={() => router.push('/recipes')}
         />
@@ -143,7 +144,7 @@ function RecipesPageContent() {
             )}
 
             {/* Loading State */}
-            {state.isLoadingRecipes && !state.hasInitiallyLoaded && (
+            {!state.hasInitiallyLoaded && (
               <LoadingState />
             )}
 
@@ -200,16 +201,18 @@ function RecipesPageContent() {
               spiritTypes={state.spiritTypes}
               placeholder="Search all recipes..."
               showCount
-              count={state.filteredRecipes.length}
+              count={state.hasInitiallyLoaded ? state.filteredRecipes.length : undefined}
               onSearchChange={state.setSearchQuery}
               onSpiritChange={state.setFilterSpirit}
             />
 
-            {state.isLoadingRecipes && !state.hasInitiallyLoaded ? (
+            {state.masteryFilter && !state.readinessCounts && state.hasShoppingListError ? (
+              <ReadinessError onRetry={() => { state.fetchShoppingList().catch(console.error); }} />
+            ) : !state.hasInitiallyLoaded || (state.masteryFilter && !state.readinessCounts) ? (
               <LoadingState />
             ) : state.filteredRecipes.length === 0 ? (
               <EmptyState
-                hasFilters={!!state.searchQuery || state.filterSpirit !== 'all'}
+                hasFilters={!!state.searchQuery || state.filterSpirit !== 'all' || !!state.masteryFilter}
                 onImportCSV={() => state.setCsvModalOpen(true)}
                 onCreateCollection={() => state.setCollectionModalOpen(true)}
               />
@@ -253,7 +256,9 @@ function RecipesPageContent() {
               onSpiritChange={state.setFilterSpirit}
             />
 
-            {state.filteredFavoriteRecipes.length === 0 ? (
+            {!state.hasInitiallyLoaded ? (
+              <LoadingState />
+            ) : state.filteredFavoriteRecipes.length === 0 ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyIcon}>★</div>
                 <h3 className={styles.emptyTitle}>

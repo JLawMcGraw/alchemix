@@ -5,6 +5,7 @@
  * Extracted from routes/recipes.ts for testability and reusability.
  */
 
+import type { MadeDetails } from './NotebookService';
 import { queryOne, queryAll, execute, transaction } from '../database/db';
 import { sanitizeString } from '../utils/inputValidator';
 import { Recipe } from '../types';
@@ -237,37 +238,54 @@ export class RecipeService {
   }
 
   /**
-   * Record that the user made this recipe: increment times_made and stamp last_made_at.
+   * Record that the user made this recipe: increment times_made, stamp last_made_at
+   * and add it to the notebook, with what they thought of it if they said.
    * Returns the updated counters, or null if the recipe isn't found / not theirs.
    */
   async markMade(
     recipeId: number,
-    userId: number
+    userId: number,
+    details: MadeDetails = { rating: null, note: null, bottles: [] }
   ): Promise<{ times_made: number; last_made_at: string } | null> {
     const row = await queryOne<{ times_made: number; last_made_at: string }>(
-      `UPDATE recipes
-       SET times_made = times_made + 1, last_made_at = NOW()
-       WHERE id = $1 AND user_id = $2
-       RETURNING times_made, last_made_at`,
-      [recipeId, userId]
+      `WITH updated AS (
+         UPDATE recipes
+         SET times_made = times_made + 1, last_made_at = NOW()
+         WHERE id = $1 AND user_id = $2
+         RETURNING id, user_id, name, times_made, last_made_at
+       ), logged AS (
+         INSERT INTO drink_log (user_id, recipe_id, recipe_name, rating, note, bottles)
+         SELECT user_id, id, name, $3, $4, $5::jsonb FROM updated
+       )
+       SELECT times_made, last_made_at FROM updated`,
+      [recipeId, userId, details.rating, details.note, JSON.stringify(details.bottles)]
     );
     return row ?? null;
   }
 
   /**
-   * Undo a "made" mark: decrement times_made (floored at 0) and clear last_made_at
-   * once the count returns to zero. Returns updated counters, or null if not found.
+   * Undo a "made" mark: decrement times_made (floored at 0), clear last_made_at once
+   * the count returns to zero, and take the newest entry out of the notebook.
+   * An entry with a rating or a note stays: that's more than a miscounted drink.
+   * Returns updated counters, or null if not found.
    */
   async unmarkMade(
     recipeId: number,
     userId: number
   ): Promise<{ times_made: number; last_made_at: string | null } | null> {
     const row = await queryOne<{ times_made: number; last_made_at: string | null }>(
-      `UPDATE recipes
-       SET times_made = GREATEST(times_made - 1, 0),
-           last_made_at = CASE WHEN times_made - 1 <= 0 THEN NULL ELSE last_made_at END
-       WHERE id = $1 AND user_id = $2
-       RETURNING times_made, last_made_at`,
+      `WITH updated AS (
+         UPDATE recipes
+         SET times_made = GREATEST(times_made - 1, 0),
+             last_made_at = CASE WHEN times_made - 1 <= 0 THEN NULL ELSE last_made_at END
+         WHERE id = $1 AND user_id = $2
+         RETURNING times_made, last_made_at
+       ), unlogged AS (
+         DELETE FROM drink_log WHERE id = (
+           SELECT id FROM drink_log WHERE recipe_id = $1 AND user_id = $2 ORDER BY made_at DESC, id DESC LIMIT 1
+         ) AND rating IS NULL AND note IS NULL
+       )
+       SELECT times_made, last_made_at FROM updated`,
       [recipeId, userId]
     );
     return row ?? null;

@@ -149,6 +149,12 @@ router.delete('/account', authMiddleware, asyncHandler(async (req: Request, res:
   });
 }));
 
+/** A date from an export file, or null if it isn't one */
+function readDate(value: unknown): Date | null {
+  // As a Date, because the database driver reads and writes those in the same time zone
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value) : null;
+}
+
 /**
  * GET /auth/export - Export All User Data
  *
@@ -186,6 +192,8 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
   const recipes = await queryAll('SELECT * FROM recipes WHERE user_id = $1', [userId]);
   const favorites = await queryAll('SELECT * FROM favorites WHERE user_id = $1', [userId]);
   const collections = await queryAll('SELECT * FROM collections WHERE user_id = $1', [userId]);
+  const drinkLog = await queryAll('SELECT * FROM drink_log WHERE user_id = $1 ORDER BY made_at, id', [userId]);
+  const experiments = await queryAll('SELECT * FROM experiments WHERE user_id = $1 ORDER BY created_at, id', [userId]);
 
   const exportData = {
     user: {
@@ -198,6 +206,8 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
     recipes,
     favorites,
     collections,
+    drinkLog,
+    experiments,
     exportedAt: new Date().toISOString()
   };
 
@@ -218,7 +228,9 @@ router.get('/export', authMiddleware, asyncHandler(async (req: Request, res: Res
  *     "inventory": [...],
  *     "recipes": [...],
  *     "favorites": [...],
- *     "collections": [...]
+ *     "collections": [...],
+ *     "drinkLog": [...],
+ *     "experiments": [...]
  *   },
  *   "options": {
  *     "overwrite": false  // If true, clears existing data before import
@@ -253,8 +265,11 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
     inventory: 0,
     recipes: 0,
     favorites: 0,
-    collections: 0
+    collections: 0,
+    notebook: 0
   };
+  /** Ids in the file to ids here, so that notebook entries still open their recipe */
+  const recipeIds = new Map<unknown, number>();
 
   try {
     // Use transaction for atomicity
@@ -265,6 +280,9 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
         await client.query('DELETE FROM recipes WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM collections WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM inventory_items WHERE user_id = $1', [userId]);
+        // Files from before the notebook existed don't replace it
+        if (Array.isArray(data.drinkLog)) await client.query('DELETE FROM drink_log WHERE user_id = $1', [userId]);
+        if (Array.isArray(data.experiments)) await client.query('DELETE FROM experiments WHERE user_id = $1', [userId]);
       }
 
       // Import collections first (recipes may reference them)
@@ -318,17 +336,21 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
             const ingredients = typeof recipe.ingredients === 'string'
               ? recipe.ingredients
               : JSON.stringify(recipe.ingredients);
-            await client.query(`
-              INSERT INTO recipes (user_id, name, ingredients, instructions, glass, category)
-              VALUES ($1, $2, $3, $4, $5, $6)
+            const { rows } = await client.query(`
+              INSERT INTO recipes (user_id, name, ingredients, instructions, glass, category, times_made, last_made_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+              RETURNING id
             `, [
               userId,
               recipe.name,
               ingredients,
               recipe.instructions || null,
               recipe.glass || null,
-              recipe.category || null
+              recipe.category || null,
+              Number.isInteger(recipe.times_made) && recipe.times_made > 0 ? recipe.times_made : 0,
+              readDate(recipe.last_made_at)
             ]);
+            if (recipe.id && rows?.[0]) recipeIds.set(recipe.id, rows[0].id);
             imported.recipes++;
           }
         }
@@ -344,6 +366,50 @@ router.post('/import', authMiddleware, asyncHandler(async (req: Request, res: Re
               [userId, recipeName]
             );
             imported.favorites++;
+          }
+        }
+      }
+
+      // Import the notebook
+      if (Array.isArray(data.drinkLog)) {
+        for (const entry of data.drinkLog) {
+          if (entry?.recipe_name) {
+            await client.query(
+              `INSERT INTO drink_log (user_id, recipe_id, recipe_name, rating, note, bottles, made_at)
+               VALUES ($1, $2, $3, $4, $5, $6::jsonb, COALESCE($7::timestamp, NOW()))`,
+              [
+                userId,
+                recipeIds.get(entry.recipe_id) ?? null,
+                entry.recipe_name,
+                [1, 2, 3].includes(entry.rating) ? entry.rating : null,
+                entry.note || null,
+                JSON.stringify(Array.isArray(entry.bottles) ? entry.bottles : []),
+                readDate(entry.made_at)
+              ]
+            );
+            imported.notebook++;
+          }
+        }
+      }
+      if (Array.isArray(data.experiments)) {
+        for (const entry of data.experiments) {
+          if (entry?.title && entry.label_a && entry.label_b && ['a', 'b', 'tie'].includes(entry.winner)) {
+            await client.query(
+              `INSERT INTO experiments (user_id, title, recipe_a_id, recipe_b_id, label_a, label_b, winner, note, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9::timestamp, NOW()))`,
+              [
+                userId,
+                entry.title,
+                recipeIds.get(entry.recipe_a_id) ?? null,
+                recipeIds.get(entry.recipe_b_id) ?? null,
+                entry.label_a,
+                entry.label_b,
+                entry.winner,
+                entry.note || null,
+                readDate(entry.created_at)
+              ]
+            );
+            imported.notebook++;
           }
         }
       }

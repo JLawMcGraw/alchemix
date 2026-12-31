@@ -5,6 +5,7 @@
  */
 
 import type {
+  DrinkReadiness,
   User,
   ShoppingListSuggestion,
   ShoppingListStats,
@@ -116,6 +117,7 @@ export interface ShoppingListResponse {
   nearMissRecipes: NearMissRecipe[];
   needFewRecipes: NeedFewRecipe[];
   majorGapsRecipes: MajorGapsRecipe[];
+  readiness: DrinkReadiness[];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

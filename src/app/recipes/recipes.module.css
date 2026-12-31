@@ -1039,19 +1039,32 @@
     padding: var(--space-3) var(--space-2);
   }
 
-  .header {
-    flex-direction: column;
-    align-items: flex-start;
+  .container {
+    gap: var(--space-2);
   }
 
   .headerActions {
-    width: 100%;
-    flex-wrap: wrap;
+    gap: 8px;
   }
 
+  /* One row that scrolls sideways, so the recipes start on the first screen */
   .filterBar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 calc(var(--space-2) * -1);
+    padding: 0 var(--space-2);
     overflow-x: auto;
-    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+
+  .filterBar::-webkit-scrollbar,
+  .filterLabel,
+  .tipCard {
+    display: none;
+  }
+
+  .masteryPill {
+    flex-shrink: 0;
   }
 
   .collectionsGrid {
@@ -1063,12 +1076,17 @@
   }
 
   .controls {
-    flex-direction: column;
-    align-items: stretch;
+    gap: 8px;
   }
 
   .searchWrapper {
+    flex: 1 1 160px;
+    min-width: 0;
     max-width: none;
+  }
+
+  .recipeCount {
+    width: 100%;
   }
 
   .bulkBar {

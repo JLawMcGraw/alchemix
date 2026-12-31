@@ -3,18 +3,24 @@
 import React, { memo, useMemo } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { Star, Check, Wine } from 'lucide-react';
-import type { Recipe } from '@/types';
+import type { MissingItem, Recipe } from '@/types';
+import { GlassIcon } from '@/components/GlassIcon';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { SPIRIT_COLORS, detectSpiritTypes } from '@/lib/colors';
+import { readGlass } from '@/lib/glass';
+import { groupMissing } from '@/lib/readiness';
 import { parseIngredients } from '@/lib/utils';
 import styles from './RecipeCard.module.css';
+
+const NOTHING_MISSING: MissingItem[] = [];
 
 interface RecipeCardProps {
   recipe: Recipe;
   isFavorited?: boolean;
   isSelected?: boolean;
   isCraftable?: boolean;
-  missingIngredients?: string[];
+  /** What the drink still needs, and how to get it */
+  missing?: MissingItem[];
   timesMade?: number;
   onSelect?: () => void;
   onToggleSelection?: () => void;
@@ -23,12 +29,15 @@ interface RecipeCardProps {
   onLogMade?: () => void;
 }
 
+const missingKey = (missing: MissingItem[] = NOTHING_MISSING): string =>
+  missing.map(({ kind, name }) => `${kind}:${name}`).join('|');
+
 function RecipeCardComponent({
   recipe,
   isFavorited = false,
   isSelected = false,
   isCraftable = false,
-  missingIngredients = [],
+  missing = NOTHING_MISSING,
   timesMade = 0,
   onSelect,
   onToggleSelection,
@@ -45,7 +54,7 @@ function RecipeCardComponent({
       : detectSpiritTypes(ingredients),
     [recipe.spirit_type, ingredients]
   );
-  const primarySpirit = spiritTypes[0] || 'spirit';
+  const glass = useMemo(() => readGlass(recipe), [recipe]);
 
   return (
     <div
@@ -55,6 +64,7 @@ function RecipeCardComponent({
       {/* Molecular Visualization */}
       <div className={styles.thumbnail} ref={thumbnailRef}>
         {isNearViewport && <RecipeMolecule recipe={recipe} size="thumbnail" showLegend={false} />}
+        {glass && <GlassIcon glass={glass} className={styles.glass} />}
       </div>
 
       {/* Card Content */}
@@ -145,11 +155,13 @@ function RecipeCardComponent({
         </p>
 
         {/* Missing Ingredients */}
-        {!isCraftable && missingIngredients.length > 0 && (
+        {!isCraftable && missing.length > 0 && (
           <div className={styles.missingSection}>
-            <span className={styles.missingText}>
-              Missing: {missingIngredients.join(', ')}
-            </span>
+            {groupMissing(missing).map(({ kind, label, names }) => (
+              <span key={kind} className={`${styles.missingText} ${kind === 'bottle' ? styles.missingBottle : ''}`}>
+                {label}: {names.join(', ')}
+              </span>
+            ))}
           </div>
         )}
       </div>
@@ -168,11 +180,12 @@ export const RecipeCard = memo(RecipeCardComponent, (prevProps, nextProps) => {
     prevProps.recipe.name === nextProps.recipe.name &&
     prevProps.recipe.ingredients === nextProps.recipe.ingredients &&
     prevProps.recipe.formula === nextProps.recipe.formula &&
+    prevProps.recipe.glass === nextProps.recipe.glass &&
+    prevProps.recipe.instructions === nextProps.recipe.instructions &&
     prevProps.isFavorited === nextProps.isFavorited &&
     prevProps.timesMade === nextProps.timesMade &&
     prevProps.isSelected === nextProps.isSelected &&
     prevProps.isCraftable === nextProps.isCraftable &&
-    prevProps.missingIngredients?.length === nextProps.missingIngredients?.length &&
-    prevProps.missingIngredients?.join(',') === nextProps.missingIngredients?.join(',')
+    (prevProps.missing === nextProps.missing || missingKey(prevProps.missing) === missingKey(nextProps.missing))
   );
 });

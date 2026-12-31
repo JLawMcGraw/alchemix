@@ -6,7 +6,7 @@ import { Button } from '@/components/ui';
 import { Card } from '@/components/ui/Card';
 import { RecipeCard } from '@/components/RecipeCard';
 import type { Recipe, Collection } from '@/types';
-import { useMissingIngredients } from '@/hooks/useMissingIngredients';
+import { useReadiness } from '@/hooks/useReadiness';
 import styles from './recipes.module.css';
 
 interface RecipeGridProps {
@@ -30,7 +30,7 @@ export function RecipeGrid({
   onToggleFavorite,
   onLogMade,
 }: RecipeGridProps) {
-  const missingById = useMissingIngredients();
+  const readinessById = useReadiness();
 
   return (
     <div className={styles.recipesGrid}>
@@ -41,7 +41,7 @@ export function RecipeGrid({
           isFavorited={isFavorited(recipe.id!)}
           isSelected={selectedRecipes.has(recipe.id!)}
           isCraftable={isRecipeCraftable(recipe)}
-          missingIngredients={missingById.get(recipe.id!)}
+          missing={readinessById.get(recipe.id!)?.missing}
           timesMade={recipe.times_made}
           onSelect={() => onSelectRecipe(recipe)}
           onToggleSelection={() => onToggleSelection(recipe.id!)}
@@ -97,6 +97,17 @@ export function LoadingState({ message = 'Loading your recipes...' }: LoadingSta
       <div className={styles.emptyState}>
         <div className={styles.loadingSpinner} />
         <h3 className={styles.emptyTitle}>{message}</h3>
+      </div>
+    </Card>
+  );
+}
+
+export function ReadinessError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Card padding="lg">
+      <div className={styles.emptyState} role="alert">
+        <h3 className={styles.emptyTitle}>Couldn&apos;t check your bar</h3>
+        <Button variant="outline" onClick={onRetry}>Try again</Button>
       </div>
     </Card>
   );

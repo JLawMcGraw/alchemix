@@ -10,7 +10,7 @@ import { RecipeDetailModal } from '@/components/modals/RecipeDetailModal';
 import { ItemDetailModal } from '@/components/modals/ItemDetailModal';
 import { AddBottleModal } from '@/components/modals/AddBottleModal';
 import { getPeriodicTags } from '@/lib/periodicTableV2';
-import type { Recipe, InventoryItem, InventoryCategory, InventoryItemInput, PeriodicGroup, ShoppingListItem } from '@/types';
+import type { Recipe, InventoryItem, InventoryCategory, InventoryItemInput, MissingKind, PeriodicGroup, ShoppingListItem } from '@/types';
 import styles from './shopping-list.module.css';
 
 const GROUP_TO_CATEGORY: Record<PeriodicGroup, InventoryCategory> = {
@@ -21,6 +21,12 @@ const GROUP_TO_CATEGORY: Record<PeriodicGroup, InventoryCategory> = {
   Reagent: 'mixer',
   Catalyst: 'bitters',
 };
+
+const KIND_TABS: { kind: MissingKind; label: string }[] = [
+  { kind: 'bottle', label: 'Bottles' },
+  { kind: 'grocery', label: 'Groceries' },
+  { kind: 'homemade', label: 'Make at Home' },
+];
 
 export default function ShoppingListPage() {
   const router = useRouter();
@@ -59,6 +65,7 @@ export default function ShoppingListPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [stockingItem, setStockingItem] = useState<ShoppingListItem | null>(null);
+  const [selectedKind, setSelectedKind] = useState<MissingKind | null>(null);
   const ITEMS_PER_PAGE = 7;
 
   // Keep the ingredient as the type, so "Tanqueray" still counts as the "Gin" recipes ask for
@@ -102,7 +109,7 @@ export default function ShoppingListPage() {
   }, [recipes]);
 
   // Build recommendations with their unlocked recipes
-  const recommendations = useMemo(() => {
+  const allRecommendations = useMemo(() => {
     return shoppingListSuggestions.map((suggestion, index) => {
       // Find all near-miss recipes that need this ingredient
       const recipesForIngredient = safeNearMissRecipes
@@ -116,10 +123,17 @@ export default function ShoppingListPage() {
           .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
           .join(' '),
         unlocks: suggestion.unlocks,
+        kind: suggestion.kind ?? 'bottle',
+        recipeId: suggestion.recipeId,
         recipes: recipesForIngredient,
       };
     });
   }, [shoppingListSuggestions, safeNearMissRecipes, enrichRecipe]);
+
+  // A bottle is a purchase, an orange is on the way home, and a syrup is made in the kitchen
+  const tabs = KIND_TABS.map((tab) => ({ ...tab, count: allRecommendations.filter((rec) => rec.kind === tab.kind).length }));
+  const activeKind = selectedKind ?? tabs.find(({ count }) => count > 0)?.kind ?? 'bottle';
+  const recommendations = allRecommendations.filter((rec) => rec.kind === activeKind);
 
   const topPick = recommendations[0];
 
@@ -233,6 +247,13 @@ export default function ShoppingListPage() {
     }
   };
 
+  const openHouseRecipe = (id: number | undefined) => {
+    const recipe = (Array.isArray(recipes) ? recipes : []).find((r) => r.id === id);
+    if (!recipe) return;
+    setSelectedRecipe(recipe);
+    setIsModalOpen(true);
+  };
+
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setSelectedRecipe(null);
@@ -276,7 +297,7 @@ export default function ShoppingListPage() {
   const uncheckedItems = shoppingListItems.filter((item) => !item.checked);
   const checkedItems = shoppingListItems.filter((item) => item.checked);
   const totalUnlocks = uncheckedItems.reduce((sum, item) => {
-    const rec = recommendations.find(
+    const rec = allRecommendations.find(
       (r) => r.name.toLowerCase() === item.name.toLowerCase()
     );
     return sum + (rec?.unlocks || 0);
@@ -292,16 +313,14 @@ export default function ShoppingListPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>What Should I Buy Next?</h1>
           <p className={styles.subtitle}>
-            <span className={styles.craftableCount}>{craftableCount} craftable</span>
+            <span className={styles.craftableCount}>{craftableCount} ready to make</span>
             {' · '}
-            <span className={styles.nearMissCount}>{nearMissCount} near misses</span>
-            {' · '}
-            {recommendations.length} recommendations
+            <span className={styles.nearMissCount}>{nearMissCount} one ingredient away</span>
           </p>
         </div>
 
         {/* Loading State */}
-        {isLoadingShoppingList && (
+        {isLoadingShoppingList && !shoppingListStats && (
           <div className={styles.loadingContainer}>
             <Spinner />
             <p className={styles.loadingText}>Analyzing your bar inventory...</p>
@@ -309,10 +328,33 @@ export default function ShoppingListPage() {
         )}
 
         {/* Main Content */}
-        {!isLoadingShoppingList && (
+        {(!isLoadingShoppingList || shoppingListStats) && (
           <div className={styles.mainGrid}>
             {/* Left Column: Recommendations */}
             <div className={styles.leftColumn}>
+              {allRecommendations.length > 0 && (
+                <div className={styles.kindTabs}>
+                  {tabs.map(({ kind, label, count }) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-pressed={kind === activeKind}
+                      className={`${styles.kindTab} ${kind === activeKind ? styles.kindTabActive : ''}`}
+                      onClick={() => {
+                        setSelectedKind(kind);
+                        setCurrentPage(1);
+                        setExpandedIngredient(null);
+                      }}
+                    >
+                      {label} <span className={styles.kindTabCount}>{count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {allRecommendations.length > 0 && recommendations.length === 0 && (
+                <p className={styles.kindEmpty}>Nothing here is the last thing a drink needs.</p>
+              )}
+
               {/* Top Pick Hero */}
               {topPick && (
                 <div className={styles.topPickCard}>
@@ -338,6 +380,11 @@ export default function ShoppingListPage() {
                     <p className={styles.topPickDesc}>
                       Unlocks {topPick.unlocks} new recipe{topPick.unlocks !== 1 ? 's' : ''}
                     </p>
+                    {topPick.recipeId !== undefined && (
+                      <button type="button" className={styles.houseRecipeBtn} onClick={() => openHouseRecipe(topPick.recipeId)}>
+                        You have a recipe for this
+                      </button>
+                    )}
                     {topPick.recipes.length > 0 && (
                       <div className={styles.recipeChips}>
                         {topPick.recipes.map((recipe, idx) => (
@@ -404,6 +451,11 @@ export default function ShoppingListPage() {
                           {/* Expanded Recipes */}
                           {expandedIngredient === rec.id && rec.recipes.length > 0 && (
                             <div className={styles.expandedRecipes}>
+                              {rec.recipeId !== undefined && (
+                                <button type="button" className={styles.houseRecipeBtn} onClick={() => openHouseRecipe(rec.recipeId)}>
+                                  You have a recipe for this
+                                </button>
+                              )}
                               <p className={styles.expandedLabel}>Unlocks these recipes:</p>
                               <div className={styles.recipeChips}>
                                 {rec.recipes.map((recipe, idx) => (
@@ -451,7 +503,7 @@ export default function ShoppingListPage() {
               )}
 
               {/* Empty State - No inventory */}
-              {recommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems === 0 && (
+              {allRecommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems === 0 && (
                 <div className={styles.quickStartCard}>
                   <ShoppingCart size={32} className={styles.quickStartIcon} />
                   <h3 className={styles.quickStartTitle}>Smart Shopping</h3>
@@ -465,7 +517,7 @@ export default function ShoppingListPage() {
               )}
 
               {/* Empty State - Has inventory but no recommendations */}
-              {recommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems > 0 && shoppingListStats.totalRecipes > 0 && (
+              {allRecommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems > 0 && shoppingListStats.totalRecipes > 0 && (
                 <div className={styles.emptyState}>
                   <p className={styles.emptyTitle}>No Recommendations Available</p>
                   <p className={styles.emptyText}>
@@ -476,7 +528,7 @@ export default function ShoppingListPage() {
               )}
 
               {/* Empty State - No recipes */}
-              {recommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems > 0 && shoppingListStats.totalRecipes === 0 && (
+              {allRecommendations.length === 0 && shoppingListStats && shoppingListStats.inventoryItems > 0 && shoppingListStats.totalRecipes === 0 && (
                 <div className={styles.emptyState}>
                   <p className={styles.emptyTitle}>No Recipes Found</p>
                   <p className={styles.emptyText}>

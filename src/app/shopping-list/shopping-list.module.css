@@ -896,3 +896,55 @@
 :global([data-theme="dark"]) .customItemAddBtn:hover {
   background: #0F766E;
 }
+
+/* Bottles, groceries or homemade */
+.kindTabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.kindTab {
+  padding: 8px 0;
+  margin-bottom: -1px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.kindTab:hover,
+.kindTabActive {
+  color: var(--color-text-body);
+}
+
+.kindTabActive {
+  border-bottom-color: var(--color-text-body);
+}
+
+.kindTabCount {
+  margin-left: 4px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.kindEmpty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.houseRecipeBtn {
+  padding: 0;
+  margin-bottom: 12px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

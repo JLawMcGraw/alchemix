@@ -59,7 +59,8 @@ router.get('/smart', asyncHandler(async (req: Request, res: Response) => {
     craftableRecipes: result.craftableRecipes,
     nearMissRecipes: result.nearMissRecipes,
     needFewRecipes: result.needFewRecipes,
-    majorGapsRecipes: result.majorGapsRecipes
+    majorGapsRecipes: result.majorGapsRecipes,
+    readiness: result.readiness
   });
 }));
 

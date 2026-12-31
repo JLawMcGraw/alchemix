@@ -308,3 +308,37 @@ CREATE TABLE IF NOT EXISTS bartender_suggestions (
   suggested_at TIMESTAMP NOT NULL DEFAULT NOW(),
   PRIMARY KEY (user_id, recipe_id)
 );
+
+-- ============================================================================
+-- LAB NOTEBOOK
+-- ============================================================================
+-- What the user thought of the drinks they made. The recipe's name is kept as
+-- well, so that notes outlive a recipe that is deleted or imported again.
+CREATE TABLE IF NOT EXISTS drink_log (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+  recipe_name TEXT NOT NULL,
+  rating SMALLINT CHECK (rating BETWEEN 1 AND 3),  -- 1 not for me, 2 good, 3 loved it
+  note TEXT,
+  bottles JSONB NOT NULL DEFAULT '[]',  -- names of the bottles used
+  made_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_drink_log_user_id ON drink_log(user_id, made_at DESC);
+
+-- Side-by-side tastings: two versions of a drink, or one drink with two bottles
+CREATE TABLE IF NOT EXISTS experiments (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  recipe_a_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+  recipe_b_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+  label_a TEXT NOT NULL,
+  label_b TEXT NOT NULL,
+  winner TEXT NOT NULL CHECK (winner IN ('a', 'b', 'tie')),
+  note TEXT,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_experiments_user_id ON experiments(user_id, created_at DESC);

@@ -10,6 +10,7 @@ import { queryAll } from '../../database/db';
 import { logger } from '../../utils/logger';
 import { VALID_CATEGORIES } from '../InventoryService';
 import { shoppingListService } from '../ShoppingListService';
+import { notebookService } from '../NotebookService';
 import { getChat, getRecentSuggestions, getTasteNotes, saveExchange } from './chatHistory';
 import {
   BARTENDER_INSTRUCTIONS,
@@ -126,7 +127,7 @@ function parseIngredients(value: string): string[] {
 }
 
 export async function loadBarData(userId: number): Promise<BarData> {
-  const [recipes, bottles, tasteNotes] = await Promise.all([
+  const [recipes, bottles, tasteNotes, log, experiments] = await Promise.all([
     queryAll<{
       id: number;
       name: string;
@@ -146,12 +147,14 @@ export async function loadBarData(userId: number): Promise<BarData> {
       [userId]
     ),
     queryAll<PromptBottle>(
-      `SELECT name, type, spirit_classification AS classification, abv,
+      `SELECT name, type, spirit_classification AS classification, abv, distillery_location AS location,
               COALESCE(NULLIF(tasting_notes, ''), NULLIF(CONCAT_WS('; ', profile_nose, palate, finish), '')) AS notes
        FROM inventory_items WHERE user_id = $1 AND stock_number > 0 ORDER BY id`,
       [userId]
     ),
     getTasteNotes(userId),
+    notebookService.getLog(userId),
+    notebookService.getExperiments(userId),
   ]);
 
   return {
@@ -165,6 +168,8 @@ export async function loadBarData(userId: number): Promise<BarData> {
     })),
     bottles,
     tasteNotes,
+    log,
+    experiments,
   };
 }
 

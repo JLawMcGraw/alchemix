@@ -204,6 +204,9 @@ export interface ShoppingListItem {
 export interface ShoppingListSuggestion {
   ingredient: string;
   unlocks: number;
+  kind?: MissingKind;
+  /** The user's own recipe for it, when it's homemade and they have one */
+  recipeId?: number;
 }
 
 /**
@@ -216,6 +219,39 @@ export interface ShoppingListStats {
   inventoryItems: number;
   missing2to3?: number;
   missing4plus?: number;
+}
+
+/** How to get a missing ingredient: at the grocery store, in the kitchen, or as a new bottle */
+export type MissingKind = 'grocery' | 'homemade' | 'bottle';
+
+/** One ingredient a drink still needs */
+export interface MissingItem {
+  name: string;
+  kind: MissingKind;
+  /** The user's own recipe for it, when it's homemade and they have one */
+  recipeId?: number;
+}
+
+/**
+ * How close a drink is. "store" needs only groceries, "homemade" needs something
+ * made first (and maybe groceries), "one-bottle" needs a single new bottle.
+ */
+export type Readiness = 'ready' | 'store' | 'homemade' | 'one-bottle' | 'far';
+
+/** How close one drink is, and what it still needs */
+export interface DrinkReadiness {
+  id: number;
+  readiness: Readiness;
+  missing: MissingItem[];
+}
+
+/** How a bottle or a basic covers one line of a recipe */
+export interface IngredientMatch {
+  ingredient: string;
+  /** "basic" is assumed to be in every kitchen, like ice and sugar */
+  status: 'have' | 'basic' | 'missing';
+  /** The user's bottles that work, best first */
+  bottles: { name: string; isCloseMatch: boolean; /** What it tastes like, in one short line */ note?: string }[];
 }
 
 /**
@@ -257,4 +293,39 @@ export interface MajorGapsRecipe {
   ingredients: string[];
   missingCount: number;
   missingIngredients?: string[];
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LAB NOTEBOOK
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** 1 not for me, 2 good, 3 loved it */
+export type DrinkRating = 1 | 2 | 3;
+
+/** One time the user made a drink */
+export interface DrinkLogEntry {
+  id: number;
+  /** Null once the recipe is deleted */
+  recipe_id: number | null;
+  recipe_name: string;
+  rating: DrinkRating | null;
+  note: string | null;
+  bottles: string[];
+  made_at: string;
+}
+
+/** The result of tasting two versions of a drink side by side */
+export interface ExperimentInput {
+  title: string;
+  recipe_a_id: number | null;
+  recipe_b_id: number | null;
+  label_a: string;
+  label_b: string;
+  winner: 'a' | 'b' | 'tie';
+  note: string | null;
+}
+
+export interface Experiment extends ExperimentInput {
+  id: number;
+  created_at: string;
 }

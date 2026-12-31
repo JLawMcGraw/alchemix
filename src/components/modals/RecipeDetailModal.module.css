@@ -177,7 +177,15 @@
 }
 
 /* Molecule Visualization Section */
+.glassIcon {
+  position: absolute;
+  top: 60px;
+  right: 0;
+  color: var(--fg-secondary);
+}
+
 .moleculeSection {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -254,6 +262,19 @@
 
 .ingredientText {
   flex: 1;
+}
+
+/* Which of your bottles to pour */
+.ingredientBottle {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--fg-secondary);
+}
+
+.ingredientBottle strong {
+  font-weight: 500;
+  color: var(--color-accent);
 }
 
 .instructions {
@@ -549,7 +570,7 @@
   background: #0F766E;
 }
 
-.favoriteBtn {
+.makeBtn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -566,7 +587,7 @@
   transition: background 0.1s ease;
 }
 
-.favoriteBtn:hover {
+.makeBtn:hover {
   background: #0F172A;
 }
 
@@ -902,12 +923,12 @@
   color: var(--fg-primary, #F1F5F9);
 }
 
-:global([data-theme="dark"]) .favoriteBtn {
+:global([data-theme="dark"]) .makeBtn {
   background: var(--fg-primary, #F1F5F9);
   color: var(--bg-paper, #0F172A);
 }
 
-:global([data-theme="dark"]) .favoriteBtn:hover {
+:global([data-theme="dark"]) .makeBtn:hover {
   background: white;
 }
 
@@ -1123,5 +1144,62 @@ button.missingItem:disabled {
   .secondaryActionsOpen .exportBtn {
     width: 100%;
     min-height: 44px;
+  }
+}
+
+.availabilityGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Groceries and syrups aren't a real obstacle, so they don't get the alarm color */
+.modal .missingEasy {
+  background: var(--color-ui-bg-base);
+  border-color: var(--border-emphasis);
+  color: var(--fg-primary);
+}
+
+.recipe {
+  margin-bottom: 24px;
+}
+
+.balance {
+  margin-bottom: 0;
+}
+
+/* Computers: molecule and balance on the left, the recipe on the right */
+@media (min-width: 960px) {
+  .modalWide {
+    max-width: 1040px;
+  }
+
+  .contentSplit {
+    display: grid;
+    grid-template-columns: 440px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 40px;
+  }
+
+  .contentSplit .availability {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .contentSplit .moleculeSection {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .contentSplit .balance {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .contentSplit .recipe {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    margin-bottom: 0;
   }
 }

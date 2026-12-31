@@ -28,18 +28,6 @@ export const SPIRIT_KEYWORDS: Record<string, string[]> = {
 };
 
 /**
- * Mastery filter configuration
- */
-export const MASTERY_FILTERS = [
-  { key: 'craftable', label: 'Craftable', color: '#0EBB84', filter: 'craftable' },
-  { key: 'near-miss', label: 'Near Miss', color: '#CEC400', filter: 'almost' },
-  { key: '2-3-away', label: '2-3 Away', color: '#EDA600', filter: 'need-few' },
-  { key: 'major-gaps', label: 'Major Gaps', color: '#7F99BC', filter: 'major-gaps' },
-] as const;
-
-export type MasteryFilterKey = typeof MASTERY_FILTERS[number]['filter'];
-
-/**
  * Check if keyword matches at word boundary (prevents "gin" matching "ginger")
  */
 export const isWordMatch = (text: string, keyword: string): boolean => {
@@ -89,23 +77,6 @@ export const getAvailableSpiritTypes = (recipes: Array<{ ingredients?: string | 
     spirits.forEach(s => allSpirits.add(s as SpiritCategory));
   });
   return ['all', ...Array.from(allSpirits)];
-};
-
-/**
- * Get mastery count from stats
- */
-export const getMasteryCount = (
-  key: string,
-  stats: { craftable?: number; nearMisses?: number; missing2to3?: number; missing4plus?: number } | null
-): number => {
-  if (!stats) return 0;
-  switch (key) {
-    case 'craftable': return stats.craftable || 0;
-    case 'near-miss': return stats.nearMisses || 0;
-    case '2-3-away': return stats.missing2to3 || 0;
-    case 'major-gaps': return stats.missing4plus || 0;
-    default: return 0;
-  }
 };
 
 /**

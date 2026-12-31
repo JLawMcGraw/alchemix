@@ -22,6 +22,11 @@ import type {
   BartenderAction,
   ChatMessage,
   IdentifiedBottle,
+  DrinkLogEntry,
+  DrinkRating,
+  Experiment,
+  ExperimentInput,
+  IngredientMatch,
   ShoppingListResponse,
   ShoppingListStats,
   ShoppingListItem,
@@ -181,6 +186,8 @@ export const authApi = {
     recipes: Recipe[];
     favorites: Favorite[];
     collections: Collection[];
+    drinkLog: DrinkLogEntry[];
+    experiments: Experiment[];
     exportedAt: string;
   }> {
     return request('get', '/auth/export');
@@ -192,6 +199,8 @@ export const authApi = {
       recipes?: Recipe[];
       favorites?: Favorite[];
       collections?: Collection[];
+      drinkLog?: DrinkLogEntry[];
+      experiments?: Experiment[];
     },
     options?: { overwrite?: boolean }
   ): Promise<{
@@ -200,6 +209,8 @@ export const authApi = {
       recipes: number;
       favorites: number;
       collections: number;
+      /** Drinks made and tasting results */
+      notebook: number;
     };
   }> {
     return request('post', '/auth/import', { data, options });
@@ -373,6 +384,13 @@ export const inventoryApi = {
 };
 
 // Recipe API
+/** What the user can say about a drink they made */
+export interface MadeDetails {
+  rating?: DrinkRating;
+  note?: string;
+  bottles?: string[];
+}
+
 export const recipeApi = {
   async getAll(
     page: number = 1,
@@ -429,9 +447,19 @@ export const recipeApi = {
     await apiClient.delete(`/api/recipes/${id}`);
   },
 
-  async markMade(id: number): Promise<{ times_made: number; last_made_at: string | null }> {
-    const { data } = await apiClient.post<{ success: boolean; data: { times_made: number; last_made_at: string | null } }>(`/api/recipes/${id}/made`);
+  /** Records one more time made, with what the user thought of it if they said */
+  async markMade(id: number, details?: MadeDetails): Promise<{ times_made: number; last_made_at: string | null }> {
+    const { data } = await apiClient.post<{ success: boolean; data: { times_made: number; last_made_at: string | null } }>(
+      `/api/recipes/${id}/made`,
+      details
+    );
     return data.data;
+  },
+
+  /** Which of the user's bottles to use for each ingredient line, best first */
+  async getBottles(id: number): Promise<IngredientMatch[]> {
+    const { data } = await apiClient.get<{ success: boolean; data: IngredientMatch[] }>(`/api/recipes/${id}/bottles`);
+    return data.data ?? [];
   },
 
   async unmarkMade(id: number): Promise<{ times_made: number; last_made_at: string | null }> {
@@ -576,6 +604,23 @@ export const collectionsApi = {
   },
 };
 
+// Notebook API
+export const notebookApi = {
+  async get(): Promise<{ log: DrinkLogEntry[]; experiments: Experiment[] }> {
+    const { data } = await apiClient.get<{ success: boolean; data: { log: DrinkLogEntry[]; experiments: Experiment[] } }>('/api/notebook');
+    return data.data;
+  },
+
+  async addExperiment(experiment: ExperimentInput): Promise<Experiment> {
+    const { data } = await apiClient.post<{ success: boolean; data: Experiment }>('/api/notebook/experiments', experiment);
+    return data.data;
+  },
+
+  async deleteExperiment(id: number): Promise<void> {
+    await apiClient.delete(`/api/notebook/experiments/${id}`);
+  },
+};
+
 // Shopping List API
 export const shoppingListApi = {
   async getSmart(): Promise<ShoppingListResponse> {
@@ -587,6 +632,7 @@ export const shoppingListApi = {
       nearMissRecipes?: ShoppingListResponse['nearMissRecipes'];
       needFewRecipes?: ShoppingListResponse['needFewRecipes'];
       majorGapsRecipes?: ShoppingListResponse['majorGapsRecipes'];
+      readiness?: ShoppingListResponse['readiness'];
     }>('/api/shopping-list/smart?_t=' + Date.now()); // Cache-busting timestamp
 
     const defaultStats: ShoppingListStats = {
@@ -603,6 +649,7 @@ export const shoppingListApi = {
       nearMissRecipes: data.nearMissRecipes ?? [],
       needFewRecipes: data.needFewRecipes ?? [],
       majorGapsRecipes: data.majorGapsRecipes ?? [],
+      readiness: data.readiness ?? [],
     };
   },
 

@@ -7,6 +7,7 @@
  * prompt caching keeps re-reading the list cheap.
  */
 
+import type { DrinkLogEntry, Experiment } from '@alchemix/types';
 import { shoppingListService, type BottleData } from '../ShoppingListService';
 import { getRecipeStyle } from './recipeStyle';
 
@@ -25,6 +26,7 @@ export interface PromptBottle {
   type: string | null;
   classification: string | null;
   abv: string | null;
+  location?: string | null;
   notes: string | null;
 }
 
@@ -32,6 +34,9 @@ export interface BarData {
   recipes: PromptRecipe[];
   bottles: PromptBottle[];
   tasteNotes: string | null;
+  /** What they said about drinks they made, newest first */
+  log?: DrinkLogEntry[];
+  experiments?: Experiment[];
 }
 
 /** Keeps very large collections affordable. Craftable recipes are listed first. */
@@ -60,7 +65,13 @@ Recommending drinks
 - Before saying that one bottle unlocks several drinks, check that each one needs that exact style. Sweet, dry and blanc vermouth are different bottles, for example, and so are light, aged and agricole rum.
 - If they ask whether they can really make something, look it up with get_recipes and name the bottle of theirs that covers each ingredient. Point out any loose match.
 - If they want something the collection doesn't have, you can suggest a well-known drink from general knowledge. Say that it isn't in their collection and offer to save it.
-- Favorites, times made and taste notes tell you what they like. When they ask for something new, steer away from those.
+- Favorites, times made, their ratings, side-by-side tastings and taste notes tell you what they like. Learn from why they liked or disliked a drink, not just which one it was. When they ask for something new, steer away from those.
+
+Choosing bottles
+- The bottle list has the user's tasting notes. When more than one of their bottles suits a recipe, pick by how its flavors fit the drink and say why in a few words, such as "El Dorado 8, for the toffee". If another of their bottles would take the drink somewhere interesting, you can offer it in one line.
+- When they ask for a flavor (smoky, funky, nutty, bright), look for it in the notes of their bottles as well as in recipe ingredients, then suggest recipes that call for that kind of bottle and say which bottle brings it.
+- Notes only choose between bottles that already suit the recipe. A rum with vanilla in its notes doesn't replace another style of rum, an overproof bottle doesn't replace a normal one, and an aroma in the notes doesn't make the bottle an ingredient.
+- Only credit a bottle with flavors from its notes. If it has none, describe the style in general terms. Mention flavor where it helps them choose, not for every ingredient.
 
 Making drinks
 - Give measurements, method, scaling and substitutions whenever they help. Before giving amounts or a method for a recipe from the collection, look it up with get_recipes. You can look up several at once, for example to compare versions.
@@ -146,6 +157,8 @@ export function rankRecipes(data: BarData): RankedRecipe[] {
     name: bottle.name,
     liquorType: bottle.type,
     detailedClassification: bottle.classification,
+    abv: bottle.abv,
+    location: bottle.location,
   }));
   const labels = labelRecipes(data.recipes);
 
@@ -205,6 +218,7 @@ export function buildCollectionPrompt(data: BarData, ranked: RankedRecipe[] = ra
   return parts.filter(Boolean).join('\n\n');
 }
 
+const MAX_REVIEWS = 30;
 const FRESH_READY = 50;
 const FRESH_MISSING_ONE = 25;
 
@@ -272,9 +286,24 @@ export function buildTastePrompt(data: BarData): string {
   const made = data.recipes
     .filter(({ timesMade }) => timesMade > 0)
     .map((recipe) => `${label(recipe)} (${recipe.timesMade}x)`);
+  const verdicts = { 1: 'not for them', 2: 'good', 3: 'loved it' };
+  const reviews = (data.log ?? [])
+    .filter(({ rating, note }) => rating !== null || note)
+    .slice(0, MAX_REVIEWS)
+    .map(({ recipe_name, rating, note, bottles }) => {
+      const parts = [rating && verdicts[rating], note && `"${oneLine(note)}"`, bottles.length > 0 && `made with ${oneLine(bottles.join(', '))}`];
+      return `- ${oneLine(recipe_name, 200)}: ${parts.filter(Boolean).join('; ')}`;
+    });
+  const tastings = (data.experiments ?? []).slice(0, MAX_REVIEWS).map(({ title, label_a, label_b, winner, note }) => {
+    const [a, b] = [oneLine(label_a, 200), oneLine(label_b, 200)];
+    const result = winner === 'tie' ? `${a} and ${b} came out even` : winner === 'a' ? `preferred ${a} to ${b}` : `preferred ${b} to ${a}`;
+    return `- ${oneLine(title, 200)}: ${result}${note ? `; "${oneLine(note)}"` : ''}`;
+  });
   return [
     `# Favorites\n${favorites.join('; ') || 'None yet'}`,
     `# Drinks they have made\n${made.join('; ') || 'None yet'}`,
+    `# What they thought of drinks they made, newest first\n${reviews.join('\n') || 'Nothing yet'}`,
+    `# Side-by-side tastings\n${tastings.join('\n') || 'None yet'}`,
     `# Taste notes\n${oneLine(data.tasteNotes, 1000) || 'None yet'}`,
   ].join('\n\n');
 }

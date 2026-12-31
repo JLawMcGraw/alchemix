@@ -108,16 +108,16 @@ describe('RecipeCard', () => {
       expect(screen.getByText('Negroni')).toBeInTheDocument();
     });
 
-    it('should show missing ingredients count', () => {
+    it('should say what is missing and how to get it', () => {
       render(
         <RecipeCard
           recipe={mockRecipe}
           isCraftable={false}
-          missingIngredients={['Campari', 'Sweet Vermouth']}
+          missing={[{ name: 'campari', kind: 'bottle' }, { name: 'orange juice', kind: 'grocery' }]}
         />
       );
-      // Should show something like "Missing 2 ingredients"
-      expect(screen.getByText('Negroni')).toBeInTheDocument();
+      expect(screen.getByText('Needs: campari')).toBeInTheDocument();
+      expect(screen.getByText('Buy: orange juice')).toBeInTheDocument();
     });
   });
 

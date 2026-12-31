@@ -34,6 +34,17 @@ export type {
   NearMissRecipe,
   NeedFewRecipe,
   MajorGapsRecipe,
+  MissingItem,
+  MissingKind,
+  Readiness,
+  DrinkReadiness,
+  IngredientMatch,
+
+  // Notebook
+  DrinkRating,
+  DrinkLogEntry,
+  Experiment,
+  ExperimentInput,
 } from '@alchemix/types';
 
 export type {

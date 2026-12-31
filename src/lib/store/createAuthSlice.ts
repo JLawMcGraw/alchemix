@@ -116,8 +116,10 @@ export const createAuthSlice: StateCreator<
       // Clear shopping list data
       shoppingListSuggestions: [],
       shoppingListStats: null,
+      hasShoppingListError: false,
       shoppingListItems: [],
       craftableRecipes: [],
+      readiness: [],
       nearMissRecipes: [],
       needFewRecipes: [],
       majorGapsRecipes: [],

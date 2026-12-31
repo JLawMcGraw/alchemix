@@ -8,13 +8,14 @@ import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { InsightSkeleton } from '@/components/ui/Skeleton';
 import { CSVUploadModal } from '@/components/modals/CSVUploadModal';
 import { RecipeDetailModal } from '@/components/modals';
-import type { Recipe } from '@/types';
+import type { Readiness, Recipe } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { inventoryApi, recipeApi } from '@/lib/api';
 import { Folder, Plus } from 'lucide-react';
 import { RecipeCard } from '@/components/RecipeCard';
 import { RecipeText } from '@/components/RecipeText';
-import { useMissingIngredients } from '@/hooks/useMissingIngredients';
+import { useReadiness } from '@/hooks/useReadiness';
+import { READINESS_TIERS, countReadiness } from '@/lib/readiness';
 import { pickTonight } from './tonightPicks';
 import styles from './dashboard.module.css';
 
@@ -89,6 +90,7 @@ export default function DashboardPage() {
     dashboardInsight,
     isDashboardInsightLoading,
     shoppingListStats,
+    hasShoppingListError,
     inventoryVersion,
     fetchRecipes,
     fetchFavorites,
@@ -102,6 +104,7 @@ export default function DashboardPage() {
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvModalType, setCsvModalType] = useState<'items' | 'recipes'>('items');
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number> | null>(null);
+  const [hasLoadedCollections, setHasLoadedCollections] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
 
   // Memoized arrays
@@ -119,16 +122,20 @@ export default function DashboardPage() {
     [favorites]
   );
 
-  // Tonight's drinks: craftable ones, or the closest misses when nothing is craftable
-  const missingById = useMissingIngredients();
+  // Tonight's drinks: ready ones, or ones a store run away when nothing is ready
+  const readinessById = useReadiness();
   const { picks, picksAreCraftable } = useMemo(() => {
-    const idsMissing = (count: number) =>
-      new Set([...missingById].filter(([, missing]) => missing.length === count).map(([id]) => id));
-    const craftable = pickTonight(recipesArray, idsMissing(0));
+    const idsWith = (wanted: Readiness) =>
+      new Set([...readinessById.values()].filter(({ readiness }) => readiness === wanted).map(({ id }) => id));
+    const craftable = pickTonight(recipesArray, idsWith('ready'));
     return craftable.length > 0
       ? { picks: craftable, picksAreCraftable: true }
-      : { picks: pickTonight(recipesArray, idsMissing(1)), picksAreCraftable: false };
-  }, [recipesArray, missingById]);
+      : { picks: pickTonight(recipesArray, idsWith('store')), picksAreCraftable: false };
+  }, [recipesArray, readinessById]);
+  const readinessCounts = useMemo(
+    () => (shoppingListStats ? countReadiness([...readinessById.values()]) : null),
+    [shoppingListStats, readinessById]
+  );
 
   // Helper to find the favorite record for a recipe. Names are only a fallback,
   // because different books can have a recipe with the same name.
@@ -200,7 +207,7 @@ export default function DashboardPage() {
     loadCategoryCounts();
     fetchRecipes().catch(console.error);
     fetchFavorites().catch(console.error);
-    fetchCollections().catch(console.error);
+    fetchCollections().catch(console.error).finally(() => setHasLoadedCollections(true));
     fetchDashboardInsight().catch(console.error);
     fetchShoppingList().catch(console.error);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,8 +234,6 @@ export default function DashboardPage() {
       .reduce((sum, [, count]) => sum + count, 0);
   }, [categoryCounts]);
 
-  // Calculate craftable count
-  const craftableCount = shoppingListStats?.craftable || 0;
 
   if (isValidating) {
     return (
@@ -260,10 +265,11 @@ export default function DashboardPage() {
               className={styles.craftableLink}
               onClick={() => router.push('/recipes?filter=craftable')}
             >
-              {craftableCount} recipes craftable →
+              {readinessCounts ? `${readinessCounts.ready} drinks ready to make →` : hasShoppingListError ? "Couldn't check your bar" : 'Checking your bar…'}
             </button>
             <p className={styles.statsLine}>
-              {totalItems} ingredients in-stock | {recipesArray.length} saved recipes
+              {shoppingListStats ? `${shoppingListStats.inventoryItems} ingredients in stock` : '…'}
+              {recipesArray.length > 0 && ` | ${recipesArray.length} saved recipes`}
             </p>
           </div>
         </header>
@@ -272,7 +278,7 @@ export default function DashboardPage() {
         {picks.length > 0 && (
           <section className={styles.tonight} aria-labelledby="tonight-title">
             <h2 id="tonight-title" className={styles.tonightTitle}>
-              {picksAreCraftable ? 'Ready to make tonight' : 'One ingredient away'}
+              {picksAreCraftable ? 'Ready to make tonight' : 'Ready after a store run'}
             </h2>
             <div className={styles.tonightGrid}>
               {picks.map((recipe) => (
@@ -280,7 +286,7 @@ export default function DashboardPage() {
                   key={recipe.id}
                   recipe={recipe}
                   isCraftable={picksAreCraftable}
-                  missingIngredients={missingById.get(recipe.id!)}
+                  missing={readinessById.get(recipe.id!)?.missing}
                   onSelect={() => setSelectedRecipe(recipe)}
                 />
               ))}
@@ -324,7 +330,7 @@ export default function DashboardPage() {
             {/* My Bar */}
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>My Bar ({totalItems})</h2>
+                <h2 className={styles.cardTitle}>My Bar{shoppingListStats && categoryCounts ? ` (${shoppingListStats.inventoryItems} of ${totalItems} in stock)` : ''}</h2>
                 <button
                   className={styles.addBtn}
                   onClick={() => router.push('/bar')}
@@ -379,7 +385,7 @@ export default function DashboardPage() {
                         className={styles.categoryCount}
                         style={{ color: cat.color }}
                       >
-                        {String(count).padStart(2, '0')}
+                        {categoryCounts ? String(count).padStart(2, '0') : '–'}
                       </div>
                       <div className={styles.categoryLabel}>{cat.label}</div>
                     </div>
@@ -394,7 +400,7 @@ export default function DashboardPage() {
             {/* Recipes */}
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>Recipes ({recipesArray.length})</h2>
+                <h2 className={styles.cardTitle}>Recipes{recipesArray.length > 0 ? ` (${recipesArray.length})` : ''}</h2>
                 <button
                   className={styles.addBtn}
                   onClick={() => router.push('/recipes')}
@@ -404,19 +410,16 @@ export default function DashboardPage() {
                 </button>
               </div>
               <div className={styles.listContent}>
-                {[
-                  { key: 'craftable', label: 'Craftable', color: '#0EBB84', count: shoppingListStats?.craftable || 0, filter: 'craftable' },
-                  { key: 'nearMiss', label: 'Near Miss', color: '#CEC400', count: shoppingListStats?.nearMisses || 0, filter: 'almost' },
-                  { key: 'need2to3', label: '2-3 Away', color: '#EDA600', count: shoppingListStats?.missing2to3 || 0, filter: 'need-few' },
-                  { key: 'majorGaps', label: 'Major Gaps', color: '#7F99BC', count: shoppingListStats?.missing4plus || 0, filter: 'major-gaps' },
-                ].map((tier) => (
+                {READINESS_TIERS.map((tier) => {
+                  const count = readinessCounts ? readinessCounts[tier.readiness] : '–';
+                  return (
                   <div
-                    key={tier.key}
+                    key={tier.readiness}
                     className={styles.listItem}
                     onClick={() => router.push(`/recipes?filter=${tier.filter}`)}
                     role="button"
                     tabIndex={0}
-                    aria-label={`View ${tier.label} recipes: ${tier.count} recipes`}
+                    aria-label={`View ${tier.label} recipes: ${count} recipes`}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
@@ -435,17 +438,18 @@ export default function DashboardPage() {
                       className={styles.listItemCount}
                       style={{ color: tier.color }}
                     >
-                      {tier.count}
+                      {count}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
             {/* Collections */}
             <div className={styles.card}>
               <div className={styles.cardHeader}>
-                <h2 className={styles.cardTitle}>Collections ({collectionsArray.length})</h2>
+                <h2 className={styles.cardTitle}>Collections{collectionsArray.length > 0 ? ` (${collectionsArray.length})` : ''}</h2>
                 <button
                   className={styles.addBtn}
                   onClick={() => router.push('/recipes?tab=collections')}
@@ -456,7 +460,7 @@ export default function DashboardPage() {
               </div>
               <div className={styles.listContent}>
                 {collectionsArray.length === 0 ? (
-                  <p className={styles.emptyState}>No collections yet.</p>
+                  <p className={styles.emptyState}>{hasLoadedCollections ? 'No collections yet.' : 'Loading…'}</p>
                 ) : (
                   collectionsArray
                     .sort((a, b) => (b.recipe_count || 0) - (a.recipe_count || 0))
