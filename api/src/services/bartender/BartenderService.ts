@@ -10,12 +10,16 @@ import { queryAll } from '../../database/db';
 import { logger } from '../../utils/logger';
 import { VALID_CATEGORIES } from '../InventoryService';
 import { shoppingListService } from '../ShoppingListService';
-import { getChat, getTasteNotes, saveExchange } from './chatHistory';
+import { getChat, getRecentSuggestions, getTasteNotes, saveExchange } from './chatHistory';
 import {
   BARTENDER_INSTRUCTIONS,
   buildCollectionPrompt,
+  buildDiscoveryPrompt,
   buildTastePrompt,
+  findNamedRecipes,
   labelRecipes,
+  rankRecipes,
+  shuffle,
   type BarData,
   type PromptBottle,
 } from './prompt';
@@ -178,12 +182,17 @@ class BartenderService {
   async *reply(userId: number, message: string, signal?: AbortSignal): AsyncGenerator<BartenderEvent, void, unknown> {
     try {
       const client = getClient();
-      const [barData, history] = await Promise.all([loadBarData(userId), getChat(userId)]);
+      const [barData, history, recentIds] = await Promise.all([
+        loadBarData(userId),
+        getChat(userId),
+        getRecentSuggestions(userId),
+      ]);
+      const ranked = rankRecipes(barData);
 
       const system: Anthropic.Beta.Messages.BetaTextBlockParam[] = [
         { type: 'text', text: BARTENDER_INSTRUCTIONS },
-        { type: 'text', text: buildCollectionPrompt(barData), cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: buildTastePrompt(barData) },
+        { type: 'text', text: buildCollectionPrompt(barData, ranked), cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: `${buildTastePrompt(barData)}\n\n${buildDiscoveryPrompt(ranked, recentIds)}` },
       ];
       const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
         ...trimHistory(history).map(({ role, content }) => ({ role, content })),
@@ -246,7 +255,7 @@ class BartenderService {
         yield { type: 'text', text: reply };
       }
 
-      await saveExchange(userId, message, reply, actions);
+      await saveExchange(userId, message, reply, actions, findNamedRecipes(reply, barData.recipes));
     } catch (error) {
       if (signal?.aborted) throw error;
       logger.error('Bartender reply failed', { userId, error: error instanceof Error ? error.message : String(error) });
@@ -264,7 +273,7 @@ class BartenderService {
 
     const month = now.toLocaleString('en-US', { month: 'long' });
     const labels = labelRecipes(recipes);
-    const craftable = craftableRecipes.slice(0, 60).map(({ id, name }) => labels.get(id) ?? name).join('; ');
+    const craftable = shuffle(craftableRecipes).slice(0, 60).map(({ id, name }) => labels.get(id) ?? name).join('; ');
     const nextBottle = recommendations[0];
 
     try {

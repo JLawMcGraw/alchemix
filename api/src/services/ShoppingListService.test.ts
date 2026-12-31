@@ -169,6 +169,7 @@ describe('ShoppingListService', () => {
       expect(shoppingListService['hasIngredient']([], 'ice')).toBe(true);
       expect(shoppingListService['hasIngredient']([], 'sugar')).toBe(true);
       expect(shoppingListService['hasIngredient']([], 'mint')).toBe(true);
+      expect(shoppingListService.findMissingIngredients(['2 mint sprigs', '1 mint bouquet'], [])).toEqual([]);
       expect(shoppingListService['hasIngredient']([], 'egg white')).toBe(true);
       expect(shoppingListService['hasIngredient']([], 'nutmeg')).toBe(true);
     });

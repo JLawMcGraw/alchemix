@@ -2,7 +2,7 @@
  * Saved chat and taste notes
  *
  * Each user has one current conversation. Starting a new chat deletes it;
- * taste notes carry over between chats.
+ * taste notes and which recipes were suggested carry over between chats.
  */
 
 import { execute, queryAll, queryOne, transaction } from '../../database/db';
@@ -25,17 +25,40 @@ export async function getChat(userId: number): Promise<SavedMessage[]> {
   );
 }
 
+/** How far back to avoid repeats. Older suggestions are fair game again. */
+const RECENT_SUGGESTIONS = 60;
+
+/** Recipes the bartender brought up lately, in any chat, newest first */
+export async function getRecentSuggestions(userId: number): Promise<number[]> {
+  const rows = await queryAll<{ recipe_id: number }>(
+    `SELECT recipe_id FROM bartender_suggestions
+     WHERE user_id = $1 ORDER BY suggested_at DESC, recipe_id LIMIT ${RECENT_SUGGESTIONS}`,
+    [userId]
+  );
+  return rows.map(({ recipe_id }) => recipe_id);
+}
+
 /** Saves a finished exchange. Failed or abandoned replies are never stored. */
 export async function saveExchange(
   userId: number,
   message: string,
   reply: string,
-  actions: BartenderAction[]
+  actions: BartenderAction[],
+  suggestedRecipeIds: number[] = []
 ): Promise<void> {
   await transaction(async (client) => {
     const insert = 'INSERT INTO chat_messages (user_id, role, content, actions) VALUES ($1, $2, $3, $4)';
     await client.query(insert, [userId, 'user', message, '[]']);
     await client.query(insert, [userId, 'assistant', reply, JSON.stringify(actions)]);
+    if (suggestedRecipeIds.length > 0) {
+      // Read from recipes, so one deleted in the meantime is skipped
+      await client.query(
+        `INSERT INTO bartender_suggestions (user_id, recipe_id)
+         SELECT user_id, id FROM recipes WHERE user_id = $1 AND id = ANY($2::int[])
+         ON CONFLICT (user_id, recipe_id) DO UPDATE SET suggested_at = NOW()`,
+        [userId, suggestedRecipeIds]
+      );
+    }
   });
 }
 

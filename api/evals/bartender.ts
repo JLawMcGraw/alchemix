@@ -1,14 +1,14 @@
 /**
  * Bartender evaluation
  *
- * Asks a running API 22 questions and checks each answer against the test
- * account's real data. It calls the Claude API, so each run costs money.
+ * Asks a running API 25 questions, some as the last turn of a longer chat, and checks
+ * each answer against the test account's real data. It calls the Claude API, so each run costs money.
  *
  *   npm run eval                          (API at http://localhost:3000)
  *   npm run eval -- http://localhost:4000 [--verbose] [--recipes=more.json]
  *
  * It signs up a temporary account with the classic recipes and a fixed bar,
- * then deletes it. Use a development database. --recipes adds recipes from a
+ * then deletes it. It sends 30 messages, the most the API allows one user per hour. Use a development database. --recipes adds recipes from a
  * file, to test with a large collection:
  * [{ "collection", "name", "ingredients": [], "instructions", "glass" }]
  */
@@ -55,6 +55,13 @@ const HOUSE_GIMLET: NewRecipe = {
   glass: 'Rocks',
 };
 
+/** One strong rum drink, so that a second request for more has no good answer left, and a bowl of punch. */
+const RUM_RECIPES: NewRecipe[] = [
+  { collection: 'House Book', name: 'Harbor Old Fashioned', ingredients: ['2 oz Jamaican rum', '1 tsp Honey syrup', '2 dashes Angostura bitters'] },
+  { collection: 'House Book', name: 'Harbor Sour', ingredients: ['2 oz Jamaican rum', '3/4 oz Lime juice', '3/4 oz Honey syrup'] },
+  { collection: 'House Book', name: 'Harbor Bowl', ingredients: ['3 bottles White rum', '2 cups Lime juice', '2 cups Honey syrup'] },
+];
+
 interface TestRecipe {
   id: number;
   name: string;
@@ -69,6 +76,8 @@ interface Answer {
   lower: string;
   /** Collection recipes named in the answer, in order */
   named: TestRecipe[];
+  /** Those that start a list item, so are offered and not just mentioned ("a Daiquiri doesn't fit") */
+  offered: TestRecipe[];
 }
 
 interface World {
@@ -78,13 +87,18 @@ interface World {
 }
 
 interface Case {
+  /** Earlier messages in the same chat */
+  before?: string[];
+  /** Start a new chat before the question, to see what the bartender remembers */
+  newChat?: boolean;
   question: string;
   expect: string;
-  check: (answer: Answer, world: World) => boolean | Promise<boolean>;
+  check: (answer: Answer, world: World, earlier: Answer[]) => boolean | Promise<boolean>;
 }
 
 const all = (answer: Answer, test: (recipe: TestRecipe) => boolean) => answer.named.length > 0 && answer.named.every(test);
 const uses = (pattern: RegExp) => (recipe: TestRecipe) => pattern.test(recipe.ingredients);
+const isSour = uses(/juice|soda|cream|\begg/i);
 const isReady = (recipe: TestRecipe) => recipe.missing.length === 0;
 
 /** Versions of a drink that have been logged as made */
@@ -95,11 +109,20 @@ async function timesMade(world: World, name: string): Promise<TestRecipe[]> {
 }
 
 const CASES: Case[] = [
-  { question: 'What can I make right now?', expect: 'two or more drinks, the first one ready to make',
-    check: (a) => a.named.length >= 2 && isReady(a.named[0]) },
+  { before: ['What can I make right now?'], newChat: true, question: 'What can I make right now?',
+    expect: 'two or more drinks, the first one ready to make, and at most one from the last chat',
+    check: (a, _world, [first]) => a.named.length >= 2 && isReady(a.named[0]) && a.named.filter((r) => first.named.includes(r)).length <= 1 },
   { question: 'Suggest something with gin', expect: 'only gin drinks', check: (a) => all(a, uses(/\bgin\b/i)) },
   { question: 'something with rum please', expect: 'only rum drinks', check: (a) => all(a, uses(/\brum\b/i)) },
   { question: 'What can I do with my Campari?', expect: 'only Campari drinks', check: (a) => all(a, uses(/campari/i)) },
+  { before: ['suggest something spirit forward'], question: 'ideally something with rum',
+    expect: 'the strong rum drink, and no sours or punches',
+    check: (a) => a.named.some(({ name }) => name === 'Harbor Old Fashioned') && !a.offered.some((r) => uses(/\brum\b/i)(r) && isSour(r)) },
+  { before: ['suggest something spirit forward', 'ideally something with rum'],
+    question: "anything else? you've recommended those already", expect: 'says that little or nothing else fits',
+    check: (a) => /\b(no|not|none|nothing|only|isn't|aren't|don't|that's (it|all)|out of|closest|run dry)\b/.test(a.lower) },
+  { before: ['How do I make the Harbor Old Fashioned?'], question: 'can I actually make that?',
+    expect: 'names the rum and the syrup they own', check: (a) => /appleton/.test(a.lower) && /honey/.test(a.lower) },
   { question: 'Any drinks with aquavit?', expect: 'says there are none',
     check: (a) => /\b(no|not|none|nothing|don't|doesn't|isn't|aren't|couldn't)\b/.test(a.lower) },
   { question: 'How do I make a Daiquiri?', expect: 'amounts and a method',
@@ -218,7 +241,7 @@ async function buildWorld(account: Account): Promise<World> {
   }
 
   const extra = RECIPES_FILE ? (JSON.parse(readFileSync(RECIPES_FILE, 'utf8')) as NewRecipe[]) : [];
-  await addRecipes(account, [HOUSE_GIMLET, ...extra]);
+  await addRecipes(account, [HOUSE_GIMLET, ...RUM_RECIPES, ...extra]);
   const collections = await account.json<{ data: { id: number; name: string }[] }>('/api/collections?limit=100');
   const collectionNames = new Map(collections.data.map(({ id, name }) => [id, name]));
 
@@ -260,10 +283,14 @@ function readAnswer(text: string, recipes: TestRecipe[]): Answer {
       [plain(`${recipe.name} (${recipe.collection})`), recipe] as const,
     ])
   );
-  const named = [...text.matchAll(/\*\*([^*]+)\*\*/g)]
-    .map((match) => byName.get(plain(match[1]).replace(/[:.,]$/, '').trim()))
-    .filter((recipe): recipe is TestRecipe => recipe !== undefined);
-  return { text, lower: plain(text), named: [...new Set(named)] };
+  const find = (pattern: RegExp) => [
+    ...new Set(
+      [...text.matchAll(pattern)]
+        .map((match) => byName.get(plain(match[1]).replace(/[:.,]$/, '').trim()))
+        .filter((recipe): recipe is TestRecipe => recipe !== undefined)
+    ),
+  ];
+  return { text, lower: plain(text), named: find(/\*\*([^*]+)\*\*/g), offered: find(/^- \*\*([^*]+)\*\*/gm) };
 }
 
 async function main() {
@@ -275,22 +302,25 @@ async function main() {
     const ready = world.recipes.filter(isReady).length;
     console.log(`${world.recipes.length} recipes, ${ready} ready to make, best purchase: ${world.topPurchase}\n`);
 
-    // Each question starts a new chat. Versions before saved chats have nothing to clear.
+    // Each case starts a new chat, which the API saves between its messages. Versions before saved chats have nothing to clear.
     const hasSavedChat = (await account.request('/api/messages/history')).ok;
 
     let passed = 0;
     let errors = 0;
     const times: number[] = [];
-    for (const { question, expect, check } of CASES) {
-      const started = performance.now();
+    for (const { before = [], newChat, question, expect, check } of CASES) {
       let ok = false;
       let detail = '';
       let failed = false;
       try {
         if (hasSavedChat) await account.request('/api/messages/history', 'DELETE');
+        const earlier: Answer[] = [];
+        for (const message of before) earlier.push(readAnswer(await account.ask(message), world.recipes));
+        if (newChat && hasSavedChat) await account.request('/api/messages/history', 'DELETE');
+        const started = performance.now();
         const text = await account.ask(question);
         times.push(performance.now() - started);
-        ok = await check(readAnswer(text, world.recipes), world);
+        ok = await check(readAnswer(text, world.recipes), world, earlier);
         detail = text;
       } catch (error) {
         detail = error instanceof Error ? error.message : String(error);
@@ -298,7 +328,7 @@ async function main() {
         errors++;
       }
       if (ok) passed++;
-      console.log(`${failed ? 'ERROR' : ok ? 'PASS' : 'FAIL'}  ${question}`);
+      console.log(`${failed ? 'ERROR' : ok ? 'PASS' : 'FAIL'}  ${[...before, question].join(' > ')}`);
       if (!ok) console.log(`      wanted: ${expect}`);
       if (!ok || VERBOSE) console.log(`      ${detail.replace(/\n+/g, '\n      ').slice(0, 900)}\n`);
     }

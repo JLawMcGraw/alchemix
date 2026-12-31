@@ -25,7 +25,16 @@ vi.mock('../../database/db', () => ({
 
 import { execute, queryAll, queryOne, transaction } from '../../database/db';
 import { BartenderError, bartenderService, trimHistory, type BartenderEvent } from './BartenderService';
-import { buildCollectionPrompt, buildTastePrompt, MAX_PROMPT_RECIPES, shortIngredient, type BarData } from './prompt';
+import {
+  buildCollectionPrompt,
+  buildDiscoveryPrompt,
+  buildTastePrompt,
+  findNamedRecipes,
+  MAX_PROMPT_RECIPES,
+  rankRecipes,
+  shortIngredient,
+  type BarData,
+} from './prompt';
 import { BARTENDER_TOOLS, runBartenderTool } from './tools';
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
@@ -81,12 +90,76 @@ describe('buildCollectionPrompt', () => {
     expect(buildCollectionPrompt(bar)).toBe(buildCollectionPrompt(structuredClone(bar)));
   });
 
+  it('labels strong drinks and batches, and lists syrups apart from drinks', () => {
+    const recipe = (id: number, name: string, ingredients: string[]) =>
+      ({ id, name, collection: null, ingredients, timesMade: 0, favorite: false });
+    const prompt = buildCollectionPrompt({
+      ...bar,
+      recipes: [
+        recipe(1, 'Bombo', ['¼ ounce simple syrup', '2 ounces gin']),
+        recipe(2, 'Gimlet', ['2 oz Gin', '1 oz Lime Juice']),
+        recipe(3, 'Gin Bowl', ['2 cups lime juice', '1 bottle gin']),
+        recipe(4, 'Sugar Syrup', ['1 cup sugar', '1 cup water']),
+      ],
+    });
+    const [, ready, , , others] = prompt.split('\n## ');
+
+    expect(ready).toContain('Ready to make (3)');
+    expect(ready).toMatch(/^- Bombo \| .* \| spirit-forward$/m);
+    expect(ready).toMatch(/^- Gimlet \| gin; lime juice$/m);
+    expect(ready).toMatch(/^- Gin Bowl \| .* \| batch$/m);
+    expect(ready).not.toContain('Sugar Syrup');
+    expect(others).toMatch(/^Not drinks/);
+    expect(others).toContain('- Sugar Syrup');
+  });
+
   it('says so when a huge collection is cut short', () => {
     const recipes = Array.from({ length: MAX_PROMPT_RECIPES + 5 }, (_, i) => ({
       id: i, name: `Drink ${i}`, collection: null, ingredients: ['1 oz Gin'], timesMade: 0, favorite: false,
     }));
     expect(buildCollectionPrompt({ ...bar, recipes })).toContain(`Only the ${MAX_PROMPT_RECIPES} closest`);
     expect(buildCollectionPrompt(bar)).not.toContain('closest to craftable are listed');
+  });
+});
+
+describe('buildDiscoveryPrompt', () => {
+  const recipe = (id: number, name: string, collection: string, timesMade = 0) =>
+    ({ id, name, collection, ingredients: ['2 oz Gin'], timesMade, favorite: false });
+  const ranked = rankRecipes({
+    ...bar,
+    recipes: [
+      recipe(1, "Ti' Punch", 'Classics'),
+      recipe(2, 'Ti Punch', 'Death & Co.'),
+      recipe(3, 'Made Before', 'Classics', 2),
+      recipe(4, 'Overlooked', 'Classics'),
+      recipe(5, 'Other', 'Classics'),
+      recipe(6, 'Gin Syrup', 'Classics'),
+    ],
+  });
+
+  it('offers only drinks that were not suggested or made, in any version', () => {
+    const [lately, fresh] = buildDiscoveryPrompt(ranked, [1]).split('\n\n');
+    expect(lately).toContain("Ti' Punch");
+    expect(fresh).toContain('- Overlooked | gin');
+    expect(fresh).toContain('from Classics');
+    expect(fresh).not.toMatch(/Punch|Made Before|Syrup/);
+  });
+
+  it('changes the order from one message to the next', () => {
+    const order = (random: number) =>
+      [...buildDiscoveryPrompt(ranked, [1], () => random).matchAll(/^- (\w+)/gm)].map((match) => match[1]);
+    expect(order(0)).toEqual([...order(0.99)].reverse());
+  });
+
+  it('ignores suggestions whose recipe is gone', () => {
+    expect(buildDiscoveryPrompt(ranked, [999])).toContain('Nothing yet');
+  });
+});
+
+describe('findNamedRecipes', () => {
+  it('reads bold names, with or without the book', () => {
+    expect(findNamedRecipes('Try **Mai Tai**: or the **Gimlet (Classics)**, not Aviation.', bar.recipes)).toEqual([1, 3]);
+    expect(findNamedRecipes('**Gimlet**', bar.recipes)).toEqual([3, 4]);
   });
 });
 
@@ -231,6 +304,17 @@ describe('bartenderService.reply', () => {
       [7, 'user', 'something with gin', '[]'],
       [7, 'assistant', 'Try a **Gimlet**.', '[]'],
     ]);
+  });
+
+  it('remembers which recipes it suggested', async () => {
+    mocked(queryAll).mockImplementation(async (sql: string) =>
+      sql.includes('FROM recipes') ? [{ id: 3, name: 'Gimlet', collection: 'Classics', ingredients: '["2 oz Gin"]', times_made: 0, favorite: false }] : []
+    );
+    streamMock.mockReturnValueOnce(fakeResponse(['Try a **Gimlet**.']));
+    await collect('something with gin');
+    const [sql, params] = clientQuery.mock.calls.at(-1)!;
+    expect(sql).toContain('bartender_suggestions');
+    expect(params).toEqual([7, [3]]);
   });
 
   it('runs a tool, returns its result to the model and reports the action', async () => {

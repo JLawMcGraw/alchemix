@@ -299,3 +299,12 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id ON chat_messages(user_id, id);
+
+-- Recipes the bartender has brought up. Kept when a new chat starts, so that it
+-- can suggest something different next time.
+CREATE TABLE IF NOT EXISTS bartender_suggestions (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  suggested_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, recipe_id)
+);

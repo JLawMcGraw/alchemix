@@ -272,7 +272,7 @@ const ALWAYS_AVAILABLE_INGREDIENTS = new Set([
   'sugar cube', 'heavy cream', 'whipped cream',
   'coffee', 'espresso', 'milk', 'cream', 'half and half',
   'egg white', 'egg whites', 'egg', 'eggs',
-  'mint', 'mint leaves', 'fresh mint',
+  'mint', 'mint leaves', 'fresh mint', 'mint sprig', 'mint sprigs', 'mint bouquet',
   'cinnamon', 'cinnamon stick', 'cinnamon sticks',
   'nutmeg', 'ground nutmeg', 'freshly ground nutmeg', 'fresh nutmeg',
   // Simple syrup is just sugar + water
