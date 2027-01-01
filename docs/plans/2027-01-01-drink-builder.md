@@ -1,7 +1,7 @@
 # Plan: Drink Builder
 
 **Date:** January 1, 2027
-**Status:** Step 1 done
+**Status:** Steps 1 and 2 done
 
 ## Goal
 
@@ -64,20 +64,17 @@ The recipe details keep their four bars, drawn from the new numbers.
 
 ## Step 2: Compare with similar drinks
 
-Find the 20 or so closest recipes: the same style (sour, spirit-forward, long, creamy), then the same base spirit and the most ingredients in common. Show where the draft sits against the middle half of them, and name a few, so the advice can be checked:
+Find the 20 closest recipes: the same style (sour, long sour, spirit-forward, long, fruity, creamy), then the most ingredients in common and the same main spirit. Show where the draft sits among them, and name a few, so the comparison can be checked:
 
-> **More sour than most.** Similar drinks have about 0.75 oz of syrup for this much lime. Closest: Daiquiri, Hemingway Daiquiri.
+> **More sour than 20 of 20 similar drinks.** Closest: Daiquiri, Brian's Daiquiri, Dave's Daiquiri.
 
-- At most one or two remarks at a time, each with an amount to try.
-- With fewer than 8 similar recipes, show the numbers and give no advice.
-- It's a comparison, not a score. Unusual drinks can be good.
+It's a comparison, not a score. Unusual drinks can be good.
 
-**Test it before building the page**, on the real collection:
+**Result: it shows the position, and gives no advice.** The plan was to add remarks such as "try 0.75 oz of syrup" if they flagged under 20% of the real recipes and caught 90% of the ones broken on purpose. They didn't. Tuned on half of the sours and scored on the other half, flagging under 20% caught at most 77% of drinks with double the lime, and 88% of those without syrup, and no one setting reached both.
 
-1. Compare each recipe with the others. Most should get no remark: aim for under 20%.
-2. Break good recipes, by leaving out the syrup or doubling the lime. At least 90% should get the right remark.
+More tuning won't fix it, because good recipes vary that much. A Sidecar or a Corpse Reviver #2 is as tart as a daiquiri with double the lime. The position is always true, and still shows a slip: the typical sour is more sour than 45% of its similar drinks, and with double the lime 95%.
 
-If it misses these, fix it or show only the numbers. Advice that is often wrong is worse than none.
+`src/lib/similarDrinks.ts` does the comparison.
 
 ## Step 3: The builder page
 
@@ -85,8 +82,10 @@ A page at `/recipes/new`, opened with **Create a drink** on the Recipes page. "A
 
 1. **Ingredients:** the periodic table, starting with what's in stock. Tapping an element adds it with a usual amount for that kind of drink. Search covers everything else.
 2. **Amounts:** - and + in steps of ¼ oz, or dashes for bitters.
-3. **Live view:** the four bars with the range of similar drinks marked on each, the remarks, and the molecule.
+3. **Live view:** the four bars with the range of similar drinks marked on each, where the drink sits among them, and the molecule.
 4. **Save:** name, glass and instructions. It's an ordinary recipe in a collection called "My Creations", made on the first save, so Make It, the shopping list, the notebook and the bartender all work with it. No database change.
+
+Working out the numbers for the whole collection takes about 3 seconds, and a comparison about a millisecond. Do the first once, without holding up the page.
 
 **Start from a recipe** opens the builder with a copy of it, which is how many drinks are invented. An unfinished draft is kept in the browser.
 
@@ -108,6 +107,6 @@ A page at `/recipes/new`, opened with **Create a drink** on the Recipes page. "A
 
 ## Order
 
-Each step is useful by itself and can be committed separately. Steps 1 and 2 decide whether the advice is good enough, so the page comes after them.
+Each step is useful by itself and can be committed separately. Steps 1 and 2 showed what the numbers can and can't say, so the page comes after them.
 
 Before each commit: tests, type check and lint, and the collection checks above, because the tests can't cover the names real recipes use.

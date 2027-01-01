@@ -4,6 +4,15 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2027-01-01 - Comparing Drinks, Not Advising
+
+`src/lib/similarDrinks.ts` says where a drink sits among its 20 closest recipes, such as "more sour than
+18 of 20". It doesn't say what to change. Tested on the real collection, no rule could flag sours broken on
+purpose without also flagging many good ones, because a Sidecar is as tart as a daiquiri with double the
+lime. The figures are in the [plan](../docs/plans/2027-01-01-drink-builder.md).
+
+---
+
 ## 2027-01-01 - Balance from Sugar and Acid, Not Ounces
 
 The balance bars counted every juice as sour as lime, every syrup as equally sweet, and Campari as

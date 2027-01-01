@@ -84,6 +84,7 @@ const SWEETS: Row[] = [
   [/passion ?fruit/, 0, 11, 2.8],
   [/nectar/, 0, 13, 0.3],
   [/pumpkin|pepper puree/, 0, 4],
+  [/[ck]alamansi/, 0, 2, 5],
   [/puree/, 0, 12, 0.8],
   [/\b(jam|jelly|marmalade|preserves)\b/, 0, 65, 1],
   [/2:1|\brich\b|cane (sugar )?syrup|sugarcane syrup|demerara|gomme|gum syrup|sc (cinnamon|vanilla)/, 0, 85.5],

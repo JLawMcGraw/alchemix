@@ -203,6 +203,7 @@ alchemix/
 │   │   │   ├── createRecipesSlice.ts
 │   │   │   └── createChatSlice.ts
 │   │   ├── periodicTable.ts     # The table's elements, and which one an item belongs to
+│   │   ├── similarDrinks.ts     # Where a drink sits among similar recipes (for the drink builder)
 │   │   ├── readiness.ts         # Ready, store run, homemade, one bottle away, further off
 │   │   ├── recipeLinker.ts      # Finds recipe names in bartender text
 │   │   ├── scaleIngredient.ts   # Amounts for more servings
