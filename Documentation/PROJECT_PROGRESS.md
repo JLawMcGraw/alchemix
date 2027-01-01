@@ -15,3 +15,4 @@ What was done and why is in the commit messages (`git log`). Decisions and worka
 ## Next
 
 - Proposed: a download that includes bottle photos, which import also accepts.
+- Proposed: a drink builder that compares your own recipes with similar ones for balance. See the [plan](../docs/plans/2027-01-01-drink-builder.md).
