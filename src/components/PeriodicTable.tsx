@@ -43,14 +43,16 @@ const LEGEND_ITEMS: Array<{ group: ElementGroup; label: string }> = [
   { group: 'juniper', label: 'Juniper' },
   { group: 'neutral', label: 'Neutral' },
   { group: 'sugar', label: 'Liqueurs' },
-  { group: 'acid', label: 'Citrus' },
+  { group: 'acid', label: 'Citrus & fruit' },
   { group: 'botanical', label: 'Botanical' },
   { group: 'carbonation', label: 'Mixers' },
   { group: 'dairy', label: 'Dairy' },
   { group: 'garnish', label: 'Garnish' },
+  { group: 'spice', label: 'Spices & pantry' },
 ];
 
 const SHOW_ALL_KEY = 'alchemix-bar-show-all-elements';
+const SHOW_EMPTY_KEY = 'alchemix-bar-show-empty-elements';
 
 export function PeriodicTable({
   inventoryItems = [],
@@ -116,26 +118,38 @@ export function PeriodicTable({
 
   // Once the bar has something in it, start with just what's in it (remembered between visits)
   const [showAll, setShowAll] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(false);
   useEffect(() => {
     setShowAll(localStorage.getItem(SHOW_ALL_KEY) === 'true');
+    setShowEmpty(localStorage.getItem(SHOW_EMPTY_KEY) === 'true');
   }, []);
   const toggleShowAll = () => {
     localStorage.setItem(SHOW_ALL_KEY, String(!showAll));
     setShowAll(!showAll);
   };
+  const toggleShowEmpty = () => {
+    localStorage.setItem(SHOW_EMPTY_KEY, String(!showEmpty));
+    setShowEmpty(!showEmpty);
+  };
   const ownsSomething = elementsWithInventory.size > 0;
   const ownedOnly = ownsSomething && !showAll;
+
+  // Elements that have run out are folded away, unless there is nothing else to show
+  const emptyCount = [...elementsWithInventory].filter((symbol) => !elementCounts.get(symbol)).length;
+  const canHideEmpty = ownedOnly && emptyCount > 0 && emptyCount < elementsWithInventory.size;
+  const hideEmpty = canHideEmpty && !showEmpty;
 
   // Filter sections to only show sections with visible elements
   const visibleSections = useMemo(() => {
     return PERIODIC_SECTIONS.map((section) => {
       // Filter elements: show if NOT hidden, OR if user has matching inventory
       const visibleElements = section.elements.filter((element) => {
-        return elementsWithInventory.has(element.symbol) || (!element.hidden && !ownedOnly);
+        if (!elementsWithInventory.has(element.symbol)) return !element.hidden && !ownedOnly;
+        return !hideEmpty || Boolean(elementCounts.get(element.symbol)) || element.symbol === selectedElement?.symbol;
       });
       return { ...section, elements: visibleElements };
     }).filter((section) => section.elements.length > 0);
-  }, [elementsWithInventory, ownedOnly]);
+  }, [elementsWithInventory, elementCounts, ownedOnly, hideEmpty, selectedElement]);
 
   const containerClasses = [
     styles.periodicTable,
@@ -154,9 +168,16 @@ export function PeriodicTable({
           <h2 className={styles.title}>Periodic Table of Mixology</h2>
         </div>
         {ownsSomething && (
-          <button type="button" className={styles.showAllBtn} onClick={toggleShowAll}>
-            {showAll ? 'Show only mine' : 'Show all ingredients'}
-          </button>
+          <div className={styles.headerButtons}>
+            {canHideEmpty && (
+              <button type="button" className={styles.showAllBtn} onClick={toggleShowEmpty}>
+                {showEmpty ? 'Hide out of stock' : `Show ${emptyCount} out of stock`}
+              </button>
+            )}
+            <button type="button" className={styles.showAllBtn} onClick={toggleShowAll}>
+              {showAll ? 'Show only mine' : 'Show all ingredients'}
+            </button>
+          </div>
         )}
       </div>
 

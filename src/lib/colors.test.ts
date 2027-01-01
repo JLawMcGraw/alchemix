@@ -3,10 +3,6 @@ import {
   CATEGORY_COLORS,
   SPIRIT_COLORS,
   SPIRIT_KEYWORDS,
-  GROUP_COLORS,
-  GROUP_COLORS_DARK,
-  PERIOD_COLORS,
-  PERIOD_COLORS_DARK,
   getSpiritColorFromIngredients,
   detectSpiritTypes,
 } from './colors';
@@ -61,61 +57,6 @@ describe('colors utility', () => {
       expect(SPIRIT_KEYWORDS.rum).toContain('rum');
       expect(SPIRIT_KEYWORDS.vodka).toContain('vodka');
       expect(SPIRIT_KEYWORDS.brandy).toContain('cognac');
-    });
-  });
-
-  describe('GROUP_COLORS', () => {
-    it('should have colors for all periodic groups', () => {
-      expect(GROUP_COLORS.Base).toBeDefined();
-      expect(GROUP_COLORS.Bridge).toBeDefined();
-      expect(GROUP_COLORS.Modifier).toBeDefined();
-      expect(GROUP_COLORS.Sweetener).toBeDefined();
-      expect(GROUP_COLORS.Reagent).toBeDefined();
-      expect(GROUP_COLORS.Catalyst).toBeDefined();
-    });
-
-    it('should have valid hex color format', () => {
-      Object.values(GROUP_COLORS).forEach(color => {
-        expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/);
-      });
-    });
-  });
-
-  describe('GROUP_COLORS_DARK', () => {
-    it('should have colors for all periodic groups', () => {
-      expect(GROUP_COLORS_DARK.Base).toBeDefined();
-      expect(GROUP_COLORS_DARK.Bridge).toBeDefined();
-      expect(GROUP_COLORS_DARK.Modifier).toBeDefined();
-      expect(GROUP_COLORS_DARK.Sweetener).toBeDefined();
-      expect(GROUP_COLORS_DARK.Reagent).toBeDefined();
-      expect(GROUP_COLORS_DARK.Catalyst).toBeDefined();
-    });
-
-    it('should have different colors than light mode', () => {
-      expect(GROUP_COLORS_DARK.Base).not.toBe(GROUP_COLORS.Base);
-      expect(GROUP_COLORS_DARK.Reagent).not.toBe(GROUP_COLORS.Reagent);
-    });
-  });
-
-  describe('PERIOD_COLORS', () => {
-    it('should have colors for all periodic periods', () => {
-      expect(PERIOD_COLORS.Agave).toBeDefined();
-      expect(PERIOD_COLORS.Cane).toBeDefined();
-      expect(PERIOD_COLORS.Grain).toBeDefined();
-      expect(PERIOD_COLORS.Grape).toBeDefined();
-      expect(PERIOD_COLORS.Fruit).toBeDefined();
-      expect(PERIOD_COLORS.Botanic).toBeDefined();
-    });
-  });
-
-  describe('PERIOD_COLORS_DARK', () => {
-    it('should have colors for all periodic periods', () => {
-      expect(PERIOD_COLORS_DARK.Agave).toBeDefined();
-      expect(PERIOD_COLORS_DARK.Cane).toBeDefined();
-      expect(PERIOD_COLORS_DARK.Grain).toBeDefined();
-      expect(PERIOD_COLORS_DARK.Grape).toBeDefined();
-      expect(PERIOD_COLORS_DARK.Fruit).toBeDefined();
-      expect(PERIOD_COLORS_DARK.Botanic).toBeDefined();
     });
   });
 

@@ -5,8 +5,9 @@ import { inventoryApi } from '@/lib/api';
 import { X, Pencil, Plus, Minus } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/components/ui';
-import type { InventoryCategory, InventoryItem, InventoryItemInput, PeriodicGroup, PeriodicPeriod } from '@/types';
-import { getPeriodicTags, PERIODIC_GROUPS, PERIODIC_PERIODS, GROUP_COLORS, PERIOD_COLORS } from '@/lib/periodicTableV2';
+import type { InventoryCategory, InventoryItem, InventoryItemInput } from '@/types';
+import { elementForItem, type PeriodicElement } from '@/lib/periodicTable';
+import { ElementPill } from '@/components/ui/ElementPill';
 import { CATEGORY_COLORS } from '@/lib/colors';
 import styles from './ItemDetailModal.module.css';
 
@@ -19,6 +20,8 @@ interface ItemDetailModalProps {
   onDelete?: (item: InventoryItem) => void;
   /** Open ready to edit */
   startInEditMode?: boolean;
+  /** Makes the element pill a button, e.g. to filter the periodic table. The modal closes first. */
+  onElementClick?: (element: PeriodicElement) => void;
 }
 
 type FormState = {
@@ -29,8 +32,6 @@ type FormState = {
   abv: string;
   origin: string;
   tasting_notes: string; // Combined nose/palate/finish for AI recommendations
-  periodic_group: PeriodicGroup;
-  periodic_period: PeriodicPeriod;
 };
 
 const CATEGORIES: { value: InventoryCategory; label: string }[] = [
@@ -45,7 +46,7 @@ const CATEGORIES: { value: InventoryCategory; label: string }[] = [
   { value: 'pantry', label: 'Pantry' },
 ];
 
-export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete, startInEditMode = false }: ItemDetailModalProps) {
+export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete, startInEditMode = false, onElementClick }: ItemDetailModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,8 +68,6 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
     abv: '',
     origin: '',
     tasting_notes: '',
-    periodic_group: 'Base',
-    periodic_period: 'Grain',
   });
 
   // Original data for comparison
@@ -87,9 +86,6 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
         combinedNotes = parts.join('\n');
       }
 
-      // Use saved periodic tags if available, otherwise auto-detect
-      const tags = getPeriodicTags(item);
-
       const data: FormState = {
         name: item.name || '',
         category: item.category || 'spirit',
@@ -98,8 +94,6 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
         abv: item.abv?.toString() || '',
         origin: item.distillery_location || '',
         tasting_notes: combinedNotes,
-        periodic_group: item.periodic_group || tags.group,
-        periodic_period: item.periodic_period || tags.period,
       };
       setFormData(data);
       setOriginalData(data);
@@ -142,11 +136,13 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
     setIsEditMode(false);
   }, [hasUnsavedChanges, originalData, pendingImage]);
 
-  const handleClose = useCallback(() => {
+  /** Returns whether the modal closed */
+  const handleClose = useCallback((): boolean => {
     if (hasUnsavedChanges) {
-      if (!confirm('Discard unsaved changes?')) return;
+      if (!confirm('Discard unsaved changes?')) return false;
     }
     onClose();
+    return true;
   }, [hasUnsavedChanges, onClose]);
 
   // Keyboard handling
@@ -215,8 +211,6 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
         changes.finish = '';
       }
     }
-    if (changed('periodic_group')) changes.periodic_group = formData.periodic_group;
-    if (changed('periodic_period')) changes.periodic_period = formData.periodic_period;
     return changes;
   };
 
@@ -308,6 +302,7 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
     }
   };
 
+  const element = elementForItem(formData);
   const categoryColor = CATEGORY_COLORS[formData.category] || '#94A3B8';
 
   return (
@@ -346,7 +341,7 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
               </h2>
             )}
 
-            {/* Category and Periodic Badges - colored tags below name */}
+            {/* Category, and the item's place in the periodic table */}
             {!isEditMode && (
               <div className={styles.tagRow}>
                 <span
@@ -358,29 +353,16 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
                 >
                   {formData.category}
                 </span>
-                {formData.periodic_group && (
-                  <span
-                    className={styles.periodicBadge}
-                    style={{
-                      color: GROUP_COLORS[formData.periodic_group],
-                      borderColor: GROUP_COLORS[formData.periodic_group],
-                      backgroundColor: `${GROUP_COLORS[formData.periodic_group]}15`,
-                    }}
-                  >
-                    {formData.periodic_group}
-                  </span>
-                )}
-                {formData.periodic_period && (
-                  <span
-                    className={styles.periodicBadge}
-                    style={{
-                      color: PERIOD_COLORS[formData.periodic_period],
-                      borderColor: PERIOD_COLORS[formData.periodic_period],
-                      backgroundColor: `${PERIOD_COLORS[formData.periodic_period]}15`,
-                    }}
-                  >
-                    {formData.periodic_period}
-                  </span>
+                {element && (
+                  <ElementPill
+                    element={element}
+                    onClick={
+                      onElementClick &&
+                      (() => {
+                        if (handleClose()) onElementClick(element);
+                      })
+                    }
+                  />
                 )}
               </div>
             )}
@@ -562,44 +544,6 @@ export function ItemDetailModal({ isOpen, onClose, item, onItemUpdated, onDelete
                   value={formData.tasting_notes}
                   onChange={(e) => handleChange('tasting_notes', e.target.value)}
                 />
-              </div>
-
-              {/* Periodic Table Classification */}
-              <div className={styles.fieldGroup}>
-                <div className={styles.labelRow}>
-                  <label className={styles.label}>Periodic Classification</label>
-                  <span className={styles.labelHint}>Position in Periodic Table</span>
-                </div>
-                <div className={styles.periodicRow}>
-                  <div className={styles.periodicField}>
-                    <span className={styles.periodicLabel}>Function</span>
-                    <select
-                      className={styles.select}
-                      value={formData.periodic_group}
-                      onChange={(e) => handleChange('periodic_group', e.target.value as PeriodicGroup)}
-                    >
-                      {PERIODIC_GROUPS.map((g) => (
-                        <option key={g.value} value={g.value}>
-                          {g.label} ({g.desc})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className={styles.periodicField}>
-                    <span className={styles.periodicLabel}>Origin</span>
-                    <select
-                      className={styles.select}
-                      value={formData.periodic_period}
-                      onChange={(e) => handleChange('periodic_period', e.target.value as PeriodicPeriod)}
-                    >
-                      {PERIODIC_PERIODS.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label} ({p.desc})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
               </div>
             </div>
           ) : (

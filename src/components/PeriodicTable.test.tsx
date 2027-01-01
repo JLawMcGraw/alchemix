@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { PERIODIC_SECTIONS } from '@/lib/periodicTable';
+import { getElementBySymbol, PERIODIC_SECTIONS } from '@/lib/periodicTable';
 import { PeriodicTable } from './PeriodicTable';
 
 const rum = PERIODIC_SECTIONS[0].elements[0];
@@ -16,6 +16,35 @@ describe('PeriodicTable owned ingredients', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all ingredients' }));
     expect(cell(rum.name)).toBeInTheDocument();
+  });
+});
+
+describe('PeriodicTable out-of-stock ingredients', () => {
+  const bar = [
+    { name: 'Tanqueray', type: 'Gin', stock_number: 1 },
+    { name: 'Campari', stock_number: 0 },
+  ];
+
+  it('folds them away until asked for, and remembers the choice', () => {
+    localStorage.clear();
+    const { unmount } = render(<PeriodicTable inventoryItems={bar} />);
+    expect(screen.queryByTitle('Campari')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 out of stock' }));
+    expect(cell('Campari')).toBeInTheDocument();
+
+    unmount();
+    render(<PeriodicTable inventoryItems={bar} />);
+    expect(cell('Campari')).toBeInTheDocument();
+  });
+
+  it('shows them when nothing is in stock, or when selected', () => {
+    localStorage.clear();
+    const { unmount } = render(<PeriodicTable inventoryItems={[bar[1]]} />);
+    expect(cell('Campari')).toBeInTheDocument();
+
+    unmount();
+    render(<PeriodicTable inventoryItems={bar} selectedElement={getElementBySymbol('Cp')} />);
+    expect(cell('Campari')).toBeInTheDocument();
   });
 });
 

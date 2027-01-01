@@ -107,13 +107,6 @@ function BarPageContent() {
       await fetchAllItems();
     } catch {
       setLoadFailed(true);
-      return;
-    }
-    try {
-      const { updated } = await inventoryApi.backfillPeriodicTags();
-      if (updated > 0) await fetchAllItems();
-    } catch {
-      // Tags are filled in on a later visit
     }
   }, [fetchAllItems]);
 
@@ -199,6 +192,13 @@ function BarPageContent() {
   const selectElement = (element: PeriodicElement | null) => {
     selectCategory('all');
     setSelectedElement(element);
+  };
+
+  /** From the pill in an item's details: show what else there is of that element */
+  const showElement = (element: PeriodicElement) => {
+    setSearchQuery('');
+    selectElement(element);
+    window.scrollTo({ top: 0 });
   };
 
   const toggleOutOfStock = () => {
@@ -626,6 +626,7 @@ function BarPageContent() {
           onClose={() => setDetail(null)}
           item={detail?.item ?? null}
           startInEditMode={detail?.edit}
+          onElementClick={showElement}
           onDelete={removeItem}
         />
 

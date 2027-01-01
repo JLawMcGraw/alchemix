@@ -2,8 +2,7 @@
  * Classification Service
  *
  * Manages user classification overrides for the Periodic Table of Mixology V2.
- * Works with the periodicTableV2.ts classification engine to provide a hybrid
- * classification system: hardcoded rules + user overrides.
+ * The app no longer shows or sets these tags. See Documentation/PERIODIC_TABLE.md.
  *
  * Database Table: inventory_classifications
  * - Stores only user manual overrides (not auto-classifications)

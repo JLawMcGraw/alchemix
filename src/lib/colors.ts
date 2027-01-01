@@ -3,7 +3,6 @@
  * Consolidates duplicate color definitions from various components
  */
 
-import type { PeriodicGroup, PeriodicPeriod } from '@/types';
 import { SPIRIT_FAMILY_KEYWORDS } from '@alchemix/spirits';
 
 /**
@@ -47,54 +46,6 @@ export const SPIRIT_COLORS: Record<string, string> = {
  * rest of the app. Keyed by canonical family id.
  */
 export const SPIRIT_KEYWORDS: Record<string, string[]> = SPIRIT_FAMILY_KEYWORDS;
-
-/**
- * Periodic group colors - Light mode
- */
-export const GROUP_COLORS: Record<PeriodicGroup, string> = {
-  Base: '#1E293B',
-  Bridge: '#7C3AED',
-  Modifier: '#EC4899',
-  Sweetener: '#6366F1',
-  Reagent: '#F59E0B',
-  Catalyst: '#EF4444',
-};
-
-/**
- * Periodic group colors - Dark mode
- */
-export const GROUP_COLORS_DARK: Record<PeriodicGroup, string> = {
-  Base: '#94A3B8',
-  Bridge: '#A78BFA',
-  Modifier: '#F472B6',
-  Sweetener: '#818CF8',
-  Reagent: '#FBBF24',
-  Catalyst: '#F87171',
-};
-
-/**
- * Periodic period colors - Light mode
- */
-export const PERIOD_COLORS: Record<PeriodicPeriod, string> = {
-  Agave: '#0D9488',
-  Cane: '#65A30D',
-  Grain: '#D97706',
-  Grape: '#8B5CF6',
-  Fruit: '#F43F5E',
-  Botanic: '#0EA5E9',
-};
-
-/**
- * Periodic period colors - Dark mode
- */
-export const PERIOD_COLORS_DARK: Record<PeriodicPeriod, string> = {
-  Agave: '#14B8A6',
-  Cane: '#84CC16',
-  Grain: '#FBBF24',
-  Grape: '#A78BFA',
-  Fruit: '#FB7185',
-  Botanic: '#38BDF8',
-};
 
 /**
  * Get spirit color from a recipe based on ingredients

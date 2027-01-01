@@ -132,7 +132,6 @@ In dark mode the same variables get other values under `[data-theme="dark"]`. Th
 
 | What | Where |
 |------|-------|
-| Group and period tags, light and dark | `src/lib/periodicTable/constants.ts` |
 | How close a recipe is | `src/lib/readiness.ts` |
 
 | Readiness | Color |
@@ -142,17 +141,6 @@ In dark mode the same variables get other values under `[data-theme="dark"]`. Th
 | Make a Syrup First | `#6366F1` |
 | One Bottle Away | `#EDA600` |
 | Further Off | `#7F99BC` |
-
-| Period | Light | Dark |
-|--------|-------|------|
-| Agave | `#0D9488` | `#14B8A6` |
-| Cane | `#65A30D` | `#84CC16` |
-| Grain | `#D97706` | `#FBBF24` |
-| Grape | `#8B5CF6` | `#A78BFA` |
-| Fruit | `#F43F5E` | `#FB7185` |
-| Botanic | `#0EA5E9` | `#38BDF8` |
-
-The group colors are listed in [Dark Mode Color Handling](#1-the-periodic-table-of-mixology).
 
 ### Typography
 
@@ -515,8 +503,6 @@ Card component for displaying inventory items in the My Bar grid view.
 ┌─────────────────────────────────────┐  ← 8px border radius
 │ □  Angostura Orange Bitters (2)     │  ← Gray header (#F8FAFC)
 ├─────────────────────────────────────┤  ← 1px border divider
-│  GRAIN      BOTANIC                 │  ← Periodic badges (no border)
-│                                     │
 │  Type:     Orange Bitters           │  ← Details section
 │  ABV:      28%                      │
 │  Location: Port of Spain, Trinidad  │
@@ -541,22 +527,7 @@ Card component for displaying inventory items in the My Bar grid view.
 - Item name. The stock is in the - / + buttons, or in parentheses after the name on cards without them
 - Font: var(--font-sans), 16px, weight 600
 
-**Periodic Badges**:
-
-```css
-.periodicBadge {
-  padding: 3px 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-radius: 4px;
-  /* NO border - just background tint and colored text */
-  background: {color}15;  /* 15% opacity of badge color */
-  color: {color};
-}
-```
+**Element Pill** (`src/components/ui/ElementPill.tsx`), in the item's details rather than on the card: the element's symbol and name, such as **Rm** Rum. The element color is only on the border, and the text uses `--color-text-body`, so it stays readable in both themes.
 
 **States**:
 
@@ -595,7 +566,7 @@ Card component for displaying inventory items in the My Bar grid view.
 
 **Container**: centered, `max-width` 1400px (1024px on the dashboard, 840px in the notebook)
 
-**Periodic Table**: 7 titled sections of element cards that wrap to the width available
+**Periodic Table**: 8 titled sections of element cards that wrap to the width available
 
 **Main Layout**:
 ```
@@ -635,42 +606,9 @@ EVERYTHING ALIGNS. Use the 8px grid religiously. Numbers should use `tabular-num
 **MANDATORY DESIGN CHOICES** — These are non-negotiable to maintain the scientific aesthetic:
 
 ### 1. The Periodic Table of Mixology
-My Bar shows ingredient elements in sections, such as Base Spirits and Liqueurs, with the user's stock counted on each. Separately, every bottle has two tags: its function (group) and origin (period).
+My Bar shows ingredient elements in sections, such as Base Spirits and Liqueurs, with the user's stock counted on each. Every item belongs to one element, shown as a pill in its details. Tapping the pill filters the table.
 
-**Groups (Columns)** - Functional role in cocktails:
-| Group | Function | Examples |
-|-------|----------|----------|
-| Base | Primary spirit | Gin, Rum, Whiskey, Tequila |
-| Bridge | Secondary spirit/modifier | Vermouth, Sherry, Amaro |
-| Modifier | Flavor enhancer | Chartreuse, Bénédictine, Maraschino |
-| Sweetener | Sugar/sweetness | Syrups, Liqueurs, Honey |
-| Reagent | Acid/balance | Citrus, Vinegar |
-| Catalyst | Enhancers | Bitters, Soda, Egg White |
-
-**Periods (Rows)** - Spirit origin/base:
-| Period | Origin | Examples |
-|--------|--------|----------|
-| Agave | Agave plant | Tequila, Mezcal |
-| Cane | Sugarcane | Rum, Cachaça |
-| Grain | Grain-based | Whiskey, Vodka, Gin |
-| Grape | Grape/fruit | Brandy, Cognac, Pisco |
-| Fruit | Fresh fruit | Citrus, Berries, Tropical |
-| Botanic | Herbs/botanicals | Bitters, Vermouth, Amaro |
-
-**Dark Mode Color Handling**:
-
-The group and period tags use theme-aware colors to ensure visibility in both light and dark modes. Each group and period has a `color` and `colorDark` variant defined in `src/lib/periodicTable/constants.ts`.
-
-| Group | Light Mode | Dark Mode | Issue Solved |
-|-------|------------|-----------|--------------|
-| Base | `#1E293B` | `#94A3B8` | Dark slate invisible on dark bg |
-| Bridge | `#7C3AED` | `#A78BFA` | Slightly brighter violet |
-| Modifier | `#EC4899` | `#F472B6` | Slightly brighter pink |
-| Sweetener | `#6366F1` | `#818CF8` | Slightly brighter indigo |
-| Reagent | `#F59E0B` | `#FBBF24` | Slightly brighter amber |
-| Catalyst | `#EF4444` | `#F87171` | Slightly brighter red |
-
-Components detect theme via `MutationObserver` watching `data-theme` attribute on `<html>` and select the appropriate color variant.
+Element colors are the `--bond-*` variables, which have their own dark mode values. See [PERIODIC_TABLE.md](Documentation/PERIODIC_TABLE.md).
 
 ### 2. Leading Zeros on All Measurements
 Never `1.5 oz`. Always `01.50 oz`. This is a laboratory. Precision matters. Use `font-variant-numeric: tabular-nums` so columns align.
@@ -1014,7 +952,6 @@ Types shared by the app and API are in `packages/types/src/domain.ts`. Molecule 
    - Supports three modes: `light`, `dark`, `system` (browser preference)
    - Applied globally via `data-theme` attribute on `<html>` element
    - CSS modules use `:global([data-theme="dark"])` selectors
-   - Periodic table colors use `colorDark` variants for visibility (especially "Base" group)
 
 6. **State Management**: Zustand with slices (auth, inventory, recipes, chat). LocalStorage persistence for user data.
 

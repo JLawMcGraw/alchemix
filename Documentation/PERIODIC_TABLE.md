@@ -1,372 +1,16 @@
 # Periodic Table of Mixology
 
-**Location:** `src/lib/periodicTable.ts`, `src/lib/periodicTable/` and `src/components/PeriodicTable.tsx`
-
----
-
-## Overview
-
-Two things share this name:
-
-| | Where it's used | Code |
-|---|---|---|
-| **The table on My Bar** | 127 elements in 7 sections, with stock counts. Tap one to see or add bottles | `src/lib/periodicTable.ts`, `PeriodicTable.tsx` |
-| **Group and period tags** | The two tags on each bottle, such as Base and Agave | `src/lib/periodicTable/`, imported as `@/lib/periodicTableV2` |
-
-They don't share data. `@/lib/periodicTable` means the file, not the folder. [The table on My Bar](#the-table-on-my-bar) is described at the end; the rest of this document is about the tags.
-
-The tags are a 6×6 classification system that organizes mixology ingredients by:
-- **Groups (Columns 1-6):** Functional role in cocktails (what does it DO?)
-- **Periods (Rows 1-6):** Origin/source of the ingredient (where does it COME FROM?)
-
-This creates a matrix similar to chemistry's periodic table. No page draws this grid; the app uses it to suggest tags for a bottle.
-
----
-
-## Grid Structure
-
-```
-         │  Group I   │  Group II  │ Group III  │  Group IV  │  Group V   │  Group VI  │
-         │   BASE     │   BRIDGE   │  MODIFIER  │ SWEETENER  │  REAGENT   │  CATALYST  │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 1 │  Tequila   │   (Rare)   │  Agavero   │Agave Nectar│ Lime Juice │Mole Bitters│
-AGAVE    │    Tq      │     --     │    Av      │     Ag     │     Lm     │     Mo     │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 2 │    Rum     │  Falernum  │   Kahlúa   │Demerara Syr│Grapefr Jce │Tiki Bitters│
-CANE     │    Rm      │     Fn     │    Ka      │     Dm     │     Gf     │     Tk     │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 3 │  Whiskey   │ Drambuie   │  Amaretto  │Simple Syrup│Lemon Juice │ Angostura  │
-GRAIN    │    Wh      │     Dr     │    Am      │     Ss     │     Le     │     An     │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 4 │   Brandy   │  Vermouth  │Grand Marnr │ Honey Syrup│Orange Juice│  Peychauds │
-GRAPE    │    Br      │     Vm     │    Gm      │     Hn     │     Or     │     Py     │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 5 │ Applejack  │   Lillet   │  Curaçao   │Passion Syr │Pineapple Jc│Orng Bitters│
-FRUIT    │    Aj      │     Lt     │    Cu      │     Pf     │     Pi     │     Ob     │
-─────────┼────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
-Period 6 │    Gin     │   Aperol   │St-Germain  │Ginger Syrup│Ginger Beer │Celery Bittr│
-BOTANIC  │    Gn      │     Ap     │    Sg      │     Gi     │     Gb     │     Cb     │
-─────────┴────────────┴────────────┴────────────┴────────────┴────────────┴────────────┘
-```
-
----
-
-## Classification Logic
-
-### GROUP (Column) — What does it DO?
-
-| Group | Name | Function | Color |
-|-------|------|----------|-------|
-| **I** | BASE | Structure / Volume | `#1E293B` (Slate) |
-| **II** | BRIDGE | Extension / Depth | `#7C3AED` (Purple) |
-| **III** | MODIFIER | Liqueur / Flavor | `#EC4899` (Pink) |
-| **IV** | SWEETENER | Syrups / Brix | `#6366F1` (Indigo) |
-| **V** | REAGENT | Acids / Juices | `#F59E0B` (Amber) |
-| **VI** | CATALYST | Bitters / Extract | `#EF4444` (Red) |
-
-### Group Classification Questions
-
-Ask these questions **in order** (first "yes" wins):
-
-```
-1. Is it used in dashes/drops for aroma?
-   → VI. CATALYST
-
-2. Is it primarily acidic (pH < 4)?
-   → V. REAGENT
-
-3. Is it 0% ABV, primarily sugar?
-   → IV. SWEETENER
-
-4. Is it a sweetened liqueur (15-40% ABV) used at ≤0.75oz to push flavor?
-   → III. MODIFIER
-
-5. Is it fortified/aromatized wine (15-22% ABV) used to extend/deepen?
-   → II. BRIDGE
-
-6. Is it high-proof (35%+ ABV) used as the drink's backbone (1.5-2oz)?
-   → I. BASE
-```
-
-### Group Edge Case Rule
-
-If something could be multiple groups (like Pernod at 40% that's sometimes used as a rinse), **slot by primary use case**.
-
-**Example:** Pernod is mostly used in small amounts → **Modifier or Catalyst**, not Base.
-
----
-
-### PERIOD (Row) — Where does it COME FROM?
-
-| Period | Name | Flavor Profile | Color |
-|--------|------|----------------|-------|
-| **1** | AGAVE | Smoke, Earth | `#0D9488` (Teal) |
-| **2** | CANE | Grass, Funk | `#65A30D` (Lime) |
-| **3** | GRAIN | Cereal, Bread | `#D97706` (Orange) |
-| **4** | GRAPE | Tannin, Wine | `#8B5CF6` (Purple) |
-| **5** | FRUIT | Esters, Tropics | `#F43F5E` (Rose) |
-| **6** | BOTANIC | Herb, Root, Spice | `#0EA5E9` (Sky) |
-
-### Period Classification: Two-Step Logic
-
-#### Step 1: Identify the Base Material
-
-| Material | Period |
-|----------|--------|
-| Agave plant | 1. Agave |
-| Sugar cane / molasses | 2. Cane |
-| Grain (barley, corn, rye, rice, wheat) | 3. Grain |
-| Grape / wine | 4. Grape |
-| Other fruit (apple, stone, tropical, berry) | 5. Fruit |
-| Herbs, roots, bark, spices, flowers | 6. Botanic |
-
-#### Step 2: Override Rule
-
-**If the base is neutral BUT a botanical/herb DEFINES the product's character, use Period 6 (Botanic).**
-
-| Product | Base | Character | Result |
-|---------|------|-----------|--------|
-| Vodka | Grain | Neutral | **3. Grain** |
-| Gin | Grain | Juniper DEFINES it | **6. Botanic** |
-| Absinthe | Grain | Wormwood/anise DEFINES it | **6. Botanic** |
-| Pernod | Grain | Anise DEFINES it | **6. Botanic** |
-
----
-
-### Period Rules for Liqueurs
-
-**Follow the base spirit, not the flavoring:**
-
-| Liqueur | Base Spirit | Flavoring | Period |
-|---------|-------------|-----------|--------|
-| Chambord | Cognac | Raspberry | **4. Grape** |
-| Grand Marnier | Cognac | Orange | **4. Grape** |
-| Falernum | Rum | Spices | **2. Cane** |
-| Kahlúa | Grain | Coffee | **3. Grain** |
-| St-Germain | Neutral | Elderflower | **6. Botanic** |
-
----
-
-### Period Rules for Syrups
-
-**Follow the sugar source:**
-
-| Syrup | Sugar Source | Period |
-|-------|--------------|--------|
-| Agave nectar | Agave | **1. Agave** |
-| Demerara, molasses | Cane | **2. Cane** |
-| Simple syrup | Refined sugar (neutral) | **3. Grain** |
-| Honey | Floral pairing | **4. Grape** |
-| Grenadine, passion fruit | Fruit | **5. Fruit** |
-| Ginger, cinnamon, vanilla | Botanical | **6. Botanic** |
-
----
-
-### Period Rules for Acids
-
-**Follow the fruit source, OR pair with traditional spirit family:**
-
-| Acid | Traditional Pairing | Period |
-|------|---------------------|--------|
-| Lime | Agave (margarita logic) | **1. Agave** |
-| Grapefruit | Cane (tiki logic) | **2. Cane** |
-| Lemon | Grape (sidecar/sour logic) | **3. Grain** |
-| Orange juice | Wine cocktails | **4. Grape** |
-| Tropical juices | Fruit | **5. Fruit** |
-| Ginger/cucumber juice | Botanical | **6. Botanic** |
-
----
-
-### Classification Example: Pernod
-
-| Question | Answer |
-|----------|--------|
-| **Function?** | 40% ABV, but typically used in rinses/small amounts |
-| **Origin?** | Neutral grain base, but anise DEFINES it |
-
-**Result:** [Botanic, Modifier] — alongside St-Germain, Suze, Galliano.
-
-*Alternative:* If considered a base spirit like Absinthe → [Botanic, Base]
-
----
-
-## Element Types
-
-Each cell contains predefined element types. The system has **104 predefined elements**.
-
-### Element Structure
-
-```typescript
-interface ElementType {
-  symbol: string;           // 2-letter code (e.g., "Gn")
-  name: string;             // Full name (e.g., "Gin")
-  group: MixologyGroup;     // Column (1-6)
-  period: MixologyPeriod;   // Row (1-6)
-  abv?: string;             // Alcohol by volume
-  brix?: string;            // Sugar content
-  ph?: string;              // pH level
-  usage?: string;           // Usage notes (e.g., "Dashes")
-  primary?: boolean;        // Primary element for cell
-  empty?: boolean;          // Placeholder for rare cells
-  keywords: string[];       // Search keywords for matching
-}
-```
-
-### Example Elements
-
-```typescript
-// Base spirit (Group I, Period 1)
-{ symbol: 'Tq', name: 'Tequila Blanco', group: 1, period: 1,
-  abv: '40%', primary: true,
-  keywords: ['tequila', 'tequila blanco', 'blanco', 'silver tequila'] }
-
-// Sweetener (Group IV, Period 1)
-{ symbol: 'Ag', name: 'Agave Nectar', group: 4, period: 1,
-  brix: '75', primary: true,
-  keywords: ['agave nectar', 'agave syrup'] }
-
-// Reagent (Group V, Period 1)
-{ symbol: 'Lm', name: 'Lime Juice', group: 5, period: 1,
-  ph: '2.2', primary: true,
-  keywords: ['lime', 'lime juice', 'fresh lime'] }
-
-// Catalyst (Group VI, Period 1)
-{ symbol: 'Mo', name: 'Mole Bitters', group: 6, period: 1,
-  usage: 'Dashes', primary: true,
-  keywords: ['mole bitters', 'xocolatl mole'] }
-```
-
----
-
-## Classification Engine (`src/lib/periodicTable/engine.ts`)
-
-### Keyword Extraction & Normalization
-
-```typescript
-function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .normalize('NFD')                    // Decompose accents
-    .replace(/[\u0300-\u036f]/g, '')    // Remove accents
-    .replace(/['']/g, "'");             // Normalize quotes
-}
-```
-
-### Classification Strategy (3-tier fallback)
-
-**Tier 1: Exact Keyword Match**
-- Check extracted keywords against CLASSIFICATION_MAP
-- Returns: `{ group, period, confidence: 'high' }`
-
-**Tier 2: Partial Keyword Match**
-- Check if keyword includes or is included by map key
-- Returns: `{ group, period, confidence: 'medium' }`
-
-**Tier 3: Category Fallback**
-
-| Category | Group | Period |
-|----------|-------|--------|
-| spirit | I. Base | 3. Grain |
-| liqueur | III. Modifier | 6. Botanic |
-| mixer | V. Reagent | 5. Fruit |
-| syrup | IV. Sweetener | 3. Grain |
-| garnish | VI. Catalyst | 6. Botanic |
-| bitters | VI. Catalyst | 6. Botanic |
-| pantry | VI. Catalyst | 6. Botanic |
-| wine | II. Bridge | 4. Grape |
-| beer | I. Base | 3. Grain |
-
-**Ultimate Fallback:** Group III, Period 6, confidence: 'low'
-
----
-
-## Classification Map Keywords
-
-The CLASSIFICATION_MAP contains **362 keyword entries**:
-
-### Group I (Base) Keywords
-
-| Period | Keywords |
-|--------|----------|
-| Agave | tequila, tequila blanco, reposado, añejo, mezcal, raicilla |
-| Cane | rum, white rum, gold rum, dark rum, aged rum, agricole, cachaça |
-| Grain | whiskey, bourbon, rye, scotch, vodka, sake, soju, irish whiskey |
-| Grape | brandy, cognac, armagnac, pisco, grappa, marc |
-| Fruit | applejack, calvados, eau de vie, kirsch, slivovitz, poire williams |
-| Botanic | gin, london dry, plymouth, old tom, absinthe, aquavit |
-
-### Group V (Reagent) Keywords
-
-| Period | Keywords |
-|--------|----------|
-| Agave | lime, lime juice, fresh lime |
-| Cane | grapefruit juice, grapefruit |
-| Grain | lemon, lemon juice, fresh lemon |
-| Grape | orange juice, blood orange |
-| Fruit | pineapple juice, passion fruit juice, mango juice |
-| Botanic | ginger juice, cucumber juice, tonic water, soda water |
-
-### Group VI (Catalyst) Keywords
-
-| Period | Keywords |
-|--------|----------|
-| Agave | mole bitters, chocolate bitters, xocolatl |
-| Cane | tiki bitters, falernum bitters |
-| Grain | angostura, aromatic bitters |
-| Grape | peychauds, creole bitters |
-| Fruit | orange bitters, grapefruit bitters |
-| Botanic | celery bitters, lavender bitters, rhubarb bitters |
-
----
-
-## Element Matching Algorithm
-
-### Scoring System
-
-```typescript
-function matchItemToElements(item: InventoryItem): ElementType[] {
-  const scores = new Map<ElementType, number>();
-
-  for (const element of ELEMENTS) {
-    let score = 0;
-
-    for (const keyword of element.keywords) {
-      if (keyword.includes(' ')) {
-        // Multi-word keyword: +20 points for exact substring match
-        if (itemName.includes(keyword)) score += 20;
-      } else {
-        // Single-word keyword: +10 points for word boundary match
-        if (new RegExp(`\\b${keyword}\\b`).test(itemName)) score += 10;
-      }
-    }
-
-    if (score > 0) scores.set(element, score);
-  }
-
-  // Sort by score descending, then by primary flag
-  return sorted(scores)
-    .map(([element]) => element);
-}
-```
-
-### Matching Example
-
-**Item:** "Tequila Blanco 1942"
-
-| Step | Action | Result |
-|------|--------|--------|
-| 1 | Extract keywords | ["tequila blanco 1942", "tequila", "blanco"] |
-| 2 | Match "tequila blanco" | +20 to Tequila Blanco element |
-| 3 | Match "tequila" | +10 to Tequila Reposado, Añejo, etc. |
-| 4 | Sort by score | Tequila Blanco (20) > Reposado (10) |
-| 5 | Return best match | `{ symbol: 'Tq', group: 1, period: 1 }` |
-
----
-
-## The Table on My Bar
-
-**Files:** `src/lib/periodicTable.ts` (elements and matching), `src/components/PeriodicTable.tsx`, `src/components/ui/ElementCard.tsx`, `src/components/bar/ElementStockModal.tsx`
+The table on My Bar shows ingredients as elements, with the stock of each. Tap an element to see its bottles, or its + to restock or add one.
+
+| File | What it does |
+|------|--------------|
+| `src/lib/periodicTable.ts` | The elements, and which one an item belongs to |
+| `src/components/PeriodicTable.tsx` | The table |
+| `src/components/ui/ElementCard.tsx` | One element in the table |
+| `src/components/ui/ElementPill.tsx` | An item's element, shown in its details. On My Bar, tapping it filters the table |
+| `src/components/bar/ElementStockModal.tsx` | What the + opens when the user already has the ingredient |
+
+## Elements
 
 | Section | Elements |
 |---------|----------|
@@ -376,51 +20,31 @@ function matchItemToElements(item: InventoryItem): ElementType[] {
 | Sweeteners | 15 |
 | Bitters & Botanicals | 21 |
 | Mixers & Other | 16 |
-| Garnishes | 16 |
+| Garnishes | 20 |
+| Fruit & Pantry | 18 |
 
-- 61 of the 127 elements are marked `hidden` and appear only when the user has a matching item.
-- Once the bar has something in it, the table starts with just the user's elements. "Show all ingredients" shows the rest, and the choice is remembered in the browser.
-- The number on an element is the total stock of its matching items. Elements with none in stock are dimmed.
-- An item can match more than one element (`itemMatchesElement`).
+- 83 of the 149 elements are marked `hidden` and appear only when the user has a matching item.
+- Symbols must be unique, as the table keeps its counts by symbol. Where the recipe formulas (`packages/recipe-molecule/src/core/formula.ts`) have a symbol for the same ingredient, use that one.
+- An element's `group` sets its color, from the `--bond-*` variables in `globals.css`.
 
----
+## Which Element an Item Belongs To
 
-## File Structure
+`elementForItem` gives every item one element, or none if nothing is recognized. It looks for whole-word keywords, ignoring case, accents and hyphens:
 
-```
-src/
-├── lib/periodicTable.ts          # The table on My Bar: 127 elements in 7 sections
-├── lib/periodicTableV2.ts        # Import path for the folder below
-├── lib/periodicTable/            # Group and period tags
-│   ├── types.ts              # Type definitions
-│   ├── constants.ts          # Groups, Periods, Colors
-│   ├── elements.ts           # 104 predefined elements
-│   ├── classificationMap.ts  # 362 keyword mappings
-│   ├── engine.ts             # Classification & matching
-│   └── index.ts              # Public exports
-│
-└── components/PeriodicTable.tsx  # Main component
-```
+1. **The last ingredient named is what it is.** "Strawberry Rum" is rum.
+2. **Of two that end together, the longer one wins.** "Ginger ale" is not ale.
+3. **A more specific kind wins** (`KINDS_OF`). "Bourbon whiskey" is bourbon.
+4. **Something made from an ingredient isn't the ingredient.** "Rosemary Syrup" is not rosemary.
+5. **The type decides, unless the name is a more specific kind of it.** "Angostura 1919" with the type Rum is rum, and "Montenegro" with the type Amaro is Amaro Montenegro.
 
----
+`guessCategory` uses the same rules to fill in the category in the add form.
 
-## Usage Example
+## What the Table Shows
 
-```tsx
-import { PeriodicTable } from '@/components/PeriodicTable';
-import { classifyInventoryItem, getPeriodicTags } from '@/lib/periodicTableV2';
+- Once the bar has something in it, the table starts with just the user's elements. "Show all ingredients" shows the rest.
+- Elements with none in stock are folded away behind "Show N out of stock", unless everything is out or one of them is selected.
+- Both choices are remembered in the browser.
 
-// Classify a single item
-const classification = classifyInventoryItem(inventoryItem);
-// { group: 1, period: 3, confidence: 'high' }
+## Function and Origin Tags
 
-// Get periodic tags for display
-const tags = getPeriodicTags(inventoryItem);
-// { group: 'Base', period: 'Grain' }
-
-// Render the table
-<PeriodicTable
-  inventoryItems={userInventory}
-  onElementClick={(element) => console.log('Selected:', element)}
-/>
-```
+The API still saves two tags with each item, `periodic_group` (such as Base) and `periodic_period` (such as Cane). The app doesn't show or use them. `InventoryService.autoClassifyPeriodicTags` sets them, and the export and CSV import carry them. See [DEV_NOTES.md](DEV_NOTES.md) for why they were dropped.

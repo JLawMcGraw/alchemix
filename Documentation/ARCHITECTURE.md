@@ -202,8 +202,7 @@ alchemix/
 │   │   │   ├── createInventorySlice.ts
 │   │   │   ├── createRecipesSlice.ts
 │   │   │   └── createChatSlice.ts
-│   │   ├── periodicTable.ts     # Elements shown in the table on My Bar
-│   │   ├── periodicTable/       # Group and period tags (6x6), imported through periodicTableV2.ts
+│   │   ├── periodicTable.ts     # The table's elements, and which one an item belongs to
 │   │   ├── readiness.ts         # Ready, store run, homemade, one bottle away, further off
 │   │   ├── recipeLinker.ts      # Finds recipe names in bartender text
 │   │   ├── scaleIngredient.ts   # Amounts for more servings
@@ -945,19 +944,6 @@ The hook uses a MutationObserver to watch for `data-theme` attribute changes on 
 | `--bond-acid` | `#F59E0B` | Citrus |
 | `--bond-sugar` | `#6366F1` | Syrups, Liqueurs |
 
-### Dark Mode Colors (Periodic Table)
-
-The periodic table uses theme-aware colors with `colorDark` variants for visibility on dark backgrounds:
-
-| Group | Light Mode | Dark Mode | Notes |
-|-------|------------|-----------|-------|
-| Base | `#1E293B` | `#94A3B8` | Critical - dark slate invisible on dark bg |
-| Bridge | `#7C3AED` | `#A78BFA` | Lighter violet |
-| Modifier | `#EC4899` | `#F472B6` | Lighter pink |
-| Sweetener | `#6366F1` | `#818CF8` | Lighter indigo |
-| Reagent | `#F59E0B` | `#FBBF24` | Lighter amber |
-| Catalyst | `#EF4444` | `#F87171` | Lighter red |
-
 ### Typography
 
 | Font | Usage |
@@ -1085,7 +1071,7 @@ docker compose -f docker/docker-compose.yml up -d
 ├─────────────────┤         ├─────────────────┤         ├─────────────────┤
 │ TopNav.tsx      │◄────────│ store.ts ───────│──► zustand│ useAuthGuard   │
 │ TopNavWrapper   │         │ api.ts ─────────│──► axios │ useVerifGuard  │
-└─────────────────┘         │ periodicTable/  │         └─────────────────┘
+└─────────────────┘         │ periodicTable.ts│         └─────────────────┘
         │                   └─────────────────┘                 │
         ▼                           │                           │
 ┌─────────────────┐                 │                           │
@@ -1124,7 +1110,7 @@ docker compose -f docker/docker-compose.yml up -d
 | `lib/api.ts` | types | axios; fetch and ReadableStream for the bartender's SSE stream |
 | `lib/colors.ts` | types | (pure) - shared color constants |
 | `lib/utils.ts` | - | (pure) - shared utilities |
-| `lib/periodicTable/*` | - | (pure) |
+| `lib/periodicTable.ts` | - | (pure) |
 | `hooks/useTheme.ts` | - | react - dark mode detection |
 | `app/bar/page.tsx` | lib/store, PeriodicTable, modals | react |
 | `app/recipes/page.tsx` | lib/store, RecipeCard, modals | react |

@@ -7,10 +7,9 @@ import { ConfirmModal } from './ConfirmModal';
 import { aiApi, inventoryApi } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
 import { useStore } from '@/lib/store';
-import type { InventoryCategory, InventoryItem, InventoryItemInput, PeriodicGroup, PeriodicPeriod } from '@/types';
+import type { InventoryCategory, InventoryItem, InventoryItemInput } from '@/types';
 import { findSameName } from '@/lib/inventoryDuplicates';
 import { guessCategory } from '@/lib/periodicTable';
-import { getPeriodicTags, PERIODIC_GROUPS, PERIODIC_PERIODS } from '@/lib/periodicTableV2';
 import styles from './AddBottleModal.module.css';
 
 interface AddBottleModalProps {
@@ -22,8 +21,6 @@ interface AddBottleModalProps {
     name: string;
     category?: InventoryCategory;
     type?: string;
-    periodic_group?: PeriodicGroup;
-    periodic_period?: PeriodicPeriod;
   } | null;
   /** A bottle photo to start from; its label is read right away */
   initialPhoto?: File | null;
@@ -48,8 +45,6 @@ type FormState = {
   palate: string;
   finish: string;
   tasting_notes: string;
-  periodic_group: PeriodicGroup;
-  periodic_period: PeriodicPeriod;
 };
 
 const createInitialFormState = (): FormState => ({
@@ -66,8 +61,6 @@ const createInitialFormState = (): FormState => ({
   palate: '',
   finish: '',
   tasting_notes: '',
-  periodic_group: 'Base',
-  periodic_period: 'Grain',
 });
 
 const CATEGORIES: { value: InventoryCategory; label: string }[] = [
@@ -168,26 +161,6 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill, initialPhoto, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per photo
   }, [isOpen, initialPhoto]);
-
-  // Auto-detect periodic tags when name or category changes (but not if pre-filled)
-  useEffect(() => {
-    // Skip auto-detection if we just applied preFill (preFill already has correct tags)
-    if (preFill?.periodic_group && formData.name === preFill.name) {
-      return;
-    }
-    if (formData.name.trim()) {
-      const tags = getPeriodicTags({
-        name: formData.name,
-        category: category ?? undefined,
-        type: formData.type || undefined,
-      });
-      setFormData(prev => ({
-        ...prev,
-        periodic_group: tags.group,
-        periodic_period: tags.period,
-      }));
-    }
-  }, [formData.name, category, formData.type, preFill]);
 
   // Auto-focus first input, only when the modal opens
   useEffect(() => {
@@ -334,8 +307,6 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill, initialPhoto, 
         palate: formData.palate || undefined,
         finish: formData.finish || undefined,
         tasting_notes: formData.tasting_notes || undefined,
-        periodic_group: formData.periodic_group,
-        periodic_period: formData.periodic_period,
       };
 
       const createdItem = await onAdd(item);
@@ -609,42 +580,6 @@ export function AddBottleModal({ isOpen, onClose, onAdd, preFill, initialPhoto, 
                       placeholder="Personal tasting notes..."
                       rows={3}
                     />
-                  </div>
-
-                  {/* Periodic Table Classification */}
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.label}>Periodic Table Classification</label>
-                    <p className={styles.fieldHint}>Auto-detected based on name. Override if needed.</p>
-                    <div className={styles.periodicRow}>
-                      <div className={styles.periodicField}>
-                        <span className={styles.periodicLabel}>Function</span>
-                        <select
-                          className={styles.select}
-                          value={formData.periodic_group}
-                          onChange={(e) => handleChange('periodic_group', e.target.value as PeriodicGroup)}
-                        >
-                          {PERIODIC_GROUPS.map((g) => (
-                            <option key={g.value} value={g.value}>
-                              {g.label} ({g.desc})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className={styles.periodicField}>
-                        <span className={styles.periodicLabel}>Origin</span>
-                        <select
-                          className={styles.select}
-                          value={formData.periodic_period}
-                          onChange={(e) => handleChange('periodic_period', e.target.value as PeriodicPeriod)}
-                        >
-                          {PERIODIC_PERIODS.map((p) => (
-                            <option key={p.value} value={p.value}>
-                              {p.label} ({p.desc})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
                   </div>
                 </div>
               )}

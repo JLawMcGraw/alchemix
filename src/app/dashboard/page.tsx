@@ -189,14 +189,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isAuthenticated || isValidating) return;
 
-    // Tag any items that have no periodic tags yet, then get counts.
-    // Categories and tags that are already set may be the user's own choice, so leave them alone.
     const loadCategoryCounts = async () => {
-      try {
-        await inventoryApi.backfillPeriodicTags();
-      } catch {
-        // Backfill failed, continue to get counts anyway
-      }
       try {
         const counts = await inventoryApi.getCategoryCounts();
         setCategoryCounts(counts);

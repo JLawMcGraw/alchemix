@@ -361,13 +361,6 @@ export const inventoryApi = {
     return data;
   },
 
-  async backfillPeriodicTags(force: boolean = false): Promise<{ success: boolean; updated: number; total: number }> {
-    const { data } = await apiClient.post<{ success: boolean; updated: number; total: number }>(
-      `/api/inventory-items/backfill-periodic-tags${force ? '?force=true' : ''}`
-    );
-    return data;
-  },
-
   async uploadItemImage(itemId: number, file: File): Promise<string> {
     const formData = new FormData();
     formData.append('image', file);

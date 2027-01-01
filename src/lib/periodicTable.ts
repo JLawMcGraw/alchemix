@@ -23,7 +23,8 @@ export type ElementGroup =
   | 'sugar'       // Indigo - Syrups, Liqueurs
   | 'dairy'       // Cream - Cream, Eggs
   | 'carbonation' // Silver - Soda, Tonic
-  | 'garnish';    // Mint Green - Fresh herbs, garnishes
+  | 'garnish'     // Mint Green - Fresh herbs, garnishes
+  | 'spice';      // Red - Salt, spices, pantry
 
 export interface PeriodicElement {
   symbol: string;
@@ -55,6 +56,7 @@ export const GROUP_COLORS: Record<ElementGroup, string> = {
   dairy: 'var(--bond-dairy)',
   carbonation: 'var(--bond-carbonation)',
   garnish: 'var(--bond-garnish)',
+  spice: 'var(--bond-salt)',
 };
 
 /**
@@ -131,7 +133,7 @@ export const PERIODIC_SECTIONS: ElementSection[] = [
       { symbol: 'Or', name: 'Orange', group: 'acid', atomicNumber: 50, keywords: ['orange', 'orange juice', 'fresh orange'] },
       { symbol: 'Gf', name: 'Grapefruit', group: 'acid', atomicNumber: 51, keywords: ['grapefruit', 'grapefruit juice'] },
       { symbol: 'Pi', name: 'Pineapple', group: 'acid', atomicNumber: 52, keywords: ['pineapple', 'pineapple juice'] },
-      { symbol: 'Pf', name: 'Passion Fruit', group: 'acid', atomicNumber: 53, keywords: ['passion fruit', 'passionfruit', 'passion fruit puree', 'passion fruit syrup'] },
+      { symbol: 'Pf', name: 'Passion Fruit', group: 'acid', atomicNumber: 53, keywords: ['passion fruit', 'passionfruit', 'passion fruit puree', 'passion fruit syrup', 'passionfruit syrup'] },
       // Hidden (appear when user adds matching inventory)
       { symbol: 'Cb', name: 'Cranberry', group: 'acid', atomicNumber: 54, keywords: ['cranberry', 'cranberry juice'], hidden: true },
       { symbol: 'Pg', name: 'Pomegranate', group: 'acid', atomicNumber: 55, keywords: ['pomegranate', 'pomegranate juice', 'pom'], hidden: true },
@@ -200,7 +202,7 @@ export const PERIODIC_SECTIONS: ElementSection[] = [
       { symbol: 'Gb', name: 'Ginger Beer', group: 'carbonation', atomicNumber: 98, keywords: ['ginger beer'] },
       { symbol: 'Cl', name: 'Cola', group: 'carbonation', atomicNumber: 99, keywords: ['cola', 'coke', 'coca-cola', 'pepsi'] },
       { symbol: 'Cr', name: 'Cream', group: 'dairy', atomicNumber: 100, keywords: ['cream', 'heavy cream', 'whipping cream', 'half and half'] },
-      { symbol: 'Ew', name: 'Egg White', group: 'dairy', atomicNumber: 101, keywords: ['egg white', 'aquafaba'] },
+      { symbol: 'Ew', name: 'Egg White', group: 'dairy', atomicNumber: 101, keywords: ['egg white', 'egg', 'aquafaba'] },
       { symbol: 'Ey', name: 'Egg Yolk', group: 'dairy', atomicNumber: 102, keywords: ['egg yolk', 'yolk'] },
       { symbol: 'Ml', name: 'Milk', group: 'dairy', atomicNumber: 103, keywords: ['milk', 'whole milk', 'oat milk'] },
       { symbol: 'Nc', name: 'Coconut Cream', group: 'dairy', atomicNumber: 104, keywords: ['coconut cream', 'cream of coconut', 'coco lopez', 'coconut milk'] },
@@ -224,8 +226,8 @@ export const PERIODIC_SECTIONS: ElementSection[] = [
       { symbol: 'Th', name: 'Thyme', group: 'garnish', atomicNumber: 115, keywords: ['thyme', 'fresh thyme'] },
       { symbol: 'Cu', name: 'Cucumber', group: 'garnish', atomicNumber: 116, keywords: ['cucumber'] },
       { symbol: 'Rh', name: 'Rhubarb', group: 'garnish', atomicNumber: 124, keywords: ['rhubarb', 'rhubarb syrup', 'rhubarb bitters'] },
-      { symbol: 'Sg', name: 'Sage', group: 'garnish', atomicNumber: 125, keywords: ['sage', 'fresh sage'] },
-      { symbol: 'Lv', name: 'Lavender', group: 'garnish', atomicNumber: 126, keywords: ['lavender', 'dried lavender', 'lavender sprig'] },
+      { symbol: 'Se', name: 'Sage', group: 'garnish', atomicNumber: 125, keywords: ['sage', 'fresh sage'] },
+      { symbol: 'La', name: 'Lavender', group: 'garnish', atomicNumber: 126, keywords: ['lavender', 'dried lavender', 'lavender sprig'] },
       { symbol: 'Dl', name: 'Dill', group: 'garnish', atomicNumber: 127, keywords: ['dill', 'fresh dill'] },
       // Hidden (appear when user adds matching inventory)
       { symbol: 'Jp', name: 'Jalapeño', group: 'garnish', atomicNumber: 117, keywords: ['jalapeno', 'jalapeño', 'chili', 'chile', 'habanero'], hidden: true },
@@ -235,6 +237,34 @@ export const PERIODIC_SECTIONS: ElementSection[] = [
       { symbol: 'Sr', name: 'Salt Rim', group: 'garnish', atomicNumber: 121, keywords: ['salt rim', 'tajin', 'li hing mui', 'rimming salt'], hidden: true },
       { symbol: 'Sx', name: 'Sugar Rim', group: 'garnish', atomicNumber: 122, keywords: ['sugar rim'], hidden: true },
       { symbol: 'Nb', name: 'Nutmeg', group: 'garnish', atomicNumber: 123, keywords: ['nutmeg', 'fresh nutmeg', 'grated nutmeg'], hidden: true },
+      { symbol: 'Tg', name: 'Tarragon', group: 'garnish', atomicNumber: 128, keywords: ['tarragon'], hidden: true },
+      { symbol: 'Cz', name: 'Cilantro', group: 'garnish', atomicNumber: 129, keywords: ['cilantro', 'coriander'], hidden: true },
+      { symbol: 'Ce', name: 'Celery', group: 'garnish', atomicNumber: 130, keywords: ['celery'], hidden: true },
+      { symbol: 'On', name: 'Cocktail Onion', group: 'garnish', atomicNumber: 131, keywords: ['cocktail onion', 'pickled onion', 'pearl onion'], hidden: true },
+    ],
+  },
+  {
+    title: 'FRUIT & PANTRY',
+    elements: [
+      // Hidden (appear when user adds matching inventory)
+      { symbol: 'Al', name: 'Apple', group: 'acid', atomicNumber: 132, keywords: ['apple', 'apple juice', 'apple cider'], hidden: true },
+      { symbol: 'Ba', name: 'Banana', group: 'acid', atomicNumber: 133, keywords: ['banana'], hidden: true },
+      { symbol: 'Bk', name: 'Blackberry', group: 'acid', atomicNumber: 134, keywords: ['blackberry'], hidden: true },
+      { symbol: 'Bu', name: 'Blueberry', group: 'acid', atomicNumber: 135, keywords: ['blueberry'], hidden: true },
+      { symbol: 'Kq', name: 'Kumquat', group: 'acid', atomicNumber: 136, keywords: ['kumquat'], hidden: true },
+      { symbol: 'Ph', name: 'Peach', group: 'acid', atomicNumber: 137, keywords: ['peach'], hidden: true },
+      { symbol: 'Rp', name: 'Raspberry', group: 'acid', atomicNumber: 138, keywords: ['raspberry'], hidden: true },
+      { symbol: 'Sf', name: 'Strawberry', group: 'acid', atomicNumber: 139, keywords: ['strawberry'], hidden: true },
+      { symbol: 'Wm', name: 'Watermelon', group: 'acid', atomicNumber: 140, keywords: ['watermelon'], hidden: true },
+      { symbol: 'Gi', name: 'Ginger', group: 'spice', atomicNumber: 141, keywords: ['ginger', 'fresh ginger', 'ginger root'], hidden: true },
+      { symbol: 'Na', name: 'Salt', group: 'spice', atomicNumber: 142, keywords: ['salt', 'sea salt', 'kosher salt'], hidden: true },
+      { symbol: 'Bp', name: 'Black Pepper', group: 'spice', atomicNumber: 143, keywords: ['black pepper', 'peppercorn'], hidden: true },
+      { symbol: 'Cn', name: 'Cinnamon', group: 'spice', atomicNumber: 144, keywords: ['cinnamon', 'cinnamon stick'], hidden: true },
+      { symbol: 'Ck', name: 'Cloves', group: 'spice', atomicNumber: 145, keywords: ['clove'], hidden: true },
+      { symbol: 'Su', name: 'Sugar', group: 'spice', atomicNumber: 146, keywords: ['sugar', 'sugar cube', 'brown sugar'], hidden: true },
+      { symbol: 'Xc', name: 'Chocolate', group: 'spice', atomicNumber: 147, keywords: ['chocolate', 'cocoa'], hidden: true },
+      { symbol: 'Hs', name: 'Hot Sauce', group: 'spice', atomicNumber: 148, keywords: ['hot sauce', 'tabasco'], hidden: true },
+      { symbol: 'Wo', name: 'Worcestershire', group: 'spice', atomicNumber: 149, keywords: ['worcestershire', 'worcestershire sauce'], hidden: true },
     ],
   },
 ];
@@ -245,30 +275,6 @@ export const PERIODIC_SECTIONS: ElementSection[] = [
 export const ALL_ELEMENTS: PeriodicElement[] = PERIODIC_SECTIONS.flatMap(
   (section) => section.elements
 );
-
-/**
- * Find elements that match a user's inventory item
- * Uses whole-word matching to prevent false positives
- * @param itemName The name or type of the inventory item
- * @returns Matching elements or empty array
- */
-export function findMatchingElements(itemName: string): PeriodicElement[] {
-  const searchTerm = itemName.toLowerCase().trim();
-
-  return ALL_ELEMENTS.filter((element) => {
-    // Check if element name matches as a whole word in the search term
-    if (matchesWholeWord(searchTerm, element.name.toLowerCase())) {
-      return true;
-    }
-
-    // Check if any keywords match as whole words in the search term
-    if (element.keywords?.some((keyword) => matchesWholeWord(searchTerm, keyword))) {
-      return true;
-    }
-
-    return false;
-  });
-}
 
 /**
  * Get element by symbol
@@ -285,16 +291,6 @@ export function getElementsByGroup(group: ElementGroup): PeriodicElement[] {
 }
 
 /**
- * Helper to check if an item exists in inventory (regardless of stock level)
- * Items with stock_number = 0 are still "owned" - they just need restocking
- */
-function isInInventory(item: { stock_number?: number }): boolean {
-  // All items in inventory are considered "owned" regardless of stock
-  // This ensures zero-stock items still appear on the periodic table
-  return true;
-}
-
-/**
  * Get the stock count for an item (0 if undefined or negative)
  */
 function getStockCount(item: { stock_number?: number }): number {
@@ -304,110 +300,157 @@ function getStockCount(item: { stock_number?: number }): number {
   return item.stock_number;
 }
 
-/**
- * Check if a keyword matches as a whole word in the text
- * Prevents "gin" from matching "ginger" or "alambique serrano single cask"
- */
-function matchesWholeWord(text: string, keyword: string): boolean {
-  // Create a regex that matches the keyword as a whole word
-  // \b matches word boundaries (start/end of string, spaces, punctuation)
-  // "Limes" and "Cherries" count as lime and cherry
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const singularOrPlural = /[^aeiou]y$/i.test(escaped) ? `${escaped.slice(0, -1)}(?:y|ies)` : `${escaped}(?:e?s)?`;
-  const regex = new RegExp(`\\b${singularOrPlural}\\b`, 'i');
-  return regex.test(text);
+/** Lower case without accents, curly quotes or hyphens, so "Crème" finds "creme" */
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/-/g, ' ')
+    .trim();
 }
 
-/**
- * Exclusion rules to prevent false positives
- * Maps element symbols to keywords that should NOT match
- * e.g., "ginger beer" should match Ginger Beer (Gb), not Beer (Bx)
- */
+/** Whole words only, so "gin" isn't found in "ginger". "Limes" and "Cherries" count as lime and cherry. */
+function wholeWord(keyword: string): RegExp {
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const singularOrPlural = /[^aeiou]y$/.test(escaped) ? `${escaped.slice(0, -1)}(?:y|ies)` : `${escaped}(?:e?s)?`;
+  return new RegExp(`\\b${singularOrPlural}\\b`, 'g');
+}
+
+/** Names that contain an element's keyword but are something else, by element symbol */
 const ELEMENT_EXCLUSIONS: Record<string, string[]> = {
-  'Bx': ['ginger beer', 'root beer'],  // Beer should not match ginger beer or root beer
-  'Gn': ['sloe gin'],  // Gin should not match sloe gin (it has its own element)
-  'Or': ['orange bitters', 'orange liqueur', 'triple sec', 'cointreau', 'grand marnier', 'curacao', 'dry curacao'],  // Orange (citrus) should not match orange bitters or orange liqueur
-  'An': ['orange bitters'],  // Angostura should not match "angostura orange bitters" (matches Orange Bitters instead)
-  'Dm': ['demerara rum', 'demerara overproof', 'overproof rum'],  // Demerara (syrup) should not match demerara rum
+  Bx: ['root beer'],
+  Or: ['triple sec', 'cointreau', 'grand marnier', 'curacao'],
+  Dm: ['demerara rum', 'demerara overproof', 'overproof rum'],
 };
 
-/**
- * Check if an item matches an element (by name or keywords)
- * Uses whole-word matching to prevent false positives like "ginger" matching "gin"
- */
-export function itemMatchesElement(
-  item: { name: string; type?: string },
-  element: PeriodicElement
-): boolean {
-  const itemText = `${item.name} ${item.type || ''}`.toLowerCase();
+/** More specific kinds of a general element. "Bourbon whiskey" is bourbon, and "Montenegro" typed as amaro is Montenegro. */
+const KINDS_OF: Record<string, string[]> = {
+  Rm: ['Ra', 'Cc'],
+  Wh: ['Bb', 'Ry', 'Sc', 'Jw'],
+  Gn: ['Sg', 'Gv'],
+  Tq: ['Mz'],
+  Br: ['Cg', 'Ps', 'Ar', 'Cd', 'Gp'],
+  Ao: ['Cp', 'Ap', 'Fe', 'Yr', 'Mo', 'Ae', 'Nn'],
+  Wn: ['Sp', 'Sv', 'Dv', 'Lt', 'Ca', 'Pu'],
+  Sw: ['Tn', 'Gb', 'Cl', 'Ge'],
+  Or: ['Bo'],
+};
 
-  // Check exclusions first - if item matches an exclusion pattern, don't match this element
-  const exclusions = ELEMENT_EXCLUSIONS[element.symbol];
-  if (exclusions?.some((exclusion) => itemText.includes(exclusion))) {
-    return false;
-  }
+const isKindOf = (element: PeriodicElement, general: PeriodicElement): boolean =>
+  KINDS_OF[general.symbol]?.includes(element.symbol) ?? false;
 
-  // Check element name (whole word match)
-  if (matchesWholeWord(itemText, element.name.toLowerCase())) {
-    return true;
-  }
+/** Ingredients that flavor other things: "Rosemary Syrup" is a syrup, not rosemary */
+const INGREDIENT_CATEGORIES = new Set<AddModalPreFill['category']>(['pantry', 'garnish', 'mixer']);
 
-  // Check keywords (whole word match)
-  return element.keywords?.some((keyword) => matchesWholeWord(itemText, keyword)) ?? false;
+interface ElementKeyword {
+  element: PeriodicElement;
+  keyword: string;
+  pattern: RegExp;
 }
 
+let elementKeywords: ElementKeyword[] | null = null;
+
+/** Built on first use, as the categories it needs are defined further down */
+function getElementKeywords(): ElementKeyword[] {
+  elementKeywords ??= ALL_ELEMENTS.flatMap((element) =>
+    [...new Set([element.name, ...(element.keywords ?? [])].map(normalizeText))].map((keyword) => ({
+      element,
+      keyword,
+      pattern: wholeWord(keyword),
+    }))
+  );
+  return elementKeywords;
+}
+
+/** The element a name or a type describes */
+function elementForText(rawText: string): PeriodicElement | null {
+  const text = normalizeText(rawText);
+  if (!text) return null;
+
+  const lastWord = text.split(/\s+/).pop() ?? '';
+  const madeInto = Object.hasOwn(CATEGORY_BY_LAST_WORD, lastWord) ? CATEGORY_BY_LAST_WORD[lastWord] : null;
+
+  const matches: { element: PeriodicElement; end: number; length: number }[] = [];
+  for (const { element, keyword, pattern } of getElementKeywords()) {
+    const last = [...text.matchAll(pattern)].pop();
+    if (!last) continue;
+    if (ELEMENT_EXCLUSIONS[element.symbol]?.some((exclusion) => text.includes(exclusion))) continue;
+    if (madeInto && !keyword.endsWith(lastWord)) {
+      const { category } = elementToAddModalPreFill(element);
+      if (category !== madeInto && INGREDIENT_CATEGORIES.has(category)) continue;
+    }
+    matches.push({ element, end: last.index + last[0].length, length: keyword.length });
+  }
+  if (matches.length === 0) return null;
+
+  // The last ingredient named is what it is, and the words before it are the flavor: "Strawberry Rum" is rum.
+  // Of two that end together, the longer one says more: "ginger ale" over "ale".
+  matches.sort((a, b) => b.end - a.end || b.length - a.length);
+  const main = matches[0].element;
+  return matches.find(({ element }) => isKindOf(element, main))?.element ?? main;
+}
+
+const elementCache = new Map<string, PeriodicElement | null>();
+
 /**
- * Check if inventory items exist for an element category
- * @param element The periodic element
- * @param inventoryItems Array of user's inventory items (need name, type, and stock_number fields)
- * @returns true if user has at least one matching item IN STOCK
+ * The one element an item belongs to.
+ *
+ * The type decides, unless the name is a more specific kind of it.
+ *
+ * @returns the element, or null when nothing is recognized (e.g. a bare brand name)
+ *
+ * @example
+ * elementForItem({ name: 'Cruzan Strawberry Rum' })                  // Rum
+ * elementForItem({ name: "Hendrick's", type: 'Gin' })                // Gin
+ * elementForItem({ name: 'Buffalo Trace Bourbon', type: 'Whiskey' }) // Bourbon
  */
+export function elementForItem(item: { name: string; type?: string | null }): PeriodicElement | null {
+  const key = `${item.name}\n${item.type ?? ''}`;
+  const cached = elementCache.get(key);
+  if (cached !== undefined) return cached;
+
+  const byName = elementForText(item.name);
+  const byType = elementForText(item.type ?? '');
+  const element = byType && !(byName && isKindOf(byName, byType)) ? byType : byName;
+
+  // Names typed into the add form end up here too
+  if (elementCache.size > 2000) elementCache.clear();
+  elementCache.set(key, element);
+  return element;
+}
+
+/** Whether an item belongs to an element */
+export function itemMatchesElement(
+  item: { name: string; type?: string | null },
+  element: PeriodicElement
+): boolean {
+  return elementForItem(item)?.symbol === element.symbol;
+}
+
+/** Whether the user has an item of this element, in stock or not */
 export function hasInventoryForElement(
   element: PeriodicElement,
   inventoryItems: Array<{ name: string; type?: string; stock_number?: number }>
 ): boolean {
-  return inventoryItems.some((item) => {
-    // Include all items in inventory (even with stock = 0)
-    if (!isInInventory(item)) {
-      return false;
-    }
-    return itemMatchesElement(item, element);
-  });
+  return inventoryItems.some((item) => itemMatchesElement(item, element));
 }
 
-/**
- * Count total stock for an element category
- * Returns sum of stock_number for all matching items (0 if items exist but are out of stock)
- */
+/** Total stock of an element's items (0 if they are all out of stock) */
 export function countInventoryForElement(
   element: PeriodicElement,
   inventoryItems: Array<{ name: string; type?: string; stock_number?: number }>
 ): number {
-  return inventoryItems
-    .filter((item) => {
-      // Include all items in inventory (even with stock = 0)
-      if (!isInInventory(item)) {
-        return false;
-      }
-      return itemMatchesElement(item, element);
-    })
-    .reduce((sum, item) => sum + getStockCount(item), 0);
+  return getInventoryForElement(element, inventoryItems).reduce((sum, item) => sum + getStockCount(item), 0);
 }
 
-/**
- * Get all inventory items that match an element (includes zero-stock items)
- */
+/** The user's items of an element, in stock or not */
 export function getInventoryForElement(
   element: PeriodicElement,
   inventoryItems: Array<{ name: string; type?: string; stock_number?: number }>
 ): Array<{ name: string; type?: string; stock_number?: number }> {
-  return inventoryItems.filter((item) => {
-    // Include all items in inventory (even with stock = 0)
-    if (!isInInventory(item)) {
-      return false;
-    }
-    return itemMatchesElement(item, element);
-  });
+  return inventoryItems.filter((item) => itemMatchesElement(item, element));
 }
 
 /** Syrups and other sweeteners share the 'sugar' group with liqueurs */
@@ -446,20 +489,8 @@ export function guessCategory(name: string, type?: string): AddModalPreFill['cat
     }
   }
 
-  // The longest matching keyword is the most specific one
-  const text = `${name} ${type ?? ''}`.toLowerCase();
-  let best: { element: PeriodicElement; length: number } | null = null;
-  for (const element of ALL_ELEMENTS) {
-    if (!itemMatchesElement({ name, type }, element)) continue;
-    const length = Math.max(
-      ...[element.name.toLowerCase(), ...(element.keywords ?? [])].map((keyword) =>
-        matchesWholeWord(text, keyword) ? keyword.length : 0
-      )
-    );
-    if (!best || length > best.length) best = { element, length };
-  }
-
-  return best ? elementToAddModalPreFill(best.element).category : null;
+  const element = elementForItem({ name, type });
+  return element ? elementToAddModalPreFill(element).category : null;
 }
 
 /**
@@ -469,8 +500,6 @@ export interface AddModalPreFill {
   name: string;
   category: 'spirit' | 'liqueur' | 'wine' | 'beer' | 'bitters' | 'mixer' | 'syrup' | 'garnish' | 'pantry';
   type: string;
-  periodic_group: 'Base' | 'Modifier' | 'Sweetener' | 'Reagent' | 'Bridge' | 'Catalyst';
-  periodic_period: 'Grain' | 'Agave' | 'Cane' | 'Grape' | 'Botanic' | 'Fruit';
 }
 
 /**
@@ -478,38 +507,6 @@ export interface AddModalPreFill {
  * Used when user clicks an element to add a new bottle of that type
  */
 export function elementToAddModalPreFill(element: PeriodicElement): AddModalPreFill {
-  // Map element group to periodic function (group)
-  const groupMap: Record<ElementGroup, AddModalPreFill['periodic_group']> = {
-    agave: 'Base',
-    grain: 'Base',
-    cane: 'Base',
-    juniper: 'Base',
-    grape: 'Base',
-    neutral: 'Base',
-    botanical: 'Modifier',
-    acid: 'Reagent',
-    sugar: 'Sweetener',
-    dairy: 'Bridge',
-    carbonation: 'Catalyst',
-    garnish: 'Reagent',
-  };
-
-  // Map element group to periodic origin (period)
-  const periodMap: Record<ElementGroup, AddModalPreFill['periodic_period']> = {
-    agave: 'Agave',
-    grain: 'Grain',
-    cane: 'Cane',
-    juniper: 'Botanic',
-    grape: 'Grape',
-    neutral: 'Grain',
-    botanical: 'Botanic',
-    acid: 'Fruit',
-    sugar: 'Fruit',
-    dairy: 'Grape',
-    carbonation: 'Fruit',
-    garnish: 'Botanic',
-  };
-
   // Specific element symbol overrides (these take priority over group-based defaults)
   // Bitters should be 'bitters' category
   const bitterSymbols = ['An', 'Ob', 'Py', 'Xb', 'Yb', 'Zb'];
@@ -572,7 +569,5 @@ export function elementToAddModalPreFill(element: PeriodicElement): AddModalPreF
     name: element.name,
     category,
     type: element.name,
-    periodic_group: groupMap[element.group],
-    periodic_period: periodMap[element.group],
   };
 }

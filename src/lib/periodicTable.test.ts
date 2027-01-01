@@ -3,7 +3,7 @@ import {
   PERIODIC_SECTIONS,
   ALL_ELEMENTS,
   GROUP_COLORS,
-  findMatchingElements,
+  elementForItem,
   getElementBySymbol,
   getElementsByGroup,
   itemMatchesElement,
@@ -26,6 +26,7 @@ describe('periodicTable utility', () => {
       expect(sectionTitles).toContain('BITTERS & BOTANICALS');
       expect(sectionTitles).toContain('MIXERS & OTHER');
       expect(sectionTitles).toContain('GARNISHES');
+      expect(sectionTitles).toContain('FRUIT & PANTRY');
     });
 
     it('should have unique atomic numbers', () => {
@@ -34,18 +35,15 @@ describe('periodicTable utility', () => {
       expect(uniqueNumbers.size).toBe(atomicNumbers.length);
     });
 
-    it('should have mostly unique symbols (some duplicates expected for related elements)', () => {
+    it('should have unique symbols, as the table keeps its counts by symbol', () => {
       const symbols = ALL_ELEMENTS.map((el) => el.symbol);
-      const uniqueSymbols = new Set(symbols);
-      // Some symbols are intentionally reused (e.g., Sg for Sloe Gin and Sage, Lv for Lavender syrup and garnish)
-      // We expect at least 95% unique symbols
-      expect(uniqueSymbols.size).toBeGreaterThan(symbols.length * 0.95);
+      expect(new Set(symbols).size).toBe(symbols.length);
     });
 
     it('should have valid groups for all elements', () => {
       const validGroups: ElementGroup[] = [
         'agave', 'grain', 'cane', 'juniper', 'grape', 'neutral',
-        'botanical', 'acid', 'sugar', 'dairy', 'carbonation', 'garnish',
+        'botanical', 'acid', 'sugar', 'dairy', 'carbonation', 'garnish', 'spice',
       ];
       ALL_ELEMENTS.forEach((el) => {
         expect(validGroups).toContain(el.group);
@@ -57,7 +55,7 @@ describe('periodicTable utility', () => {
     it('should have colors for all element groups', () => {
       const groups: ElementGroup[] = [
         'agave', 'grain', 'cane', 'juniper', 'grape', 'neutral',
-        'botanical', 'acid', 'sugar', 'dairy', 'carbonation', 'garnish',
+        'botanical', 'acid', 'sugar', 'dairy', 'carbonation', 'garnish', 'spice',
       ];
       groups.forEach((group) => {
         expect(GROUP_COLORS[group]).toBeDefined();
@@ -66,32 +64,43 @@ describe('periodicTable utility', () => {
     });
   });
 
-  describe('findMatchingElements', () => {
-    it('should find elements by exact name', () => {
-      const results = findMatchingElements('rum');
-      expect(results.some((el) => el.symbol === 'Rm')).toBe(true);
+  describe('elementForItem', () => {
+    it.each([
+      // The last ingredient named is what it is
+      ['Cruzan Strawberry Rum', 'Flavored Rum', 'Rum'],
+      ['Lemon Vodka', undefined, 'Vodka'],
+      ['Cream of Coconut', 'Syrup', 'Coconut Cream'],
+      // The longer of two that end together
+      ['Ginger Ale', 'Mixer', 'Ginger Ale'],
+      ['Blood Orange', 'Citrus', 'Blood Orange'],
+      ['Angostura Orange Bitters', 'Bitters', 'Orange Bitters'],
+      // The type decides, unless the name is a more specific kind of it
+      ["Hendrick's", 'Gin', 'Gin'],
+      ['Mr. Black Cold Brew Coffee Liqueur', 'Coffee Liqueur', 'Coffee Liqueur'],
+      ['Angostura 1919', 'Rum', 'Rum'],
+      ['Buffalo Trace Bourbon', 'Whiskey', 'Bourbon'],
+      ['Bourbon Whiskey', undefined, 'Bourbon'],
+      ['Montenegro', 'Amaro', 'Amaro Montenegro'],
+      ['Rhum Barbancourt 8 Year', 'Rum Agricole', 'Rhum Agricole'],
+      // Something made from an ingredient isn't the ingredient
+      ['Rosemary Syrup', undefined, undefined],
+      ['Grapefruit Bitters', undefined, undefined],
+      ['Passionfruit Syrup', undefined, 'Passion Fruit'],
+      // Accents, hyphens and plurals
+      ['Crème de Banane', undefined, 'Banana Liqueur'],
+      ['St-Germain', undefined, 'Elderflower'],
+      ['Cocktail Cherries', 'Cherry', 'Maraschino Cherry'],
+      ['Strawberries', 'Fruit', 'Strawberry'],
+      ['Eggs', undefined, 'Egg White'],
+      ['', undefined, undefined],
+      ['xyznonexistent', undefined, undefined],
+    ])('%s (%s) is %s', (name, type, expected) => {
+      expect(elementForItem({ name, type })?.name).toBe(expected);
     });
 
-    it('should find elements by keyword', () => {
-      const results = findMatchingElements('bourbon');
-      expect(results.some((el) => el.symbol === 'Bb')).toBe(true);
-    });
-
-    it('should be case-insensitive', () => {
-      const lower = findMatchingElements('vodka');
-      const upper = findMatchingElements('VODKA');
-      expect(lower).toEqual(upper);
-    });
-
-    it('should use whole-word matching', () => {
-      // "gin" should not match "ginger"
-      const ginResults = findMatchingElements('ginger');
-      expect(ginResults.some((el) => el.symbol === 'Gn')).toBe(false);
-    });
-
-    it('should return empty array for no matches', () => {
-      const results = findMatchingElements('xyznonexistent');
-      expect(results).toHaveLength(0);
+    it('finds every element by its own name', () => {
+      const wrong = ALL_ELEMENTS.filter((el) => elementForItem({ name: el.name }) !== el).map((el) => el.name);
+      expect(wrong).toEqual([]);
     });
   });
 
@@ -276,6 +285,10 @@ describe('periodicTable utility', () => {
       ['Orange Bitters', undefined, 'bitters'],
       ['Cointreau', undefined, 'liqueur'],
       ['Absinthe', undefined, 'spirit'],
+      ['Campari', undefined, 'liqueur'],
+      ['Mint', undefined, 'garnish'],
+      ['Egg White', undefined, 'pantry'],
+      ['Strawberry Vodka', undefined, 'spirit'],
       ["Hendrick's", undefined, null],
       ['', undefined, null],
     ])('%s (%s) is %s', (name, type, expected) => {
@@ -289,43 +302,36 @@ describe('periodicTable utility', () => {
       const result = elementToAddModalPreFill(rumElement);
       expect(result.category).toBe('spirit');
       expect(result.name).toBe('Rum');
-      expect(result.periodic_group).toBe('Base');
-      expect(result.periodic_period).toBe('Cane');
     });
 
     it('should return liqueur category for sugar group elements', () => {
       const orangeLiqueurElement = ALL_ELEMENTS.find((el) => el.symbol === 'Ol')!;
       const result = elementToAddModalPreFill(orangeLiqueurElement);
       expect(result.category).toBe('liqueur');
-      expect(result.periodic_group).toBe('Sweetener');
     });
 
     it('should return garnish category for garnish group elements', () => {
       const mintElement = ALL_ELEMENTS.find((el) => el.symbol === 'Mt')!;
       const result = elementToAddModalPreFill(mintElement);
       expect(result.category).toBe('garnish');
-      expect(result.periodic_period).toBe('Botanic');
     });
 
     it('should return mixer category for carbonation elements', () => {
       const sodaElement = ALL_ELEMENTS.find((el) => el.symbol === 'Sw')!;
       const result = elementToAddModalPreFill(sodaElement);
       expect(result.category).toBe('mixer');
-      expect(result.periodic_group).toBe('Catalyst');
     });
 
     it('should return pantry category for dairy elements', () => {
       const creamElement = ALL_ELEMENTS.find((el) => el.symbol === 'Cr')!;
       const result = elementToAddModalPreFill(creamElement);
       expect(result.category).toBe('pantry');
-      expect(result.periodic_group).toBe('Bridge');
     });
 
     it('should return liqueur category for botanical elements like Campari', () => {
       const campariElement = ALL_ELEMENTS.find((el) => el.symbol === 'Cp')!;
       const result = elementToAddModalPreFill(campariElement);
       expect(result.category).toBe('liqueur');
-      expect(result.periodic_group).toBe('Modifier');
     });
 
     it('should return bitters category for bitters elements', () => {
@@ -372,27 +378,6 @@ describe('periodicTable utility', () => {
       const irishCreamElement = ALL_ELEMENTS.find((el) => el.symbol === 'Ic')!;
       const result = elementToAddModalPreFill(irishCreamElement);
       expect(result.category).toBe('liqueur');
-    });
-
-    it('should map grain group to correct periodic properties', () => {
-      const bourbonElement = ALL_ELEMENTS.find((el) => el.symbol === 'Bb')!;
-      const result = elementToAddModalPreFill(bourbonElement);
-      expect(result.periodic_group).toBe('Base');
-      expect(result.periodic_period).toBe('Grain');
-    });
-
-    it('should map agave group to correct periodic properties', () => {
-      const tequilaElement = ALL_ELEMENTS.find((el) => el.symbol === 'Tq')!;
-      const result = elementToAddModalPreFill(tequilaElement);
-      expect(result.periodic_group).toBe('Base');
-      expect(result.periodic_period).toBe('Agave');
-    });
-
-    it('should map grape group to correct periodic properties', () => {
-      const cognacElement = ALL_ELEMENTS.find((el) => el.symbol === 'Cg')!;
-      const result = elementToAddModalPreFill(cognacElement);
-      expect(result.periodic_group).toBe('Base');
-      expect(result.periodic_period).toBe('Grape');
     });
   });
 

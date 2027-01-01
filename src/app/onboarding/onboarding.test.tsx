@@ -272,8 +272,8 @@ vi.mock('@/components/modals', () => ({
   AddBottleModal: ({ isOpen, onClose, onAdd, preFill }: {
     isOpen: boolean;
     onClose: () => void;
-    onAdd: (item: { name: string; category: string; periodic_group: string; periodic_period: string }) => void;
-    preFill?: { name?: string; category?: string; periodic_group?: string; periodic_period?: string };
+    onAdd: (item: { name: string; category: string }) => void;
+    preFill?: { name?: string; category?: string };
   }) =>
     isOpen ? (
       <div data-testid="add-bottle-modal">
@@ -283,8 +283,6 @@ vi.mock('@/components/modals', () => ({
           onClick={() => onAdd({
             name: preFill?.name || 'Test',
             category: preFill?.category || 'spirit',
-            periodic_group: preFill?.periodic_group || 'Base',
-            periodic_period: preFill?.periodic_period || 'Grain',
           })}
         >
           Add

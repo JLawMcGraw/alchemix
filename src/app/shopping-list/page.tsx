@@ -9,18 +9,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, X, Check, RefreshCw, Plus, Awar
 import { RecipeDetailModal } from '@/components/modals/RecipeDetailModal';
 import { ItemDetailModal } from '@/components/modals/ItemDetailModal';
 import { AddBottleModal } from '@/components/modals/AddBottleModal';
-import { getPeriodicTags } from '@/lib/periodicTableV2';
-import type { Recipe, InventoryItem, InventoryCategory, InventoryItemInput, MissingKind, PeriodicGroup, ShoppingListItem } from '@/types';
+import type { Recipe, InventoryItem, InventoryItemInput, MissingKind, ShoppingListItem } from '@/types';
 import styles from './shopping-list.module.css';
-
-const GROUP_TO_CATEGORY: Record<PeriodicGroup, InventoryCategory> = {
-  Base: 'spirit',
-  Bridge: 'wine',
-  Modifier: 'liqueur',
-  Sweetener: 'syrup',
-  Reagent: 'mixer',
-  Catalyst: 'bitters',
-};
 
 const KIND_TABS: { kind: MissingKind; label: string }[] = [
   { kind: 'bottle', label: 'Bottles' },
@@ -68,18 +58,12 @@ export default function ShoppingListPage() {
   const [selectedKind, setSelectedKind] = useState<MissingKind | null>(null);
   const ITEMS_PER_PAGE = 7;
 
-  // Keep the ingredient as the type, so "Tanqueray" still counts as the "Gin" recipes ask for
-  const stockingPreFill = useMemo(() => {
-    if (!stockingItem) return null;
-    const tags = getPeriodicTags({ name: stockingItem.name });
-    return {
-      name: stockingItem.name,
-      type: stockingItem.name,
-      category: GROUP_TO_CATEGORY[tags.group],
-      periodic_group: tags.group,
-      periodic_period: tags.period,
-    };
-  }, [stockingItem]);
+  // Keep the ingredient as the type, so "Tanqueray" still counts as the "Gin" recipes ask for.
+  // The form works out the category from it.
+  const stockingPreFill = useMemo(
+    () => (stockingItem ? { name: stockingItem.name, type: stockingItem.name } : null),
+    [stockingItem]
+  );
 
   const handleStock = async (item: InventoryItemInput): Promise<InventoryItem> => {
     const created = await addItem(item);

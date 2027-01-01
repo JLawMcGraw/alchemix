@@ -13,7 +13,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 ## Features
 
 - **My Bar** - Category-organized inventory with 9 tabs, search, one-tap stock changes, merging of duplicates, CSV import, bottle photos that can fill in the details from the label
-- **Periodic Table of Mixology** - 127 ingredient elements in 7 sections, with the less common ones appearing when you own them
+- **Periodic Table of Mixology** - 149 ingredient elements in 8 sections, with the less common ones appearing when you own them. Every item belongs to one, and ingredients you've run out of are folded away
 - **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, and what each recipe still needs: groceries, a syrup to make, or a bottle to buy
 - **Make It** - Step-by-step view with scaled amounts and which of your bottles suits each ingredient
 - **Notebook** - Log of drinks made with ratings, notes and bottles used, and side-by-side tastings
@@ -159,7 +159,7 @@ For more details, see `Documentation/DEV_NOTES.md` or [open an issue](https://gi
 ## Documentation
 
 - [`Documentation/ARCHITECTURE.md`](Documentation/ARCHITECTURE.md) - System architecture, dependency maps, security
-- [`Documentation/PERIODIC_TABLE.md`](Documentation/PERIODIC_TABLE.md) - Elements, groups and periods
+- [`Documentation/PERIODIC_TABLE.md`](Documentation/PERIODIC_TABLE.md) - Elements, and how items are matched to them
 - [`Documentation/MOLECULE_VISUALIZATION.md`](Documentation/MOLECULE_VISUALIZATION.md) - How recipe molecules are drawn
 - [`Documentation/PROJECT_PROGRESS.md`](Documentation/PROJECT_PROGRESS.md) - Current status, known gaps and what's next
 - [`Documentation/DEV_NOTES.md`](Documentation/DEV_NOTES.md) - Technical decisions and gotchas

@@ -2,7 +2,7 @@
  * Periodic Table of Mixology V2 - Shared Types
  *
  * These types are shared between frontend and backend.
- * Duplicated from src/lib/periodicTableV2.ts to avoid cross-project imports.
+ * Used by the classification overrides.
  *
  * Keep these in sync with the frontend types.
  */

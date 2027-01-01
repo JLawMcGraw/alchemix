@@ -1,0 +1,29 @@
+/* The color is only on the border, so the text stays readable in both themes */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-body);
+  background: transparent;
+  border: 1px solid var(--element-color);
+  border-radius: var(--radius-card);
+}
+
+.symbol {
+  font-weight: 700;
+}
+
+.clickable {
+  cursor: pointer;
+  transition: box-shadow var(--transition-fast);
+}
+
+.clickable:hover,
+.clickable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--element-color);
+}

@@ -816,7 +816,6 @@ export class InventoryService {
 
   /**
    * Get classification from keyword matching
-   * Uses the same logic as periodicTableV2.ts CLASSIFICATION_MAP
    */
   private getClassificationFromKeywords(text: string): { group: PeriodicGroup; period: PeriodicPeriod } | null {
     // Check flavored spirits FIRST (before base spirits) - these are Modifiers

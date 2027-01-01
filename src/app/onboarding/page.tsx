@@ -4,11 +4,11 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/lib/store';
 import { inventoryApi, recipeApi, type ClassicRecipe } from '@/lib/api';
-import { PERIODIC_SECTIONS, GROUP_COLORS, findMatchingElements, type PeriodicElement, type ElementGroup } from '@/lib/periodicTable';
+import { PERIODIC_SECTIONS, GROUP_COLORS, elementForItem, type PeriodicElement, type ElementGroup } from '@/lib/periodicTable';
 import { RecipeDetailModal, AddBottleModal } from '@/components/modals';
 import { AlcheMixLogo } from '@/components/ui';
 import { generateFormula } from '@alchemix/recipe-molecule';
-import type { InventoryItemInput, InventoryCategory, PeriodicGroup, PeriodicPeriod, Recipe } from '@/types';
+import type { InventoryItemInput, InventoryCategory, Recipe } from '@/types';
 import { fallbackRecipes } from './fallbackRecipes';
 import styles from './page.module.css';
 
@@ -26,37 +26,6 @@ import styles from './page.module.css';
 
 // Map element to inventory data for saving
 function elementToInventoryItem(element: PeriodicElement): InventoryItemInput {
-  // Map element group to periodic group/period for inventory
-  const groupMap: Record<string, PeriodicGroup> = {
-    agave: 'Base',
-    grain: 'Base',
-    cane: 'Base',
-    juniper: 'Base',
-    grape: 'Base',
-    neutral: 'Base',
-    botanical: 'Modifier',
-    acid: 'Reagent',
-    sugar: 'Sweetener',
-    dairy: 'Bridge',
-    carbonation: 'Catalyst',
-    garnish: 'Catalyst',  // Herbs like mint are flavor catalysts, not reagents
-  };
-
-  const periodMap: Record<string, PeriodicPeriod> = {
-    agave: 'Agave',
-    grain: 'Grain',
-    cane: 'Cane',
-    juniper: 'Botanic',
-    grape: 'Grape',
-    neutral: 'Grain',
-    botanical: 'Botanic',
-    acid: 'Fruit',
-    sugar: 'Fruit',
-    dairy: 'Grape',
-    carbonation: 'Fruit',
-    garnish: 'Botanic',
-  };
-
   // Determine category based on element type
   const baseSpirits = ['Rm', 'Ra', 'Cc', 'Vd', 'Gn', 'Wh', 'Bb', 'Ry', 'Sc', 'Tq', 'Mz', 'Br', 'Cg', 'Ps'];
   const citrus = ['Li', 'Le', 'Or', 'Gf', 'Pi', 'Pf']; // Lime, Lemon, Orange, Grapefruit, Pineapple, Passion Fruit
@@ -82,8 +51,6 @@ function elementToInventoryItem(element: PeriodicElement): InventoryItemInput {
     category,
     type: undefined,  // Don't set type to element name - user can specify when editing
     stock_number: 1,
-    periodic_group: groupMap[element.group] || 'Modifier',
-    periodic_period: periodMap[element.group] || 'Botanic',
   };
 }
 
@@ -235,8 +202,6 @@ function OnboardingContent() {
     name: string;
     category: InventoryCategory;
     type: string;
-    periodic_group: PeriodicGroup;
-    periodic_period: PeriodicPeriod;
   } | null>(null);
   const [customBottles, setCustomBottles] = useState<CustomBottleDisplay[]>([]);
   // Track which element is being edited (for updating vs adding)
@@ -335,8 +300,6 @@ function OnboardingContent() {
       name: item.name,
       category: item.category,
       type: item.type || '',
-      periodic_group: item.periodic_group || 'Base',
-      periodic_period: item.periodic_period || 'Grain',
     });
     setShowAddBottleModal(true);
   };
@@ -348,8 +311,6 @@ function OnboardingContent() {
       name: bottle.name,
       category: bottle.category,
       type: bottle.type || '',
-      periodic_group: bottle.periodic_group || 'Base',
-      periodic_period: bottle.periodic_period || 'Grain',
     });
     setShowAddBottleModal(true);
   };
@@ -369,8 +330,7 @@ function OnboardingContent() {
       setCustomBottles(prev => {
         const updated = [...prev];
         // Try to find a matching element for the new name
-        const matchingElements = findMatchingElements(item.name);
-        const matchedElement = matchingElements[0];
+        const matchedElement = elementForItem(item);
 
         if (matchedElement) {
           updated[index] = {
@@ -396,8 +356,7 @@ function OnboardingContent() {
     } else {
       // Adding a completely custom bottle
       // Try to find a matching element in the periodic table
-      const matchingElements = findMatchingElements(item.name);
-      const matchedElement = matchingElements[0];
+      const matchedElement = elementForItem(item);
 
       if (matchedElement) {
         // Use the matched element's display info

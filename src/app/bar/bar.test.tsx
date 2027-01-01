@@ -24,7 +24,6 @@ vi.mock('@/lib/api', () => ({
     delete: vi.fn(),
     adjustStock: vi.fn(),
     merge: vi.fn(),
-    backfillPeriodicTags: vi.fn(),
     deleteOnPageExit: vi.fn(),
   },
 }));
@@ -47,7 +46,6 @@ describe('My Bar', () => {
     localStorage.clear();
     useStore.setState({ inventoryItems: [], inventoryComplete: false });
     api.getAll.mockImplementation(async () => ({ items: bar, pagination: undefined }));
-    api.backfillPeriodicTags.mockResolvedValue({ success: true, updated: 0, total: 0 });
     api.add.mockImplementation(async (input: InventoryItemInput) => ({ ...input, id: 99 }) as InventoryItem);
     api.delete.mockResolvedValue(undefined);
     api.adjustStock.mockImplementation(async (id, delta) => {
@@ -79,6 +77,19 @@ describe('My Bar', () => {
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith(99));
     expect(api.add).toHaveBeenCalledTimes(1);
     expect(api.add).toHaveBeenCalledWith(expect.objectContaining({ name: 'Gin', category: 'spirit', stock_number: 1 }));
+  });
+
+  it('filters the table from the element pill in an item\'s details', async () => {
+    window.scrollTo = vi.fn();
+    await openBar([item(1, "Hendrick's", 1, { type: 'Gin' }), item(2, 'Campari', 1)]);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Hendrick's, Gin/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gn Gin' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Filtering: Gin')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "Hendrick's" })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Campari' })).not.toBeInTheDocument();
   });
 
   it('keeps an item in place when its last bottle is used', async () => {

@@ -4,6 +4,21 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2027-01-01 - One Element per Item, and No Function and Origin Tags
+
+Each item had two tags, such as Base and Cane, worked out in several places that disagreed on a third
+of a real bar. Nothing used them except the shopping list, which filed Campari under wine because of
+them. They are gone from the app, and an item now shows its element in the table instead.
+
+- The API still fills in `periodic_group` and `periodic_period`, and the export and CSV import still
+  carry them, so the tags can come back. `/api/inventory-items/classifications` is unused.
+- Symbols must be unique, because the table keeps its counts by symbol. Sage and Sloe Gin were both
+  `Sg`, so owning sage showed sloe gin.
+- When changing keywords, list the element of every item in a real bar. The tests can't cover the names
+  people use.
+
+---
+
 ## 2026-12-31 - Migrations Must Survive Running Twice
 
 `schema.sql` runs in full at every API start. The move to saved chats added a nullable `chat_id` and
