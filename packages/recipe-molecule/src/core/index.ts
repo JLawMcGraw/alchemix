@@ -25,7 +25,8 @@ export {
 } from './classifier';
 
 // Balance
-export { getBalance, type Balance } from './balance';
+export { getBalance, getDrinkProfile, type Balance, type DrinkProfile } from './balance';
+export { getIngredientProfile, type IngredientProfile } from './profiles';
 
 // Layout
 export {

@@ -4,6 +4,22 @@ import { parseIngredient, parseIngredients, toOunces } from './parser';
 describe('Ingredient Parser', () => {
   describe('parseIngredient', () => {
     describe('Amount parsing', () => {
+      it('should take the middle of a range', () => {
+        expect(parseIngredient('2-3 dashes Angostura bitters')).toMatchObject({ amount: 2.5, unit: 'dash', name: 'angostura bitters' });
+        expect(parseIngredient('¼ to ½ ounce syrup')).toMatchObject({ amount: 0.375, unit: 'oz', name: 'syrup' });
+        expect(parseIngredient('1 1/2 to 2 ounces ginger beer')).toMatchObject({ amount: 1.75, unit: 'oz' });
+      });
+
+      it('should read "scant ½ ounce" and "1 oz."', () => {
+        expect(parseIngredient('Scant ½ ounce syrup')).toMatchObject({ amount: 0.5, unit: 'oz', name: 'syrup' });
+        expect(parseIngredient('1 oz. St-Germain')).toMatchObject({ amount: 1, unit: 'oz', name: 'st-germain' });
+      });
+
+      it('should read bottles and fifths as 750 ml', () => {
+        const { amount, unit } = parseIngredient('3 fifths rum');
+        expect(toOunces(amount, unit)).toBeCloseTo(76.1, 1);
+      });
+
       it('should parse whole numbers', () => {
         const result = parseIngredient('2 oz rum');
         expect(result.amount).toBe(2);

@@ -208,7 +208,9 @@ A spirit under 1/4 oz (a dash, rinse or teaspoon) becomes an `accent`. Accents, 
 
 ### Balance (`src/core/balance.ts`)
 
-`getBalance()` adds up spirit, bitter, sweet and acid in ounces. Wine and liqueurs count as part spirit and part sweet, from typical strength and sugar for each kind.
+`getDrinkProfile()` works out a drink's alcohol, sugar, acid and bitterness before ice. `getBalance()` gives the same on one scale for the bars in the recipe details: ounces of 80-proof spirit, Campari, simple syrup and lime juice that would do the same. An ounce of pineapple juice counts as 0.2 of acid.
+
+The values for each ingredient are in `src/core/profiles.ts`, by type. The first name that matches decides, so specific names go first. A name nothing matches gets the usual values for its type, and the recipe details say it's an estimate. The top of the file lists the published sources. The other values are typical for that kind of bottle, and bitterness is a judgment.
 
 ### Keyword Database
 

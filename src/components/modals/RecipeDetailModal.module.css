@@ -406,6 +406,12 @@
   color: var(--color-text-muted);
 }
 
+.balanceNote {
+  margin: var(--space-2) 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
 .missingList {
   list-style: none;
   padding: 0;

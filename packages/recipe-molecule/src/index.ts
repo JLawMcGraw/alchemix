@@ -35,7 +35,7 @@ export {
   TYPE_LABELS,
   calculateChaos,
 } from './core/classifier';
-export { getBalance, type Balance } from './core/balance';
+export { getBalance, getDrinkProfile, type Balance, type DrinkProfile } from './core/balance';
 export {
   computeLayout,
   generateBackbone,

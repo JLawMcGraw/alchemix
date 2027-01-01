@@ -1,7 +1,7 @@
 # Plan: Drink Builder
 
 **Date:** January 1, 2027
-**Status:** Proposed
+**Status:** Step 1 done
 
 ## Goal
 
@@ -52,7 +52,7 @@ Each ingredient gets a profile: sugar and acid per ounce, ABV and bitterness. Ke
 
 - Take the values from published references, and note the source of each.
 - An ingredient without a profile uses the typical value for its kind, and the app says it's an estimate.
-- When a bottle from the bar is used, its own ABV replaces the typical one.
+- The calculator accepts the ABV of the bottle used. The builder will pass it in; the recipe details use typical values.
 - Fix reading ranges ("2-3 dashes" is 2.5) and bitters without an amount.
 
 The recipe details keep their four bars, drawn from the new numbers.

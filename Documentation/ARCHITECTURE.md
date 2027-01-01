@@ -302,7 +302,8 @@ alchemix/
 │           │   ├── parser.ts
 │           │   ├── classifier.ts  # 80+ ingredient classifications
 │           │   ├── formula.ts     # Chemical formula generation
-│           │   ├── balance.ts     # Spirit, bitter, sweet and acid in ounces
+│           │   ├── balance.ts     # How strong, sweet, sour and bitter a drink is
+│           │   ├── profiles.ts    # Alcohol, sugar, acid and bitterness of each ingredient
 │           │   ├── layout.ts
 │           │   ├── bonds.ts
 │           │   ├── constants.ts   # Shared geometry constants
@@ -1131,7 +1132,8 @@ packages/recipe-molecule/
 │   ├── formula.ts ───────────► (chemical formula generation, parseFormulaSymbols)
 │   ├── layout.ts ────────────► (pure, places nodes on a hexagon grid)
 │   ├── bonds.ts ─────────────► (pure, geometry)
-│   ├── balance.ts ───────────► (spirit, bitter, sweet and acid in ounces)
+│   ├── balance.ts ───────────► (how strong, sweet, sour and bitter a drink is)
+│   ├── profiles.ts ──────────► (alcohol, sugar, acid and bitterness of each ingredient)
 │   ├── constants.ts ─────────► (HEX_RADIUS, geometry constants)
 │   ├── validation.ts ────────► (input validation utilities)
 │   └── types.ts ─────────────► (type definitions)

@@ -4,6 +4,20 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2027-01-01 - Balance from Sugar and Acid, Not Ounces
+
+The balance bars counted every juice as sour as lime, every syrup as equally sweet, and Campari as
+neither sweet nor strong. They now use each ingredient's sugar, acid and alcohol.
+
+- Few producers publish sugar, and sources disagree: Difford's Guide lists maraschino as sugar-free, and
+  Aperol is 150 or 234 g/L depending on the site. Most liqueurs and amari have typical values.
+- "Simple syrup" is 1:1, and cane and demerara syrup 2:1, as in Death & Co. and Smuggler's Cove, which
+  most of the collection comes from.
+- The details use typical strengths, not the user's bottle. `getDrinkProfile` takes the bottles'
+  strengths for the drink builder.
+
+---
+
 ## 2027-01-01 - One Element per Item, and No Function and Origin Tags
 
 Each item had two tags, such as Base and Cane, worked out in several places that disagreed on a third

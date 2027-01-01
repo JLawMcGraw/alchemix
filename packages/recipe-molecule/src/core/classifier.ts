@@ -287,7 +287,7 @@ function plain(text: string): string {
 }
 
 /** Leaves out notes and what a bottle was infused with, so "chile-infused tequila" is tequila */
-function essence(name: string): string {
+export function essence(name: string): string {
   const withoutNotes = plain(name).replace(/\([^)]*\)?|\bcut into\b.*/g, ' ').trim();
   const text = withoutNotes || plain(name);
   const [, before, after] = text.match(/^(.*?)\binfused\b(.*)$/) ?? [];

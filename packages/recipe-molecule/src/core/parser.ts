@@ -34,6 +34,8 @@ const UNITS = [
   'twist', 'twists',
   'cube', 'cubes',
   'whole',
+  'liter', 'liters', 'bottle', 'bottles', 'fifth', 'fifths',
+  'gram', 'grams',
 ];
 
 // Modifiers that describe the ingredient but aren't part of the name
@@ -92,7 +94,7 @@ export function parseIngredient(raw: string): ParsedIngredient {
  *   "1/2 oz each: gin, brandy, and bourbon" → ["1/2 oz gin", "1/2 oz brandy", "1/2 oz bourbon"]
  *   "1/2 oz each gin, brandy, bourbon" → ["1/2 oz gin", "1/2 oz brandy", "1/2 oz bourbon"]
  */
-function expandEachPattern(ingredient: string): string[] {
+export function expandEachPattern(ingredient: string): string[] {
   // Match patterns like "1/2 oz each: gin, brandy, bourbon" or "1/2 oz each gin, brandy"
   // Capture: (amount + unit) + "each" + optional ":" + (list of items)
   const eachPattern = /^(.+?)\s+each[:\s]+(.+)$/i;
@@ -159,7 +161,22 @@ const UNICODE_FRACTIONS: Record<string, number> = {
   '⅞': 0.875,
 };
 
-function extractAmountAndUnit(str: string): AmountResult {
+/** One number: "2", "1.5", "1/2", "1 1/2", "½" or "1½" */
+const NUMBER = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|\d*\s*[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])`;
+const RANGE = new RegExp(`^(${NUMBER})\\s*(?:-|–|to|or)\\s*(${NUMBER})(?=\\s)`, 'i');
+
+function extractAmountAndUnit(text: string): AmountResult {
+  const str = text.replace(/^(?:a\s+)?(?:scant|generous|about|heaping)\s+/i, '');
+
+  // "2-3 dashes" is 2.5 dashes
+  const range = str.match(RANGE);
+  if (range) {
+    const [low, high] = [range[1], range[2]].map((number) => extractAmountAndUnit(number).amount ?? 0);
+    if (high > low) {
+      return { amount: (low + high) / 2, ...extractUnit(str.slice(range[0].length).trim()) };
+    }
+  }
+
   // Pattern: optional amount (decimal, fraction, or whole number) + optional unit
   // Examples: "2 oz", "1.5 oz", "1/2 oz", "¾ oz", "2", "Orange peel"
 
@@ -228,7 +245,7 @@ function extractUnit(str: string): { unit: string | null; remainder: string } {
 
   for (const unit of UNITS) {
     // Match unit at start, followed by space or end of string
-    const pattern = new RegExp(`^(${unit})(?:\\s+|$)`, 'i');
+    const pattern = new RegExp(`^(${unit})\\.?(?:\\s+|$)`, 'i');
     const match = str.match(pattern);
 
     if (match) {
@@ -305,6 +322,11 @@ function normalizeUnit(unit: string | null): string | null {
     'twists': 'twist',
     'cups': 'cup',
     'parts': 'part',
+    'liters': 'liter',
+    'bottles': 'bottle',
+    'fifth': 'bottle',
+    'fifths': 'bottle',
+    'grams': 'gram',
   };
 
   return unitMap[lower] || lower;
@@ -342,6 +364,9 @@ export function toOunces(amount: number | null, unit: string | null): number {
     'wedge': 0.25,
     'twist': 0.125,
     'whole': 1,
+    'liter': 33.814,
+    'bottle': 25.36,     // 750 ml
+    'gram': 0.035,
   };
 
   const factor = conversions[unit] || 0.5;

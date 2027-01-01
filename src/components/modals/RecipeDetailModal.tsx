@@ -13,7 +13,7 @@ import { recipeApi } from '@/lib/api';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { GlassIcon } from '@/components/GlassIcon';
 import { GlassSelector } from '@/components/GlassSelector';
-import { classifyIngredient, parseIngredient, generateFormula, getBalance, TYPE_COLORS, TYPE_LABELS, type IngredientType } from '@alchemix/recipe-molecule';
+import { classifyIngredient, parseIngredient, generateFormula, getDrinkProfile, TYPE_COLORS, TYPE_LABELS, type IngredientType } from '@alchemix/recipe-molecule';
 import { FormulaTooltip } from '@/components/FormulaTooltip';
 import type { Recipe, Collection } from '@/types';
 import { SPIRIT_COLORS, getSpiritColorFromIngredients } from '@/lib/colors';
@@ -1028,8 +1028,8 @@ export function RecipeDetailModal({
 
           {/* Stoichiometric Balance */}
           {showMolecule && (() => {
-            // Ounces of each. Wine and liqueurs count as part spirit, part sweet
-            const balanceCounts = getBalance(ingredientsArray);
+            // On one scale: ounces of 80-proof spirit, Campari, simple syrup and lime juice
+            const { balance: balanceCounts, estimated } = getDrinkProfile(ingredientsArray);
 
             // Calculate percentages (relative to max for visual scaling)
             const maxValue = Math.max(...Object.values(balanceCounts), 0.01);
@@ -1094,6 +1094,9 @@ export function RecipeDetailModal({
                     <span className={styles.balanceValue}>{formatBalanceValue(balanceCounts.acid)}</span>
                   </div>
                 </div>
+                {estimated.length > 0 && (
+                  <p className={styles.balanceNote}>Estimated for {estimated.join(', ')}</p>
+                )}
               </section>
             );
           })()}
