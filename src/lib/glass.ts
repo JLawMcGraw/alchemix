@@ -22,6 +22,8 @@ const GLASSES: [RegExp, GlassKind, string][] = [
   [/zombie glass|zombie$|chimney/, 'highball', 'Zombie glass'],
   [/highball|tall (?:\w+ )?glass|^fizz|fizz glass/, 'highball', 'Highball glass'],
   [/pilsner/, 'pilsner', 'Pilsner glass'],
+  // Made for the drink, and a footed pilsner in Smuggler's Cove
+  [/port light glass/, 'pilsner', 'Port Light glass'],
   [/hurricane|tulip glass/, 'hurricane', 'Hurricane glass'],
   [/snifter/, 'snifter', 'Snifter'],
   [/julep(?! strainer)/, 'julep', 'Julep cup'],

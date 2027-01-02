@@ -22,6 +22,7 @@ describe('readGlass', () => {
     ['Pour into a pre-heated mug.', 'mug'],
     ['Rub the rim of a chilled cocktail glass with your spent lemon.', 'martini'],
     ['Pack a tall glass with crushed ice.', 'highball'],
+    ['Pour un- strained into a Port Light glass (pic- tured opposite).', 'pilsner'],
   ])('reads it from the method: %s', (instructions, kind) => {
     expect(readGlass({ instructions })?.kind).toBe(kind);
   });
@@ -29,7 +30,7 @@ describe('readGlass', () => {
   it.each([
     'Put everything in a blender with coconut cream and pineapple.',
     'Dissolve the sugar in a bowl, then strain with a julep strainer.',
-    'Pour unstrained into a Port Light glass.',
+    'Pour unstrained into a specialty glass.',
     '',
   ])('shows none rather than guess: %s', (instructions) => {
     expect(readGlass({ instructions })).toBeNull();

@@ -77,7 +77,7 @@ export function transformRecipe(
   const opts: LayoutOptions = { ...DEFAULT_LAYOUT_OPTIONS, ...options };
 
   // 1. Normalize ingredients to array
-  const ingredientList = normalizeIngredients(recipe.ingredients);
+  const ingredientList = normalizeIngredients(recipe.ingredients).filter((line) => !isIce(line));
 
   if (ingredientList.length === 0) {
     // Return empty molecule for recipes with no ingredients
@@ -160,6 +160,15 @@ function normalizeIngredients(ingredients: string[] | string): string[] {
   }
 
   return [];
+}
+
+/**
+ * Whether a line is only ice, as in "8 ounces (1 cup) crushed ice". Some books list it, but it's
+ * no more part of the drink than in the books that don't.
+ */
+function isIce(line: string): boolean {
+  const plain = line.replace(/\([^)]*\)/g, ' ').trim();
+  return /\bice(?: cubes?)?(?:,.*)?$/i.test(plain) && !/\b(?:over|on|with)\b/i.test(plain);
 }
 
 /**

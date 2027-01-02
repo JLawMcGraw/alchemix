@@ -10,7 +10,17 @@ import type { AlchemixRecipe } from './core/types';
 
 describe('adapter', () => {
   describe('transformRecipe', () => {
-    describe('basic transformation', () => {
+    it('leaves out the ice, however it is measured', () => {
+    const count = (...lines: string[]) => transformRecipe({ name: 'Test', ingredients: ['2 oz rum', '1 oz lime juice', ...lines] }).nodes.length;
+    for (const ice of ['8 ounces (1 cup) crushed ice', 'A handful of crushed ice', '1 cup (8 ounces) half-sized ice cubes (chipped ice)', 'Ice']) {
+      expect(count(ice)).toBe(count());
+    }
+    for (const other of ['6 ounces ice-cold ginger beer', 'Small scoop of vanilla bean ice cream']) {
+      expect(count(other)).toBe(count() + 1);
+    }
+  });
+
+  describe('basic transformation', () => {
       it('should transform a simple recipe', () => {
         const recipe: AlchemixRecipe = {
           name: 'Daiquiri',
