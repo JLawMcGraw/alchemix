@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 
 import { BalanceBars } from '@/components/BalanceBars';
 import { GlassSelector } from '@/components/GlassSelector';
@@ -13,18 +13,19 @@ import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { Button, Spinner, useToast } from '@/components/ui';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { useComparableRecipes } from '@/hooks/useComparableRecipes';
-import { bottlesFor, designedLines, EMPTY_DRAFT, isInStock, isSameDrink, lineToText, numbered, servingOf, textToLines, type DraftLine, type DrinkDraft } from '@/lib/drinkDraft';
-import { aiApi } from '@/lib/api';
+import { bottlesFor, designedLines, draftFromRecipe, EMPTY_DRAFT, isInStock, isSameDrink, lineToText, numbered, servingOf, type DraftLine, type DrinkDraft } from '@/lib/drinkDraft';
+import { aiApi, notebookApi } from '@/lib/api';
+import { findOwnCollection, nextVersionName, OWN_COLLECTION } from '@/lib/drinkVersions';
+import { joinInstructions, MAX_INSTRUCTIONS } from '@/lib/homemade';
 import { ALL_ELEMENTS, elementForItem, type PeriodicElement } from '@/lib/periodicTable';
 import { compareDrink, describePosition, toComparable } from '@/lib/similarDrinks';
 import { useStore } from '@/lib/store';
-import { parseIngredients } from '@/lib/utils';
+import type { HomemadeIngredient } from '@/types';
 import { AskBartender } from './AskBartender';
 import { DraftLineRow } from './DraftLineRow';
 import styles from './new.module.css';
 
 const DRAFT_KEY = 'alchemix-drink-draft';
-const COLLECTION_NAME = 'My Creations';
 const MAX_RESULTS = 8;
 
 function readDraft(): DrinkDraft {
@@ -36,9 +37,24 @@ function readDraft(): DrinkDraft {
   }
 }
 
+/** The newest note about a recipe. The drink opens without it if the notebook can't be reached. */
+async function findTastingNote(recipeId: number): Promise<string | undefined> {
+  try {
+    const { log } = await notebookApi.get();
+    return log
+      .filter(({ recipe_id, note }) => recipe_id === recipeId && note)
+      .sort((a, b) => new Date(b.made_at).getTime() - new Date(a.made_at).getTime())[0]?.note ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function DrinkBuilder() {
   const router = useRouter();
-  const fromId = Number(useSearchParams().get('from')) || null;
+  const searchParams = useSearchParams();
+  // A new version keeps the name and the tasting note, and any other copy is a drink of its own
+  const versionOf = Number(searchParams.get('version')) || null;
+  const fromId = versionOf ?? (Number(searchParams.get('from')) || null);
   const { isValidating, isAuthenticated } = useAuthGuard();
   const { recipes, collections, inventoryItems, inventoryComplete, fetchRecipes, fetchCollections, fetchAllItems, fetchShoppingList, addRecipe, addCollection } = useStore();
   const { showToast } = useToast();
@@ -62,9 +78,8 @@ function DrinkBuilder() {
 
   useEffect(() => {
     if (!isAuthenticated || isValidating) return;
-    fetchRecipes().catch(console.error).finally(() => setHasLoaded(true));
+    Promise.all([fetchRecipes().catch(console.error), fetchAllItems().catch(console.error)]).finally(() => setHasLoaded(true));
     fetchCollections().catch(console.error);
-    fetchAllItems().catch(console.error);
   }, [isAuthenticated, isValidating, fetchRecipes, fetchCollections, fetchAllItems]);
 
   const allRecipes = useMemo(() => (Array.isArray(recipes) ? recipes : []), [recipes]);
@@ -80,15 +95,17 @@ function DrinkBuilder() {
       showToast('error', 'That recipe could not be found');
       return;
     }
-    const copy: DrinkDraft = {
-      name: '',
-      glass: recipe.glass ?? '',
-      instructions: recipe.instructions ?? '',
-      lines: numbered(parseIngredients(recipe.ingredients).flatMap(textToLines)),
+    const open = (copy: DrinkDraft) => {
+      if (latestDraft.current?.lines.length) setReplacement(copy);
+      else setDraft(copy);
     };
-    if (draft.lines.length > 0) setReplacement(copy);
-    else setDraft(copy);
-  }, [fromId, draft, hasLoaded, allRecipes, router, showToast]);
+    if (versionOf) {
+      const copy = draftFromRecipe(recipe, nextVersionName(recipe.name, allRecipes.map(({ name }) => name)), items, true);
+      findTastingNote(versionOf).then((tastingNote) => open({ ...copy, tastingNote }));
+    } else {
+      open(draftFromRecipe(recipe, '', items));
+    }
+  }, [fromId, versionOf, draft, hasLoaded, allRecipes, items, router, showToast]);
 
   const lines = useMemo(() => (draft?.lines ?? []).filter(({ name }) => name.trim()), [draft?.lines]);
   const texts = useMemo(() => lines.map(lineToText), [lines]);
@@ -113,6 +130,8 @@ function DrinkBuilder() {
   if (isValidating || !isAuthenticated || !draft) return null;
 
   const change = (changes: Partial<DrinkDraft>) => setDraft((current) => ({ ...(current ?? EMPTY_DRAFT), ...changes }));
+  const changeHomemade = (index: number, changes: Partial<HomemadeIngredient>) =>
+    change({ homemade: draft.homemade.map((other, i) => (i === index ? { ...other, ...changes } : other)) });
   const addLine = (line: Omit<DraftLine, 'id'>) => {
     setDraft((current) => {
       const before = current ?? EMPTY_DRAFT;
@@ -131,21 +150,26 @@ function DrinkBuilder() {
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isSaving || !draft.name.trim() || lines.length === 0) return;
+    const instructions = joinInstructions(draft.homemade, draft.instructions);
+    if (instructions.length > MAX_INSTRUCTIONS) {
+      showToast('error', `The instructions are ${instructions.length - MAX_INSTRUCTIONS} characters too long. Shorten them or the homemade part.`);
+      return;
+    }
     setIsSaving(true);
     try {
-      const own = collections.find(({ name }) => name.toLowerCase() === COLLECTION_NAME.toLowerCase())
-        ?? (await addCollection({ name: COLLECTION_NAME, description: 'Drinks made in the drink builder' }));
+      const own = findOwnCollection(collections)
+        ?? (await addCollection({ name: OWN_COLLECTION, description: 'Drinks made in the drink builder' }));
       await addRecipe({
         name: draft.name.trim(),
         ingredients: texts,
-        instructions: draft.instructions.trim() || undefined,
+        instructions: instructions || undefined,
         glass: draft.glass || undefined,
         collection_id: own.id,
       });
       setDraft(EMPTY_DRAFT);
       localStorage.removeItem(DRAFT_KEY);
       fetchShoppingList().catch(console.error);
-      showToast('success', `Saved ${draft.name.trim()} to ${COLLECTION_NAME}`);
+      showToast('success', `Saved ${draft.name.trim()} to ${OWN_COLLECTION}`);
       router.push(`/recipes?collection=${own.id}`);
     } catch (error) {
       showToast('error', error instanceof Error ? error.message : 'Failed to save the drink');
@@ -170,12 +194,12 @@ function DrinkBuilder() {
       const designed = await aiApi.designDrink(request, {
         name: draft.name,
         glass: draft.glass,
-        instructions: draft.instructions,
+        instructions: joinInstructions(draft.homemade, draft.instructions),
         ingredients: texts,
         balance: [`${numbers}; ${Math.round(abv)}% alcohol before ice`, ...positions.map((text) => `${text} similar drinks`)].join('. '),
       }, onlyOwnBottles);
       const before = latestDraft.current ?? EMPTY_DRAFT;
-      const after: DrinkDraft = { name: designed.name, glass: designed.glass, instructions: designed.instructions, lines: designedLines(designed.ingredients, items, before.lines) };
+      const after: DrinkDraft = { name: designed.name, glass: designed.glass, homemade: designed.homemade, instructions: designed.instructions, lines: designedLines(designed.ingredients, items, before.lines) };
       setReply(designed.reply);
       // An answer to a question leaves the drink as it is
       if (after.lines.length > 0 && !isSameDrink(before, after)) {
@@ -200,6 +224,7 @@ function DrinkBuilder() {
 
       <AskBartender
         hasDrink={lines.length > 0}
+        tastingNote={draft.tastingNote}
         isAsking={isAsking}
         reply={reply}
         onUndo={
@@ -273,6 +298,48 @@ function DrinkBuilder() {
             <section className={styles.details}>
               <label htmlFor="drink-name">Name</label>
               <input id="drink-name" type="text" maxLength={255} value={draft.name} onChange={(event) => change({ name: event.target.value })} />
+              {draft.homemade.length > 0 && (
+                <>
+                  <span className={styles.fieldLabel} id="make-ahead">Make ahead</span>
+                  <ul className={styles.homemade} aria-labelledby="make-ahead">
+                    {draft.homemade.map(({ name, instructions }, index) => (
+                      <li key={index}>
+                        <div className={styles.lineMain}>
+                          <input
+                            type="text"
+                            className={styles.lineName}
+                            aria-label="Homemade ingredient"
+                            placeholder="Syrup, infusion…"
+                            value={name}
+                            onChange={(event) => changeHomemade(index, { name: event.target.value })}
+                          />
+                          <button
+                            type="button"
+                            className={styles.iconButton}
+                            aria-label={`Remove how to make ${name || 'it'}`}
+                            onClick={() => change({ homemade: draft.homemade.filter((_, i) => i !== index) })}
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                        <textarea
+                          rows={3}
+                          aria-label={`How to make ${name || 'it'}`}
+                          value={instructions}
+                          onChange={(event) => changeHomemade(index, { instructions: event.target.value })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <button
+                type="button"
+                className={`${styles.textButton} ${styles.addHomemade}`}
+                onClick={() => change({ homemade: [...draft.homemade, { name: '', instructions: '' }] })}
+              >
+                Add a homemade ingredient
+              </button>
               <label htmlFor="drink-instructions">Instructions</label>
               <textarea
                 id="drink-instructions"
@@ -284,7 +351,7 @@ function DrinkBuilder() {
               <span className={styles.fieldLabel}>Glass</span>
               <GlassSelector value={draft.glass} onChange={(glass) => change({ glass })} />
               <Button type="submit" fullWidth loading={isSaving} disabled={!draft.name.trim()}>
-                Save to {COLLECTION_NAME}
+                Save to {OWN_COLLECTION}
               </Button>
             </section>
           </>

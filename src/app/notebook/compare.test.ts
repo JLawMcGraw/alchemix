@@ -10,6 +10,11 @@ describe('findVersions', () => {
     expect(versions).toHaveLength(1);
     expect(versions[0].recipes.map(({ id }) => id)).toEqual([1, 3]);
   });
+
+  it('groups the versions of an own drink', () => {
+    const [group] = findVersions([recipe(1, 'Night Shift v2'), recipe(2, 'Night Shift')]);
+    expect(group).toMatchObject({ name: 'Night Shift', recipes: [{ id: 1 }, { id: 2 }] });
+  });
 });
 
 describe('compareIngredients', () => {

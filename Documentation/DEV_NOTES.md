@@ -24,6 +24,16 @@ drinks and comparing them with real menus.
 
 ---
 
+## 2027-01-01 - What to Make Ahead Is Kept in the Instructions
+
+Syrups and infusions are saved as text at the start of the instructions, under `Make ahead:`, with the
+drink itself under `Method:` (`src/lib/homemade.ts`). That needed no database change, and the editor,
+exports, emails and the chat just see instructions. Changing either heading by hand turns the two parts
+back into plain instructions. Give anything that reads the method, such as the molecule, only the second
+part: "stir the syrup" would otherwise make a shaken drink stirred.
+
+---
+
 ## 2027-01-01 - Comparing Drinks, Not Advising
 
 `src/lib/similarDrinks.ts` says where a drink sits among its 20 closest recipes, such as "more sour than

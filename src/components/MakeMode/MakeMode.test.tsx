@@ -9,6 +9,10 @@ vi.mock('@/lib/api', async (original) => {
 });
 vi.mock('@/components/ui', () => ({ useToast: () => ({ showToast }) }));
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+import { useStore } from '@/lib/store';
 import { MakeMode } from './MakeMode';
 
 const RECIPE = {
@@ -54,7 +58,21 @@ describe('MakeMode', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     // The lime is not worth naming
+    expect(showToast).toHaveBeenCalledWith('success', expect.any(String), undefined);
     expect(api.markMade).toHaveBeenCalledWith(4, { rating: 3, note: 'Less lime', bottles: ['Hampden Pagos'] });
+  });
+
+  it('shows what to make ahead, and offers a new version of an own drink once it is rated', async () => {
+    useStore.setState({ collections: [{ id: 7, name: 'My Creations' }] });
+    const own = { ...RECIPE, collection_id: 7, instructions: `Make ahead:\nHoney syrup: Stir honey and water.\n\nMethod:\n${RECIPE.instructions}` };
+    render(<MakeMode recipe={own} onClose={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Make ahead' })).toHaveTextContent('Honey syrupStir honey and water.');
+    expect(screen.getByText('Shake with ice.')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Good'));
+    fireEvent.click(screen.getByText('I made it'));
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+    showToast.mock.calls[0][2].actions[0].onClick();
+    expect(push).toHaveBeenCalledWith('/recipes/new?version=4');
   });
 
   it('handles Escape and Tab itself when the focus has left it', () => {

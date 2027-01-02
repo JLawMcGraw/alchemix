@@ -16,4 +16,3 @@ What was done and why is in the commit messages (`git log`). Decisions and worka
 ## Next
 
 - Proposed: a download that includes bottle photos, which import also accepts.
-- Proposed: making a new version of your own drink after tasting it, the last step of the drink builder. See the [plan](../docs/plans/2027-01-01-drink-builder.md).

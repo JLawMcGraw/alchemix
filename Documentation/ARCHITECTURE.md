@@ -206,6 +206,8 @@ alchemix/
 │   │   ├── periodicTable.ts     # The table's elements, and which one an item belongs to
 │   │   ├── similarDrinks.ts     # Where a drink sits among similar recipes (for the drink builder)
 │   │   ├── drinkDraft.ts        # Lines of a drink in the builder, and their recipe text
+│   │   ├── drinkVersions.ts     # The user's own drinks, and the names of their versions
+│   │   ├── homemade.ts          # What to make ahead, kept at the start of the instructions
 │   │   ├── readiness.ts         # Ready, store run, homemade, one bottle away, further off
 │   │   ├── recipeLinker.ts      # Finds recipe names in bartender text
 │   │   ├── scaleIngredient.ts   # Amounts for more servings

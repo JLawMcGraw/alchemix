@@ -261,9 +261,7 @@ export function getRecipeShareEmailContent(recipe: {
     <h3 style="margin: 32px 0 12px 0; color: #1E293B; font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">
       Method
     </h3>
-    <p style="margin: 0; color: #475569; font-size: 15px; line-height: 1.7;">
-      ${escapeHtml(instructions)}
-    </p>`
+    <p style="margin: 0; color: #475569; font-size: 15px; line-height: 1.7; white-space: pre-line;">${escapeHtml(instructions)}</p>`
     : '';
 
   const content = `

@@ -1,6 +1,8 @@
 import { expandEachPattern, splitAmount } from '@alchemix/recipe-molecule';
-import type { DesignedDrink } from '@/types';
+import type { DesignedDrink, HomemadeIngredient, Recipe } from '@/types';
+import { joinInstructions, splitInstructions } from '@/lib/homemade';
 import { elementForItem, itemMatchesElement, PERIODIC_SECTIONS, type PeriodicElement } from '@/lib/periodicTable';
+import { parseIngredients } from '@/lib/utils';
 
 /**
  * Drink Draft
@@ -30,11 +32,15 @@ export interface DraftLine {
 export interface DrinkDraft {
   name: string;
   glass: string;
+  /** What to make before the drink itself */
+  homemade: HomemadeIngredient[];
   instructions: string;
   lines: DraftLine[];
+  /** What the user wrote after tasting the version this one starts from */
+  tastingNote?: string;
 }
 
-export const EMPTY_DRAFT: DrinkDraft = { name: '', glass: '', instructions: '', lines: [] };
+export const EMPTY_DRAFT: DrinkDraft = { name: '', glass: '', homemade: [], instructions: '', lines: [] };
 export const UNITS = ['oz', 'dash', 'tsp', ''];
 
 const STEPS: Record<string, number> = { oz: 0.25, dash: 1, tsp: 0.5 };
@@ -138,6 +144,19 @@ export function textToLines(text: string): Omit<DraftLine, 'id'>[] {
   });
 }
 
+/** A copy of a recipe, ready to change. Bottles the user owns bring their strength along. In a drink
+ *  from the builder, brackets after a measured ingredient are always a bottle, owned or not. */
+export function draftFromRecipe(recipe: Recipe, name: string, items: BarItem[], isOwn = false): DrinkDraft {
+  const { homemade, method } = splitInstructions(recipe.instructions);
+  const lines = parseIngredients(recipe.ingredients).flatMap(textToLines).map((line) => {
+    const [, plainName, bottleName] = /^(.+) \(([^()]+)\)$/.exec(line.name) ?? [];
+    const item = bottleName && items.find((other) => isNamed(other, bottleName));
+    if (!item) return bottleName && isOwn && line.unit ? { ...line, name: plainName, bottle: { name: bottleName } } : line;
+    return { ...line, name: plainName, bottle: { name: item.name, abv: parseFloat(String(item.abv ?? '')) || undefined } };
+  });
+  return { name, glass: recipe.glass ?? '', homemade, instructions: method, lines: numbered(lines) };
+}
+
 /** Gives new lines numbers that the draft doesn't use yet */
 export function numbered(lines: Omit<DraftLine, 'id'>[], existing: DraftLine[] = []): DraftLine[] {
   const first = Math.max(0, ...existing.map(({ id }) => id)) + 1;
@@ -179,6 +198,7 @@ export function isInStock(name: string, items: BarItem[]): boolean {
 
 /** Whether two drafts would be saved as the same recipe */
 export function isSameDrink(a: DrinkDraft, b: DrinkDraft): boolean {
-  const key = ({ name, glass, instructions, lines }: DrinkDraft) => JSON.stringify([name, glass, instructions, lines.map(lineToText)]);
+  const key = ({ name, glass, homemade, instructions, lines }: DrinkDraft) =>
+    JSON.stringify([name, glass, joinInstructions(homemade, instructions), lines.map(lineToText)]);
   return key(a) === key(b);
 }

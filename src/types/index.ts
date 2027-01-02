@@ -27,6 +27,7 @@ export type {
   BartenderAction,
   DesignedDrink,
   DrinkToDesign,
+  HomemadeIngredient,
   IdentifiedBottle,
 
   // Shopping List

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
-import { aiApi, collectionsApi, recipeApi } from '@/lib/api';
+import { aiApi, collectionsApi, notebookApi, recipeApi } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import type { InventoryItem, Recipe } from '@/types';
 import NewDrinkPage from './page';
@@ -15,6 +15,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/hooks/useAuthGuard', () => ({ useAuthGuard: () => ({ isValidating: false, isAuthenticated: true }) }));
 vi.mock('@/lib/api', () => ({
   aiApi: { designDrink: vi.fn() },
+  notebookApi: { get: vi.fn() },
   authApi: {},
   recipeApi: { getAll: vi.fn(), add: vi.fn() },
   collectionsApi: { getAll: vi.fn(), add: vi.fn() },
@@ -124,6 +125,7 @@ describe('Create a Drink', () => {
       reply: 'Rum does the talking.',
       name: 'Night Shift',
       glass: 'Coupe',
+      homemade: [{ name: 'Lime cordial', instructions: 'Simmer lime peel and sugar.' }],
       instructions: 'Shake and strain.',
       ingredients: [
         { name: 'Overproof rum', amount: 1.5, unit: 'oz' as const, bottle: 'hamilton 151', abv: 75.5, range: { from: 1, to: 1.75 } },
@@ -147,6 +149,7 @@ describe('Create a Drink', () => {
       expect(await screen.findByText(/Rum does the talking/)).toBeInTheDocument();
       expect(aiApi.designDrink).toHaveBeenCalledWith('something with rum', expect.objectContaining({ ingredients: ['2 oz Gin'] }), false);
       expect(drink().getByLabelText('Name')).toHaveValue('Night Shift');
+      expect(drink().getByLabelText('How to make Lime cordial')).toHaveValue('Simmer lime peel and sugar.');
       expect(drink().getByLabelText('Bottle for Overproof rum')).toHaveValue('Hamilton 151');
       expect(drink().getByText('Works from 1 to 1¾ oz')).toBeInTheDocument();
       expect(drink().getByLabelText('Bottle for Amaro')).toHaveValue('Amaro delle Sirene');
@@ -159,7 +162,7 @@ describe('Create a Drink', () => {
 
     it('only answers when the drink stays the same, and offers no undo', async () => {
       vi.mocked(aiApi.designDrink).mockResolvedValue({
-        reply: 'It is fine.', name: '', glass: '', instructions: '', ingredients: [{ name: 'Gin', amount: 2, unit: 'oz', bottle: '', abv: null, range: null }],
+        reply: 'It is fine.', name: '', glass: '', homemade: [], instructions: '', ingredients: [{ name: 'Gin', amount: 2, unit: 'oz', bottle: '', abv: null, range: null }],
       });
       await open();
       await add('Gin');
@@ -177,6 +180,59 @@ describe('Create a Drink', () => {
       expect(screen.getByLabelText('What would you like?')).toHaveValue('less sweet');
       expect(drink().getByDisplayValue('Gin')).toBeInTheDocument();
     });
+  });
+
+  describe('a new version', () => {
+    const own: Recipe = {
+      id: 50, name: 'Night Shift', collection_id: 7, ingredients: ['1½ oz Rum (Hamilton 151)', '½ oz Amaro (Amaro delle Sirene)', '½ oz Honey syrup', '1 Egg white (pasteurized)'],
+      instructions: 'Make ahead:\nHoney syrup: Stir honey and water.\n\nMethod:\nShake.',
+    };
+    const entry = { id: 1, recipe_id: 50, recipe_name: 'Night Shift', rating: 2 as const, bottles: [] };
+    beforeEach(() => {
+      vi.mocked(recipeApi.getAll).mockResolvedValue({ recipes: [...DAIQUIRIS, own], pagination: {} } as never);
+      vi.mocked(notebookApi.get).mockResolvedValue({
+        log: [
+          { ...entry, note: 'Too sweet', made_at: '2026-12-01' },
+          { ...entry, id: 2, note: 'Lost the rum', made_at: '2026-12-20' },
+          { ...entry, id: 3, recipe_id: 1, note: 'Other drink', made_at: '2026-12-30' },
+        ],
+        experiments: [],
+      });
+    });
+
+    it('opens with the next name, the bottles and the newest note, and saves beside the first', async () => {
+      await open('version=50');
+      expect(await screen.findByDisplayValue('Lost the rum')).toBe(screen.getByLabelText('What would you like?'));
+      expect(drink().getByLabelText('Name')).toHaveValue('Night Shift v2');
+      expect(drink().getByLabelText('Bottle for Rum')).toHaveValue('Hamilton 151');
+      expect(drink().getByLabelText('Bottle for Amaro')).toHaveValue('Amaro delle Sirene');
+      expect(drink().getByDisplayValue('Egg white (pasteurized)')).toBeInTheDocument();
+      expect(drink().getByLabelText('Instructions')).toHaveValue('Shake.');
+      fireEvent.change(drink().getByLabelText('How to make Honey syrup'), { target: { value: 'Use less water.' } });
+      fireEvent.click(drink().getByRole('button', { name: 'Save to My Creations' }));
+      await waitFor(() => expect(recipeApi.add).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Night Shift v2',
+        ingredients: own.ingredients,
+        instructions: 'Make ahead:\nHoney syrup: Use less water.\n\nMethod:\nShake.',
+      })));
+    });
+
+    it('opens without a note when the notebook fails', async () => {
+      vi.mocked(notebookApi.get).mockRejectedValue(new Error('offline'));
+      await open('version=50');
+      expect(await screen.findByDisplayValue('Night Shift v2')).toBeInTheDocument();
+      expect(screen.getByLabelText('What would you like?')).toHaveValue('');
+    });
+  });
+
+  it('does not save instructions that would be cut off', async () => {
+    localStorage.setItem('alchemix-drink-draft', JSON.stringify({
+      name: 'Long', instructions: 'x'.repeat(1990), homemade: [{ name: 'Syrup', instructions: 'Stir.' }], lines: [{ id: 1, name: 'Gin', amount: 2, unit: 'oz' }],
+    }));
+    await open();
+    fireEvent.click(drink().getByRole('button', { name: 'Save to My Creations' }));
+    expect(await screen.findByText(/characters too long/)).toBeInTheDocument();
+    expect(recipeApi.add).not.toHaveBeenCalled();
   });
 
   it('asks before a recipe replaces an unfinished drink', async () => {

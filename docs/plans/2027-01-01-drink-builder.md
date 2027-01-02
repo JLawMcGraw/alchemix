@@ -1,7 +1,7 @@
 # Plan: Drink Builder
 
 **Date:** January 1, 2027
-**Status:** Steps 1 to 3 done
+**Status:** Done
 
 ## Goal
 
@@ -95,8 +95,10 @@ It invents drinks the way professional bartenders describe it: one flavor in sev
 
 ## Step 4: Improve it after tasting
 
-- After a rating on one of your own drinks, offer **Make a new version**. It opens the builder with the recipe and your note, and saves as "Name v2".
-- The notebook can already compare two versions side by side.
+- After a rating or a note on one of your own drinks (those in "My Creations"), **Make a new version** is offered. It's also in the notebook and the recipe details. It opens the builder with the recipe named "Name v2" and your newest note as the request to the bartender, which you send or change.
+- Both versions are kept, and the notebook compares them side by side.
+
+Syrups and infusions have their own **Make ahead** part in the builder, the recipe details and Make It.
 
 ## Later, if the first steps prove useful
 

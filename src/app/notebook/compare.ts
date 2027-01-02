@@ -1,5 +1,6 @@
 import { classifyIngredient, parseIngredient } from '@alchemix/recipe-molecule';
 import { parseIngredients } from '@/lib/utils';
+import { baseName } from '@/lib/drinkVersions';
 import type { Recipe } from '@/types';
 
 /** The same for "Ti' Punch" and "Ti Punch" */
@@ -7,16 +8,21 @@ export function drinkKey(name: string): string {
   return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
+/** The same for every version of a drink: "Night Shift" and "Night Shift v2" */
+export function versionKey(name: string): string {
+  return drinkKey(baseName(name));
+}
+
 /** Drinks the user has more than one recipe for, by name */
 export function findVersions(recipes: Recipe[]): { name: string; recipes: Recipe[] }[] {
   const groups = new Map<string, Recipe[]>();
   for (const recipe of recipes) {
-    const key = drinkKey(recipe.name);
+    const key = versionKey(recipe.name);
     if (key) groups.set(key, [...(groups.get(key) ?? []), recipe]);
   }
   return [...groups.values()]
     .filter((versions) => versions.length > 1)
-    .map((versions) => ({ name: versions[0].name, recipes: versions }))
+    .map((versions) => ({ name: baseName(versions[0].name), recipes: versions }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

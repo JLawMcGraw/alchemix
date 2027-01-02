@@ -197,11 +197,18 @@ export interface DesignedIngredient {
 }
 
 /** A drink the bartender made or changed in the drink builder */
+/** A syrup, infusion or the like, made before the drink */
+export interface HomemadeIngredient {
+  name: string;
+  instructions: string;
+}
+
 export interface DesignedDrink {
   /** What the bartender says about it */
   reply: string;
   name: string;
   glass: string;
+  homemade: HomemadeIngredient[];
   instructions: string;
   ingredients: DesignedIngredient[];
 }

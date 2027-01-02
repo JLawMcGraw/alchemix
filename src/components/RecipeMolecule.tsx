@@ -9,6 +9,7 @@
 
 import { useMemo, useRef, useState, useEffect } from 'react';
 import { Molecule, transformRecipe, exportPNG, exportSVG } from '@alchemix/recipe-molecule';
+import { splitInstructions } from '@/lib/homemade';
 import type { Recipe } from '@/types';
 
 interface RecipeMoleculeProps {
@@ -83,7 +84,8 @@ export function RecipeMolecule({
       {
         name: recipe.name,
         ingredients,
-        instructions: recipe.instructions,
+        // How a syrup is made says nothing about how the drink is
+        instructions: splitInstructions(recipe.instructions).method,
         glass: recipe.glass,
         category: recipe.category,
       },

@@ -97,6 +97,40 @@
   color: var(--fg-secondary);
 }
 
+.homemade {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+}
+
+.homemade h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.homemade ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.homemade li {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+}
+
+.homemade strong {
+  display: block;
+  font-weight: 500;
+  color: var(--fg-primary);
+}
+
 .ingredients,
 .steps {
   margin: 0;

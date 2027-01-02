@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Search, Trash2 } from 'lucide-react';
 
 import { RecipeDetailModal } from '@/components/modals';
@@ -8,10 +9,11 @@ import { Spinner, useToast } from '@/components/ui';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
 import { useReadiness } from '@/hooks/useReadiness';
 import { notebookApi } from '@/lib/api';
+import { isOwnDrink } from '@/lib/drinkVersions';
 import { useStore } from '@/lib/store';
 import type { DrinkLogEntry, DrinkRating, Experiment, Recipe } from '@/types';
 import { Comparison } from './Comparison';
-import { drinkKey, findVersions } from './compare';
+import { drinkKey, findVersions, versionKey } from './compare';
 import styles from './notebook.module.css';
 
 const VERDICTS: Record<DrinkRating, string> = { 3: 'Loved it', 2: 'Good', 1: 'Not for me' };
@@ -71,8 +73,8 @@ export default function NotebookPage() {
     return allRecipes
       // Leaves out syrups and the like, once it's known which those are
       .filter(({ id, name }) => drinkKey(name).includes(search) && (readinessById.size === 0 || readinessById.has(id ?? -1)))
-      .filter(({ name }) => !seen.has(drinkKey(name)) && Boolean(seen.add(drinkKey(name))))
-      .map((recipe) => versions.find(({ name }) => drinkKey(name) === drinkKey(recipe.name)) ?? { name: recipe.name, recipes: [recipe] });
+      .filter(({ name }) => !seen.has(versionKey(name)) && Boolean(seen.add(versionKey(name))))
+      .map((recipe) => versions.find(({ name }) => versionKey(name) === versionKey(recipe.name)) ?? { name: recipe.name, recipes: [recipe] });
   }, [allRecipes, versions, query, readinessById]);
 
   // Drinks marked as made before there was a notebook have no entry of their own
@@ -191,7 +193,9 @@ export default function NotebookPage() {
         )}
         {entries && entries.length > 0 && (
           <ul className={styles.entries}>
-            {entries.map((entry) => (
+            {entries.map((entry) => {
+              const recipe = findRecipe(entry.recipe_id);
+              return (
               <li key={entry.id}>
                 <div className={styles.entryHead}>
                   {renderName(entry.recipe_name, entry.recipe_id)}
@@ -200,8 +204,12 @@ export default function NotebookPage() {
                 </div>
                 {entry.note && <p className={styles.note}>{entry.note}</p>}
                 {entry.bottles.length > 0 && <p className={styles.bottles}>{entry.bottles.join(', ')}</p>}
+                {recipe && isOwnDrink(recipe, collections) && (
+                  <Link href={`/recipes/new?version=${recipe.id}`} className={styles.link}>Make a new version</Link>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

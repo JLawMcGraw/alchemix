@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { Check, Minus, Plus, X } from 'lucide-react';
 
 import { GlassIcon } from '@/components/GlassIcon';
 import { useToast } from '@/components/ui';
 import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
+import { isOwnDrink } from '@/lib/drinkVersions';
 import { readGlass } from '@/lib/glass';
+import { splitInstructions } from '@/lib/homemade';
 import { scaleIngredient, splitSteps } from '@/lib/scaleIngredient';
 import { useStore } from '@/lib/store';
 import { parseIngredients } from '@/lib/utils';
@@ -22,6 +25,8 @@ const RATINGS: { rating: DrinkRating; label: string }[] = [
 ];
 
 const MAX_SERVINGS = 12;
+/** Long enough to put the glass down first */
+const OFFER_DURATION = 12000;
 
 interface MakeModeProps {
   recipe: Recipe;
@@ -58,6 +63,8 @@ function useWakeLock(): void {
 /** A recipe to follow with a shaker in hand: big amounts, your own bottles, steps to tick off */
 export function MakeMode({ recipe, onClose, onMade }: MakeModeProps) {
   const markRecipeMade = useStore((state) => state.markRecipeMade);
+  const collections = useStore((state) => state.collections);
+  const router = useRouter();
   const { showToast } = useToast();
   const matches = useIngredientMatches(recipe);
   const [servings, setServings] = useState(1);
@@ -72,7 +79,8 @@ export function MakeMode({ recipe, onClose, onMade }: MakeModeProps) {
 
   const ingredients = useMemo(() => parseIngredients(recipe.ingredients), [recipe.ingredients]);
   const glass = useMemo(() => readGlass(recipe), [recipe]);
-  const steps = useMemo(() => splitSteps(recipe.instructions), [recipe.instructions]);
+  const { homemade, method } = useMemo(() => splitInstructions(recipe.instructions), [recipe.instructions]);
+  const steps = useMemo(() => splitSteps(method), [method]);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -131,7 +139,11 @@ export function MakeMode({ recipe, onClose, onMade }: MakeModeProps) {
         ...(note.trim() && { note: note.trim() }),
         bottles: [...new Set(bottles)],
       });
-      showToast('success', `${recipe.name} is in your notebook`);
+      const canImprove = (rating !== null || note.trim()) && isOwnDrink(recipe, collections);
+      showToast('success', `${recipe.name} is in your notebook`, canImprove ? {
+        actions: [{ label: 'Make a new version', onClick: () => router.push(`/recipes/new?version=${recipe.id}`) }],
+        duration: OFFER_DURATION,
+      } : undefined);
       onMade?.();
       onClose();
     } catch {
@@ -172,6 +184,17 @@ export function MakeMode({ recipe, onClose, onMade }: MakeModeProps) {
             recipe.glass && <span className={styles.glass}>{recipe.glass}</span>
           )}
         </div>
+
+        {homemade.length > 0 && (
+          <section className={styles.homemade} aria-labelledby="homemade-title">
+            <h3 id="homemade-title">Make ahead</h3>
+            <ul>
+              {homemade.map(({ name, instructions }, index) => (
+                <li key={index}>{name && <strong>{name}</strong>}{instructions}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <ul className={styles.ingredients}>
           {ingredients.map((ingredient, index) => {

@@ -264,7 +264,7 @@
 }
 
 .details > input,
-.details > textarea {
+.details textarea {
   width: 100%;
   margin-bottom: var(--space-1);
   padding: 10px 12px;
@@ -276,8 +276,19 @@
   resize: vertical;
 }
 
-.details > button {
+.details > button[type='submit'] {
   margin-top: var(--space-2);
+}
+
+.homemade {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.details .addHomemade {
+  align-self: flex-start;
+  margin-bottom: var(--space-1);
 }
 
 .search {
@@ -329,7 +340,7 @@
 .lineName:focus-visible,
 .lineAmount select:focus-visible,
 .details > input:focus-visible,
-.details > textarea:focus-visible {
+.details textarea:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }

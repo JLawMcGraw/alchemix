@@ -462,10 +462,12 @@ describe('bartenderService.designDrink', () => {
   it('sends the bar, the drink and its balance, and drops unusable lines', async () => {
     const line = { name: 'Gin', amount: 2, unit: 'oz', bottle: 'Tanqueray', abv: 47.3, range: { from: 1.5, to: 2 } };
     respond('end_turn', JSON.stringify({
-      reply: 'Hi', name: 'X', glass: 'Coupe', instructions: 'Stir.', ingredients: [line, { ...line, name: ' ' }, { ...line, name: 'Lemon twist', amount: 0 }, { ...line, amount: 3 }],
+      reply: 'Hi', name: 'X', glass: 'Coupe', homemade: [{ name: 'Syrup', instructions: 'Stir.' }, { name: 'Ice', instructions: ' ' }], instructions: 'Stir.', ingredients: [line, { ...line, name: ' ' }, { ...line, name: 'Lemon twist', amount: 0 }, { ...line, amount: 3 }],
     }));
     const designed = await bartenderService.designDrink(7, 'add some acid', draft, true);
     expect(designed.ingredients).toEqual([line, { ...line, name: 'Lemon twist', amount: null, range: null }, { ...line, amount: 3, range: null }]);
+
+    expect(designed.homemade).toEqual([{ name: 'Syrup', instructions: 'Stir.' }]);
 
     const sent = createMock.mock.calls[0][0];
     expect(sent.system[1].text).toContain('- Tanqueray | Gin | 47.3% | notes: juniper');

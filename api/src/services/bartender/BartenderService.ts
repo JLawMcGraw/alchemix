@@ -341,6 +341,7 @@ ${nextBottle ? `Best next purchase: ${nextBottle.ingredient}, which unlocks ${ne
           range: { anyOf: [object({ from: { type: 'number' }, to: { type: 'number' } }), { type: 'null' }] },
         }),
       },
+      homemade: { type: 'array', items: object({ name: text, instructions: text }) },
       instructions: text,
     });
 
@@ -370,6 +371,7 @@ ${nextBottle ? `Best next purchase: ${nextBottle.ingredient}, which unlocks ${ne
       const designed = JSON.parse(textOf(response)) as DesignedDrink;
       return {
         ...designed,
+        homemade: designed.homemade.filter(({ name, instructions }) => name.trim() && instructions.trim()),
         ingredients: designed.ingredients
           .filter(({ name }) => name.trim())
           .map((line) => {

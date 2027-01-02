@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { useToast } from '@/components/ui';
 import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
 import { notebookApi } from '@/lib/api';
+import { baseName } from '@/lib/drinkVersions';
 import type { Collection, Experiment, Recipe } from '@/types';
 import { compareIngredients } from './compare';
 import styles from './notebook.module.css';
@@ -48,9 +49,10 @@ export function Comparison({ versions, collections, onOpenRecipe, onSaved, onCan
   const useB = swap && (bottleB && swap.bottles.includes(bottleB) ? bottleB : swap.bottles[1]);
 
   const book = (recipe: Recipe) => collections.find(({ id }) => id === recipe.collection_id)?.name ?? 'Uncategorized';
-  /** Two versions can come from the same book, so those are numbered */
+  /** Two versions can come from the same book, so those go by their own names, or are numbered */
   const versionName = (recipe: Recipe) => {
     const sameBook = versions.filter((other) => book(other) === book(recipe));
+    if (sameBook.length > 1 && new Set(sameBook.map(({ name }) => name)).size === sameBook.length) return recipe.name;
     return sameBook.length > 1 ? `${book(recipe)} (${sameBook.indexOf(recipe) + 1})` : book(recipe);
   };
   const flavorOf = (name: string | undefined) =>
@@ -63,7 +65,7 @@ export function Comparison({ versions, collections, onOpenRecipe, onSaved, onCan
     setIsSaving(true);
     try {
       const saved = await notebookApi.addExperiment({
-        title: recipeA.name,
+        title: baseName(recipeA.name),
         recipe_a_id: recipeA.id ?? null,
         recipe_b_id: recipeB.id ?? null,
         label_a: labelA,

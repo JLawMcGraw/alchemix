@@ -7,7 +7,9 @@ import { Button, useToast } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
 import { useReadiness } from '@/hooks/useReadiness';
+import { isOwnDrink } from '@/lib/drinkVersions';
 import { readGlass } from '@/lib/glass';
+import { splitInstructions } from '@/lib/homemade';
 import { groupMissing } from '@/lib/readiness';
 import { MakeMode } from '@/components/MakeMode';
 import { recipeApi } from '@/lib/api';
@@ -108,6 +110,7 @@ export function RecipeDetailModal({
   const bottleMatches = useIngredientMatches(isOpen ? recipe : undefined);
   const [isMaking, setIsMaking] = useState(false);
   const glass = recipe && readGlass(recipe);
+  const { homemade, method } = splitInstructions(recipe?.instructions);
   const { showToast } = useToast();
 
   // Helper function to parse ingredients
@@ -906,8 +909,22 @@ export function RecipeDetailModal({
               )}
             </section>
 
+            {!isEditMode && homemade.length > 0 && (
+              <section className={styles.section}>
+                <h3 className={styles.sectionTitle}>Make Ahead</h3>
+                <ul className={styles.homemade}>
+                  {homemade.map(({ name, instructions }, index) => (
+                    <li key={index} className={styles.instructions}>
+                      {name && <strong>{name}</strong>}
+                      {instructions}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {/* Instructions */}
-            {(isEditMode || recipe.instructions) && (
+            {(isEditMode || method) && (
               <section className={styles.section}>
                 <h3 className={styles.sectionTitle}>Instructions</h3>
                 {isEditMode ? (
@@ -919,7 +936,7 @@ export function RecipeDetailModal({
                     rows={3}
                   />
                 ) : (
-                  <p className={styles.instructions}>{recipe.instructions}</p>
+                  <p className={styles.instructions}>{method}</p>
                 )}
               </section>
             )}
@@ -1088,10 +1105,17 @@ export function RecipeDetailModal({
               </button>
               <div className={`${styles.secondaryActions} ${showMoreActions ? styles.secondaryActionsOpen : ''}`}>
               {recipe.id !== undefined && (
-                <Link href={`/recipes/new?from=${recipe.id}`} className={styles.exportBtn} title="Create a drink, starting from this one">
-                  <FlaskConical size={16} />
-                  Start From This
-                </Link>
+                isOwnDrink(recipe, collections) ? (
+                  <Link href={`/recipes/new?version=${recipe.id}`} className={styles.exportBtn} title="Improve this drink and keep both">
+                    <FlaskConical size={16} />
+                    New Version
+                  </Link>
+                ) : (
+                  <Link href={`/recipes/new?from=${recipe.id}`} className={styles.exportBtn} title="Create a drink, starting from this one">
+                    <FlaskConical size={16} />
+                    Start From This
+                  </Link>
+                )
               )}
               <button
                 onClick={handleSendToPhone}
