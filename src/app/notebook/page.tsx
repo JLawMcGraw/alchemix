@@ -69,7 +69,8 @@ export default function NotebookPage() {
     }
     const seen = new Set<string>();
     return allRecipes
-      .filter(({ id, name }) => drinkKey(name).includes(search) && readinessById.has(id ?? -1))
+      // Leaves out syrups and the like, once it's known which those are
+      .filter(({ id, name }) => drinkKey(name).includes(search) && (readinessById.size === 0 || readinessById.has(id ?? -1)))
       .filter(({ name }) => !seen.has(drinkKey(name)) && Boolean(seen.add(drinkKey(name))))
       .map((recipe) => versions.find(({ name }) => drinkKey(name) === drinkKey(recipe.name)) ?? { name: recipe.name, recipes: [recipe] });
   }, [allRecipes, versions, query, readinessById]);
@@ -111,7 +112,7 @@ export default function NotebookPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1>Lab Notebook</h1>
-        <p>Change one thing, taste both, write down what won.</p>
+        <p>What you thought of the drinks you made. The bartender reads it to learn your taste.</p>
       </header>
 
       {comparing ? (
@@ -128,7 +129,7 @@ export default function NotebookPage() {
         />
       ) : (
         <section className={styles.picker} aria-labelledby="picker-title">
-          <h2 id="picker-title">Start a comparison</h2>
+          <h2 id="picker-title">Taste two side by side</h2>
           <p className={styles.hint}>
             {versions.length > 0
               ? `${versions.length} of your drinks have more than one recipe. For any other drink, compare two of your bottles in it.`
