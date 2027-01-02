@@ -159,7 +159,7 @@ const WINES: Row[] = [
 
 const BITTERS: Row[] = [
   [/campari/, 24, 25, 0, 1],
-  [/aperol/, 11, 23.4, 0, 0.4],
+  [/aperol|aperitivo/, 11, 23.4, 0, 0.4],
   [/cynar/, 16.5, 20, 0, 0.8],
   [/fernet/, 39, 8, 0, 1.5],
   [/gran classico|cappelletti|contratto|luxardo bitter/, 25, 22, 0, 0.9],

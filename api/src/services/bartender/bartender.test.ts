@@ -28,6 +28,7 @@ import { BartenderError, bartenderService, trimHistory, type BartenderEvent } fr
 import {
   buildCollectionPrompt,
   buildDiscoveryPrompt,
+  buildSpecsPrompt,
   buildTastePrompt,
   findNamedRecipes,
   MAX_PROMPT_RECIPES,
@@ -425,5 +426,62 @@ describe('bartenderService.identifyBottle', () => {
   it('asks for a better photo when there is no label', async () => {
     respond(JSON.stringify({ name: '', category: 'pantry', type: '', abv: '', origin: '' }));
     await expect(bartenderService.identifyBottle(7, Buffer.from('x'), 'image/png')).rejects.toThrow("Couldn't read a label");
+  });
+});
+
+describe('buildSpecsPrompt', () => {
+  const recipe = (id: number, collection: string, ingredients: string[]) => ({ id, name: `Secret ${id}`, collection, ingredients, timesMade: 0, favorite: false });
+
+  it('shows amounts from the professional books, without the names', () => {
+    const prompt = buildSpecsPrompt([
+      recipe(1, 'Death & Co.', ['2 oz rye (or bourbon)', '1 oz sweet vermouth', '2 dashes bitters']),
+      recipe(2, 'Death & Co.', ['2 oz gin', '¾ oz lemon juice', '¾ oz simple syrup']),
+      recipe(3, 'My Creations', ['5 oz gin', '1 oz lime juice', '1 oz syrup']),
+    ]);
+    expect(prompt).toMatch(/Stirred[^]*2 oz rye\s*; 1 oz sweet vermouth[^]*Sours[^]*2 oz gin; ¾ oz lemon juice/);
+    expect(prompt).not.toMatch(/Secret|5 oz/);
+  });
+
+  it('is empty without such a book', () => {
+    expect(buildSpecsPrompt([recipe(1, 'Classics', ['2 oz gin', '1 oz lime', '1 oz syrup'])])).toBe('');
+  });
+});
+
+describe('bartenderService.designDrink', () => {
+  const draft = { name: '', glass: '', instructions: '', ingredients: ['2 oz Gin'], balance: 'acid 0.00' };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    mocked(queryAll).mockImplementation(async (sql: string) =>
+      sql.includes('inventory_items') ? [{ name: 'Tanqueray', type: 'Gin', classification: null, abv: '47.3', notes: 'juniper' }] : []
+    );
+  });
+  const respond = (stop_reason: string, text: string) =>
+    createMock.mockResolvedValue({ model: 't', usage: {}, stop_reason, content: [{ type: 'text', text }] });
+
+  it('sends the bar, the drink and its balance, and drops unusable lines', async () => {
+    const line = { name: 'Gin', amount: 2, unit: 'oz', bottle: 'Tanqueray', abv: 47.3, range: { from: 1.5, to: 2 } };
+    respond('end_turn', JSON.stringify({
+      reply: 'Hi', name: 'X', glass: 'Coupe', instructions: 'Stir.', ingredients: [line, { ...line, name: ' ' }, { ...line, name: 'Lemon twist', amount: 0 }, { ...line, amount: 3 }],
+    }));
+    const designed = await bartenderService.designDrink(7, 'add some acid', draft, true);
+    expect(designed.ingredients).toEqual([line, { ...line, name: 'Lemon twist', amount: null, range: null }, { ...line, amount: 3, range: null }]);
+
+    const sent = createMock.mock.calls[0][0];
+    expect(sent.system[1].text).toContain('- Tanqueray | Gin | 47.3% | notes: juniper');
+    expect(sent.messages[0].content).toContain('- 2 oz Gin\nBalance: acid 0.00');
+    expect(sent.messages[0].content).toContain('add some acid');
+    expect(JSON.stringify(sent.system)).not.toContain('# Places to start');
+
+    await bartenderService.designDrink(7, 'surprise me', { ...draft, ingredients: [] });
+    expect(JSON.stringify(createMock.mock.calls[1][0].system)).not.toContain('Tanqueray');
+    expect(createMock.mock.calls[1][0].system.at(-1).text).toContain('# Places to start');
+  });
+
+  it('explains a refusal and an unreadable answer', async () => {
+    respond('refusal', '');
+    await expect(bartenderService.designDrink(7, 'x', draft)).rejects.toThrow("can't help with that one");
+    respond('max_tokens', '{"reply": "Hal');
+    await expect(bartenderService.designDrink(7, 'x', draft)).rejects.toThrow('ran into a problem');
   });
 });

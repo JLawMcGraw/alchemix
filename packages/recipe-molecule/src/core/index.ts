@@ -12,7 +12,7 @@ export * from './types';
 export * from './constants';
 
 // Parser
-export { parseIngredient, parseIngredients, toOunces } from './parser';
+export { parseIngredient, parseIngredients, toOunces, splitAmount, expandEachPattern } from './parser';
 
 // Classifier
 export {

@@ -11,8 +11,9 @@ What was done and why is in the commit messages (`git log`). Decisions and worka
 ## Known Gaps
 
 - The export leaves out bottle photos. Importing with "overwrite" keeps the photos of bottles already in the account.
+- A drink made in the builder is saved with its bottles' names but not their strength, so the recipe details show the typical strength. The ranges the bartender gives for each amount aren't saved either.
 
 ## Next
 
 - Proposed: a download that includes bottle photos, which import also accepts.
-- Proposed: a drink builder that compares your own recipes with similar ones for balance. See the [plan](../docs/plans/2027-01-01-drink-builder.md).
+- Proposed: making a new version of your own drink after tasting it, the last step of the drink builder. See the [plan](../docs/plans/2027-01-01-drink-builder.md).

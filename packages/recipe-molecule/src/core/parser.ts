@@ -89,6 +89,17 @@ export function parseIngredient(raw: string): ParsedIngredient {
 }
 
 /**
+ * Split a line into its amount, unit and the rest, without changing the words
+ *
+ * @example
+ * splitAmount('¾ ounce Dolin dry vermouth') // { amount: 0.75, unit: 'oz', rest: 'Dolin dry vermouth' }
+ */
+export function splitAmount(line: string): { amount: number | null; unit: string | null; rest: string } {
+  const { amount, unit, remainder } = extractAmountAndUnit(line.trim());
+  return { amount, unit: normalizeUnit(unit), rest: remainder };
+}
+
+/**
  * Expand "each" patterns into individual ingredients
  * Examples:
  *   "1/2 oz each: gin, brandy, and bourbon" → ["1/2 oz gin", "1/2 oz brandy", "1/2 oz bourbon"]

@@ -1,11 +1,12 @@
 /**
  * Bartender Service
  *
- * All calls to the Claude API: the bartender chat, the dashboard note and
- * reading a bottle label from a photo.
+ * All calls to the Claude API: the bartender chat, the dashboard note, the drink
+ * builder and reading a bottle label from a photo.
  */
 
 import Anthropic from '@anthropic-ai/sdk';
+import type { DesignedDrink, DrinkToDesign } from '@alchemix/types';
 import { queryAll } from '../../database/db';
 import { logger } from '../../utils/logger';
 import { VALID_CATEGORIES } from '../InventoryService';
@@ -15,8 +16,13 @@ import { getMessages, getRecentSuggestions, getTasteNotes, saveExchange } from '
 import {
   BARTENDER_INSTRUCTIONS,
   buildCollectionPrompt,
+  buildDesignPrompt,
+  buildDesignRequest,
   buildDiscoveryPrompt,
+  buildFlavorPrompt,
+  buildSpecsPrompt,
   buildTastePrompt,
+  DESIGN_INSTRUCTIONS,
   findNamedRecipes,
   labelRecipes,
   rankRecipes,
@@ -34,6 +40,9 @@ const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 /** Enough for a lookup, an action and a reply, with room for a correction. */
 const MAX_TOOL_ROUNDS = 6;
+
+/** The app's own glasses, as in the frontend's GlassSelector */
+const GLASSES = ['Coupe', 'Rocks', 'Highball', 'Nick & Nora', 'Martini', 'Collins', 'Tiki Mug'];
 
 const MAX_HISTORY_MESSAGES = 40;
 const HISTORY_TRIM_STEP = 20;
@@ -304,6 +313,74 @@ ${nextBottle ? `Best next purchase: ${nextBottle.ingredient}, which unlocks ${ne
       return response.stop_reason === 'refusal' ? '' : textOf(response);
     } catch (error) {
       logger.error('Dashboard note failed', { userId, error: error instanceof Error ? error.message : String(error) });
+      throw toBartenderError(error);
+    }
+  }
+
+  /** Make a drink in the builder, or change or judge the one that's there. Saves nothing. */
+  async designDrink(userId: number, request: string, drink: DrinkToDesign, onlyOwnBottles = false): Promise<DesignedDrink> {
+    const text = { type: 'string' };
+    const object = (properties: Record<string, unknown>) => ({
+      type: 'object',
+      properties,
+      required: Object.keys(properties),
+      additionalProperties: false,
+    });
+    const schema = object({
+      reply: text,
+      name: text,
+      glass: { type: 'string', enum: GLASSES },
+      ingredients: {
+        type: 'array',
+        items: object({
+          name: text,
+          amount: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          unit: { type: 'string', enum: ['oz', 'dash', 'tsp', ''], description: 'Empty when counted, as in 1 egg white' },
+          bottle: text,
+          abv: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+          range: { anyOf: [object({ from: { type: 'number' }, to: { type: 'number' } }), { type: 'null' }] },
+        }),
+      },
+      instructions: text,
+    });
+
+    try {
+      const client = getClient();
+      const barData = await loadBarData(userId);
+      // Different each time, so it comes after the cached part
+      const inspiration = [buildSpecsPrompt(barData.recipes), drink.ingredients.length === 0 && buildFlavorPrompt()]
+        .filter(Boolean)
+        .join('\n\n');
+      const response = await client.beta.messages.create({
+        ...baseParams(),
+        output_config: { effort: 'high', format: { type: 'json_schema', schema } },
+        system: [
+          { type: 'text', text: DESIGN_INSTRUCTIONS },
+          { type: 'text', text: buildDesignPrompt(barData, onlyOwnBottles), cache_control: { type: 'ephemeral' } },
+          ...(inspiration ? [{ type: 'text' as const, text: inspiration }] : []),
+        ],
+        messages: [{ role: 'user', content: buildDesignRequest(request, drink) }],
+      });
+      logUsage('design', userId, response);
+
+      if (response.stop_reason === 'refusal') {
+        logger.warn('Drink design refused', { userId, category: response.stop_details?.category });
+        throw new BartenderError("The bartender can't help with that one. Try asking another way.", 422);
+      }
+      const designed = JSON.parse(textOf(response)) as DesignedDrink;
+      return {
+        ...designed,
+        ingredients: designed.ingredients
+          .filter(({ name }) => name.trim())
+          .map((line) => {
+            const amount = line.amount !== null && line.amount > 0 ? line.amount : null;
+            const { from, to } = line.range ?? { from: 0, to: 0 };
+            const isUsable = amount !== null && from > 0 && from < to && from <= amount && amount <= to;
+            return { ...line, amount, range: isUsable ? { from, to } : null };
+          }),
+      };
+    } catch (error) {
+      logger.error('Drink design failed', { userId, error: error instanceof Error ? error.message : String(error) });
       throw toBartenderError(error);
     }
   }

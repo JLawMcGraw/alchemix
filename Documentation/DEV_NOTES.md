@@ -4,6 +4,26 @@ Technical decisions, gotchas, and lessons learned during development of AlcheMix
 
 ---
 
+## 2027-01-01 - Teaching the Bartender to Invent Drinks
+
+The drink builder's instructions (`DESIGN_INSTRUCTIONS` in `prompt.ts`) were tuned by reading batches of
+drinks and comparing them with real menus.
+
+- **Anything listed in the prompt pulls drinks towards it.** With the bar listed, nearly every drink used
+  the user's own bottles, even when told to ignore them. The list is now left out unless **Only my
+  bottles** is ticked, and the page works out what the user owns.
+- **Don't ask for the reasoning in the answer.** A JSON field for the model's workings got every request
+  declined as `reasoning_extraction`. Effort `high` lets it think in private, and fixed the sums.
+- **Give numbers, not rules of thumb.** "Sweet about equal to sour" still gave tart drinks. A table of how
+  sweet and sour each ingredient is, from the same profiles as the balance bars, fixed it.
+- **It repeats itself,** because it has no memory of earlier drinks. Random flavors in each request help.
+- When testing against known drinks, keep some hidden until the end, and remember that a random flavor
+  can give the answer away.
+
+`npm run eval` doesn't cover the builder.
+
+---
+
 ## 2027-01-01 - Comparing Drinks, Not Advising
 
 `src/lib/similarDrinks.ts` says where a drink sits among its 20 closest recipes, such as "more sour than

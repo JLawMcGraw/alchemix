@@ -27,6 +27,8 @@ export {
   parseIngredient,
   parseIngredients,
   toOunces,
+  splitAmount,
+  expandEachPattern,
 } from './core/parser';
 export {
   classifyIngredient,

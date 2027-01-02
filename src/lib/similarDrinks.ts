@@ -25,6 +25,8 @@ export interface ComparableDrink {
 export interface Position {
   /** How many of the similar drinks have less of it */
   moreThan: number;
+  /** How many have more of it */
+  lessThan: number;
   of: number;
 }
 
@@ -55,8 +57,11 @@ function drinkKey(name: string): string {
   return name.toLowerCase().replace(/\bnew\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-/** Work out the style and the numbers of a drink. The style comes from what's in it, not the amounts. */
-export function toComparable(name: string, ingredients: string[]): ComparableDrink {
+/**
+ * Work out the style and the numbers of a drink. The style comes from what's in it, not the amounts.
+ * `abvs` are the strengths of the bottles used, where they're known.
+ */
+export function toComparable(name: string, ingredients: string[], abvs?: (number | undefined)[]): ComparableDrink {
   const lines = ingredients.map((line) => classifyIngredient(parseIngredient(line)));
 
   const isCitrus = lines.some((line) => {
@@ -83,8 +88,19 @@ export function toComparable(name: string, ingredients: string[]): ComparableDri
     elements: new Set(
       lines.filter(({ type }) => !['garnish', 'dilution', 'other'].includes(type)).map((line) => symbolOf(line.name) ?? line.type)
     ),
-    profile: getDrinkProfile(ingredients),
+    profile: getDrinkProfile(ingredients, abvs),
   };
+}
+
+/**
+ * Say where a drink sits, such as "More sour than 18 of 20".
+ *
+ * @param words - For more, less and about the same, as in ['More sour', 'Less sour', 'As sour']
+ */
+export function describePosition({ moreThan, lessThan, of }: Position, [more, less, same]: [string, string, string]): string {
+  if (moreThan >= of * 0.75) return `${more} than ${moreThan} of ${of}`;
+  if (lessThan >= of * 0.75) return `${less} than ${lessThan} of ${of}`;
+  return `${same} as most`;
 }
 
 /** Share of the ingredients that two drinks have in common, and a little for the same spirit */
@@ -112,7 +128,7 @@ function quantile(values: number[], share: number): number {
  * @example
  * const collection = recipes.map((recipe) => toComparable(recipe.name, parseIngredients(recipe.ingredients)));
  * compareDrink(toComparable('Draft', ['2 oz rum', '2 oz lime juice', '¾ oz simple syrup']), collection)?.sourness
- * // { moreThan: 20, of: 20 }
+ * // { moreThan: 20, lessThan: 0, of: 20 }
  */
 export function compareDrink(drink: ComparableDrink, collection: ComparableDrink[]): DrinkComparison | null {
   const seen = new Set<string>();
@@ -127,6 +143,7 @@ export function compareDrink(drink: ComparableDrink, collection: ComparableDrink
 
   const position = (measure: (profile: DrinkProfile) => number): Position => ({
     moreThan: similar.filter(({ profile }) => measure(profile) < measure(drink.profile)).length,
+    lessThan: similar.filter(({ profile }) => measure(profile) > measure(drink.profile)).length,
     of: similar.length,
   });
   const range = (part: keyof Balance) => {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone, MoreHorizontal } from 'lucide-react';
+import Link from 'next/link';
+import { X, Star, Edit2, Save, Trash2, FolderOpen, Plus, Download, Wine, Smartphone, MoreHorizontal, FlaskConical } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { bottlesToShow, useIngredientMatches } from '@/hooks/useIngredientMatches';
@@ -10,6 +11,7 @@ import { readGlass } from '@/lib/glass';
 import { groupMissing } from '@/lib/readiness';
 import { MakeMode } from '@/components/MakeMode';
 import { recipeApi } from '@/lib/api';
+import { BalanceBars } from '@/components/BalanceBars';
 import { RecipeMolecule } from '@/components/RecipeMolecule';
 import { GlassIcon } from '@/components/GlassIcon';
 import { GlassSelector } from '@/components/GlassSelector';
@@ -63,14 +65,6 @@ interface RecipeDetailModalProps {
   isFavorited: boolean;
   onToggleFavorite: () => void;
   onRecipeUpdated?: (updatedRecipe: Recipe) => void;
-}
-
-// Format balance value - show "trace" for very small amounts, otherwise appropriate precision
-function formatBalanceValue(value: number): string {
-  if (value === 0) return '0';
-  if (value < 0.05) return 'trace';  // Very small amounts (like a dash)
-  if (value < 1) return value.toFixed(2);  // Show 2 decimals for sub-1 values
-  return value.toFixed(1);  // Show 1 decimal for larger values
 }
 
 // Color values for export (matching CSS variables from globals.css)
@@ -720,6 +714,7 @@ export function RecipeDetailModal({
     ? (Array.isArray(editedRecipe.ingredients) ? editedRecipe.ingredients : [])
     : parseIngredients(recipe.ingredients);
   const showMolecule = !isEditMode && ingredientsArray.length > 0;
+  const drinkProfile = getDrinkProfile(ingredientsArray);
 
   return (
     <>
@@ -1027,79 +1022,12 @@ export function RecipeDetailModal({
           </div>
 
           {/* Stoichiometric Balance */}
-          {showMolecule && (() => {
-            // On one scale: ounces of 80-proof spirit, Campari, simple syrup and lime juice
-            const { balance: balanceCounts, estimated } = getDrinkProfile(ingredientsArray);
-
-            // Calculate percentages (relative to max for visual scaling)
-            const maxValue = Math.max(...Object.values(balanceCounts), 0.01);
-
-            // Only show if there's meaningful data
-            if (Object.values(balanceCounts).every((value) => value === 0)) return null;
-
-            return (
-              <section className={`${styles.section} ${styles.balance}`}>
-                <h3 className={styles.sectionTitle}>Stoichiometric Balance</h3>
-                <div className={styles.balanceSection}>
-                  <div className={styles.balanceRow}>
-                    <span className={styles.balanceLabel}>Spirit</span>
-                    <div className={styles.balanceTrack}>
-                      <div
-                        className={styles.balanceFill}
-                        style={{
-                          width: `${(balanceCounts.spirit / maxValue) * 100}%`,
-                          backgroundColor: 'var(--bond-agave)'
-                        }}
-                      />
-                    </div>
-                    <span className={styles.balanceValue}>{formatBalanceValue(balanceCounts.spirit)}</span>
-                  </div>
-                  <div className={styles.balanceRow}>
-                    <span className={styles.balanceLabel}>Bitter</span>
-                    <div className={styles.balanceTrack}>
-                      <div
-                        className={styles.balanceFill}
-                        style={{
-                          width: `${(balanceCounts.bitter / maxValue) * 100}%`,
-                          backgroundColor: 'var(--bond-botanical)'
-                        }}
-                      />
-                    </div>
-                    <span className={styles.balanceValue}>{formatBalanceValue(balanceCounts.bitter)}</span>
-                  </div>
-                  <div className={styles.balanceRow}>
-                    <span className={styles.balanceLabel}>Sweet</span>
-                    <div className={styles.balanceTrack}>
-                      <div
-                        className={styles.balanceFill}
-                        style={{
-                          width: `${(balanceCounts.sweet / maxValue) * 100}%`,
-                          backgroundColor: 'var(--bond-sweet)'
-                        }}
-                      />
-                    </div>
-                    <span className={styles.balanceValue}>{formatBalanceValue(balanceCounts.sweet)}</span>
-                  </div>
-                  <div className={styles.balanceRow}>
-                    <span className={styles.balanceLabel}>Acid</span>
-                    <div className={styles.balanceTrack}>
-                      <div
-                        className={styles.balanceFill}
-                        style={{
-                          width: `${(balanceCounts.acid / maxValue) * 100}%`,
-                          backgroundColor: 'var(--bond-acid)'
-                        }}
-                      />
-                    </div>
-                    <span className={styles.balanceValue}>{formatBalanceValue(balanceCounts.acid)}</span>
-                  </div>
-                </div>
-                {estimated.length > 0 && (
-                  <p className={styles.balanceNote}>Estimated for {estimated.join(', ')}</p>
-                )}
-              </section>
-            );
-          })()}
+          {showMolecule && Object.values(drinkProfile.balance).some((value) => value > 0) && (
+            <section className={`${styles.section} ${styles.balance}`}>
+              <h3 className={styles.sectionTitle}>Stoichiometric Balance</h3>
+              <BalanceBars balance={drinkProfile.balance} estimated={drinkProfile.estimated} />
+            </section>
+          )}
         </div>
 
         {/* Footer */}
@@ -1159,6 +1087,12 @@ export function RecipeDetailModal({
                 <MoreHorizontal size={20} />
               </button>
               <div className={`${styles.secondaryActions} ${showMoreActions ? styles.secondaryActionsOpen : ''}`}>
+              {recipe.id !== undefined && (
+                <Link href={`/recipes/new?from=${recipe.id}`} className={styles.exportBtn} title="Create a drink, starting from this one">
+                  <FlaskConical size={16} />
+                  Start From This
+                </Link>
+              )}
               <button
                 onClick={handleSendToPhone}
                 className={styles.exportBtn}

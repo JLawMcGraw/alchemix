@@ -129,7 +129,7 @@ const CLASSIFICATION_RULES: Record<IngredientType, string[]> = {
     'aromatic bitters', 'chocolate bitters', 'mole bitters', 'celery bitters',
     'grapefruit bitters', 'lavender bitters', 'coffee bitters',
     // Amari & Italian bitters
-    'campari', 'aperol', 'cynar', 'fernet', 'fernet-branca', 'averna',
+    'campari', 'aperol', 'aperitivo', 'cynar', 'fernet', 'fernet-branca', 'averna',
     'montenegro', 'nonino', 'amaro', 'ramazotti', 'meletti',
     'ramazzotti', 'zucca', 'herbstura', // Herbstura: Herbsaint and Angostura
     'lucano', 'braulio', 'sfumato', 'nardini',
@@ -290,7 +290,7 @@ function plain(text: string): string {
 export function essence(name: string): string {
   const withoutNotes = plain(name).replace(/\([^)]*\)?|\bcut into\b.*/g, ' ').trim();
   const text = withoutNotes || plain(name);
-  const [, before, after] = text.match(/^(.*?)\binfused\b(.*)$/) ?? [];
+  const [, before, after] = text.match(/^(.*?)\b(?:infused|washed)\b(.*)$/) ?? [];
   if (after === undefined) return text;
   return (/^\s*with\b/.test(after) ? before : after).trim() || text;
 }
@@ -298,8 +298,8 @@ export function essence(name: string): string {
 /** Words that settle what a thing is, whatever else is in its name. The first match decides. */
 const DECIDING_WORDS: [RegExp, IngredientType][] = [
   [/\b(bitters|suze|salers|campari|aperol|cynar|fernet)\b/, 'bitter'],
+  [/\b(syrup|molasses)\b/, 'sweet'], // Before garnish, for orange peel syrup
   [/\b(peel|twist|zest|wheel|wedge)s?\b/, 'garnish'],
-  [/\b(syrup|molasses)\b/, 'sweet'],
   [/\b(liqueur|schnapps|curacao|triple sec)\b/, 'liqueur'],
   [/\bvinegar\b/, 'acid'],
   [/^(?!.*\b(celery|carrot|tomato)\b).*\bjuice\b/, 'acid'],

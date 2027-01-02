@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Upload } from 'lucide-react';
 import styles from './recipes.module.css';
 
@@ -37,6 +38,9 @@ export function PageHeader({
         >
           <Upload size={16} />
         </button>
+        <Link href="/recipes/new" className={`${styles.actionBtn} ${styles.actionBtnOutline}`}>
+          Create a Drink
+        </Link>
         <button
           className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
           onClick={onNewRecipe}

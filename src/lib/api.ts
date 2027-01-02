@@ -22,6 +22,8 @@ import type {
   BartenderAction,
   ChatMessage,
   ChatSummary,
+  DesignedDrink,
+  DrinkToDesign,
   IdentifiedBottle,
   DrinkLogEntry,
   DrinkRating,
@@ -797,6 +799,17 @@ export const aiApi = {
   async getDashboardInsight(): Promise<string> {
     const { data } = await apiClient.get<{ data: { insight: string } }>('/api/messages/dashboard-insight');
     return data.data.insight;
+  },
+
+  /** Make a drink, or change or judge the one in the builder. Rejects with a user-friendly message. */
+  async designDrink(request: string, drink: DrinkToDesign, onlyOwnBottles: boolean): Promise<DesignedDrink> {
+    try {
+      const { data } = await apiClient.post<{ data: DesignedDrink }>('/api/messages/design-drink', { request, drink, onlyOwnBottles }, { timeout: 120000 });
+      return data.data;
+    } catch (error) {
+      const reason = axios.isAxiosError<{ error?: unknown }>(error) ? error.response?.data?.error : null;
+      throw new Error(typeof reason === 'string' ? reason : "Couldn't reach the bartender. Please try again.");
+    }
   },
 
   /** Read a bottle's details from a photo of its label. */

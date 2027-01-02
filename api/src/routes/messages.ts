@@ -7,6 +7,7 @@
  * - DELETE /api/messages/chats/:id         Delete a chat
  * - PUT    /api/messages/taste-notes       Edit what the bartender remembers
  * - GET    /api/messages/dashboard-insight Short suggestion for the dashboard
+ * - POST   /api/messages/design-drink      Make or change a drink in the builder
  * - POST   /api/messages/identify-bottle   Read a bottle label from a photo
  *
  * Only routes that call the AI are rate limited, per user.
@@ -25,6 +26,7 @@ import { logger } from '../utils/logger';
 const router = Router();
 
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_DRINK_LINES = 30;
 const LABEL_IMAGE_TYPES: string[] = ['image/jpeg', 'image/png', 'image/webp'] satisfies LabelImageType[];
 
 const labelUpload = multer({
@@ -41,6 +43,11 @@ const noteCache = new Map<number, { insight: string; expires: number }>();
 function readChatId(value: unknown): number | null {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
+}
+
+/** Text from a request, or '' if it isn't any */
+function readText(value: unknown, maxLength: number = MAX_MESSAGE_LENGTH): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
 function sendBartenderError(res: Response, error: unknown): void {
@@ -129,6 +136,28 @@ router.get('/dashboard-insight', userRateLimit(30, 60), asyncHandler(async (req:
     const insight = await bartenderService.getDashboardNote(userId);
     if (insight) noteCache.set(userId, { insight, expires: Date.now() + NOTE_TTL_MS });
     res.json({ success: true, data: { insight } });
+  } catch (error) {
+    sendBartenderError(res, error);
+  }
+}));
+
+router.post('/design-drink', userRateLimit(30, 60), asyncHandler(async (req: Request, res: Response) => {
+  const wanted = readText(req.body.request, 500);
+  if (!wanted) {
+    return res.status(400).json({ success: false, error: 'Say what you would like' });
+  }
+  const drink = req.body.drink ?? {};
+  const lines: unknown[] = Array.isArray(drink.ingredients) ? drink.ingredients : [];
+
+  try {
+    const designed = await bartenderService.designDrink(req.user!.userId, wanted, {
+      name: readText(drink.name),
+      glass: readText(drink.glass),
+      instructions: readText(drink.instructions),
+      ingredients: lines.slice(0, MAX_DRINK_LINES).map((line) => readText(line, 300)).filter(Boolean),
+      balance: readText(drink.balance),
+    }, req.body.onlyOwnBottles === true);
+    res.json({ success: true, data: designed });
   } catch (error) {
     sendBartenderError(res, error);
   }

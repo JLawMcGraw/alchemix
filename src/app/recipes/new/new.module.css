@@ -1,0 +1,353 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-areas: 'header header' 'ask ask' 'picker drink';
+  align-items: start;
+  gap: var(--space-3);
+  max-width: 1280px;
+  min-height: calc(100vh - 72px);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5) var(--space-8);
+  color: var(--color-text-body);
+}
+
+.header {
+  grid-area: header;
+}
+
+.header h1 {
+  margin: var(--space-0) 0 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--color-text-body);
+}
+
+.ask {
+  grid-area: ask;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-ui-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+.askForm {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.askForm input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-input);
+  background: var(--color-ui-bg-surface);
+  font: inherit;
+  color: var(--color-text-body);
+}
+
+.askForm button {
+  height: auto;
+}
+
+.ownBottles {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.reply {
+  max-width: 75ch;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.picker {
+  grid-area: picker;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.drink {
+  grid-area: drink;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-ui-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-card);
+}
+
+/* Scroll instead of squeezing the molecule */
+.drink > * {
+  flex-shrink: 0;
+}
+
+.drink h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.textButton {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.lines,
+.results,
+.comparison ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.lineMain,
+.lineAmount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lineName {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-text-body);
+}
+
+.lineAmount output {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.iconButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-button);
+  background: none;
+  color: var(--color-text-body);
+  cursor: pointer;
+}
+
+.iconButton:disabled,
+.results button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lineMain .iconButton {
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.lineAmount select {
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-input);
+  background: var(--color-ui-bg-surface);
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-body);
+}
+
+.lineAmount .bottle {
+  flex: 1;
+  min-width: 0;
+}
+
+.lineNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  margin: 6px 0 2px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.lineNote strong {
+  font-weight: 500;
+  color: var(--color-text-body);
+}
+
+.comparison {
+  margin-top: var(--space-2);
+}
+
+.comparison li {
+  font-weight: 500;
+}
+
+.comparison .hint {
+  margin-top: var(--space-0);
+}
+
+.drink section > .hint {
+  margin-top: var(--space-1);
+}
+
+.molecule {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.details label,
+.fieldLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.details > input,
+.details > textarea {
+  width: 100%;
+  margin-bottom: var(--space-1);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-input);
+  background: var(--color-ui-bg-surface);
+  font: inherit;
+  color: var(--color-text-body);
+  resize: vertical;
+}
+
+.details > button {
+  margin-top: var(--space-2);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-input);
+  background: var(--color-ui-bg-surface);
+  color: var(--color-text-muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  border: none;
+  outline: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text-body);
+}
+
+.search:focus-within {
+  border-color: var(--focus-ring);
+}
+
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.results button {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: var(--radius-button);
+  background: var(--color-ui-bg-surface);
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-body);
+  cursor: pointer;
+}
+
+.iconButton:focus-visible,
+.results button:focus-visible,
+.askForm input:focus-visible,
+.lineName:focus-visible,
+.lineAmount select:focus-visible,
+.details > input:focus-visible,
+.details > textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Keeps the drink in view while picking from the table */
+@media (min-width: 961px) {
+  .drink {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'header' 'ask' 'drink' 'picker';
+    padding: var(--space-3) var(--space-2) var(--space-8);
+  }
+}

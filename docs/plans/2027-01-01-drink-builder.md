@@ -1,7 +1,7 @@
 # Plan: Drink Builder
 
 **Date:** January 1, 2027
-**Status:** Steps 1 and 2 done
+**Status:** Steps 1 to 3 done
 
 ## Goal
 
@@ -81,13 +81,17 @@ More tuning won't fix it, because good recipes vary that much. A Sidecar or a Co
 A page at `/recipes/new`, opened with **Create a drink** on the Recipes page. "Add recipe" stays for copying one from a book.
 
 1. **Ingredients:** the periodic table, starting with what's in stock. Tapping an element adds it with a usual amount for that kind of drink. Search covers everything else.
-2. **Amounts:** - and + in steps of ¼ oz, or dashes for bitters.
+2. **Amounts:** - and + in steps of ¼ oz, or dashes for bitters. Choosing one of your bottles uses its strength.
 3. **Live view:** the four bars with the range of similar drinks marked on each, where the drink sits among them, and the molecule.
 4. **Save:** name, glass and instructions. It's an ordinary recipe in a collection called "My Creations", made on the first save, so Make It, the shopping list, the notebook and the bartender all work with it. No database change.
 
 Working out the numbers for the whole collection takes about 3 seconds, and a comparison about a millisecond. Do the first once, without holding up the page.
 
 **Start from a recipe** opens the builder with a copy of it, which is how many drinks are invented. An unfinished draft is kept in the browser.
+
+**Ask the bartender** is part of the page. Say what you're in the mood for and it invents the whole drink. It can use any bottle or homemade syrup, and the page marks bottles you don't have as **Not in your bar**. Tick **Only my bottles** to stay within the bar. Each amount comes with a range that would still work. With a drink there, ask for a change ("less sweet") or an opinion ("is this balanced?"). It gets the page's balance numbers and comparison, and its changes can be undone. This is the only part that costs money per use.
+
+It invents drinks the way professional bartenders describe it: one flavor in several forms (fresh, roasted, bitter), a family whose structure carries it, a base that stays recognizable, modifiers that bridge flavors, then removing what isn't missed and correcting the balance. The numbers in its instructions were measured on the Death & Co. collection with the balance from step 1. What made the difference when comparing batches of 12 drinks: the sweetness and sourness of common ingredients as a table, high effort so that it adds them up, random flavors to start from, and leaving out the list of bottles, because drinks kept bending towards what was on it. Compared with real menu drinks, it was missing infused and washed spirits, texture and light builds, and it took the first association with a place or a dish, so the instructions cover those.
 
 ## Step 4: Improve it after tasting
 
@@ -97,7 +101,6 @@ Working out the numbers for the whole collection takes about 3 seconds, and a co
 ## Later, if the first steps prove useful
 
 - **Suggest an ingredient:** what the collection often pairs with what's already in the draft, in stock first.
-- **Ask the bartender:** send the draft with its numbers for a second opinion. This is the only part that costs money per use.
 
 ## Not included
 

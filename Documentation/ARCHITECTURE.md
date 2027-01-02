@@ -150,7 +150,7 @@ alchemix/
 │   │   ├── onboarding/          # First-time setup in 3 steps
 │   │   ├── dashboard/           # Home dashboard
 │   │   ├── bar/                 # My Bar inventory
-│   │   ├── recipes/             # Recipe management
+│   │   ├── recipes/             # Recipe management, and the drink builder in new/
 │   │   ├── ai/                  # AI Bartender chat, previous chats, taste notes
 │   │   ├── notebook/            # Drinks made, ratings and side-by-side tastings
 │   │   ├── favorites/           # Redirects to the favorites tab of recipes
@@ -191,6 +191,7 @@ alchemix/
 │   │   ├── GlassIcon/           # Drawing of the glass a recipe is served in
 │   │   ├── GlassSelector/       # Glassware picker
 │   │   ├── RecipeMolecule.tsx   # Molecule visualization wrapper
+│   │   ├── BalanceBars.tsx      # Spirit, bitter, sweet and acid, in the recipe details and the builder
 │   │   ├── FormulaTooltip.tsx   # Interactive formula symbol tooltips
 │   │   └── ThemeProvider.tsx    # Global theme management
 │   │
@@ -204,6 +205,7 @@ alchemix/
 │   │   │   └── createChatSlice.ts
 │   │   ├── periodicTable.ts     # The table's elements, and which one an item belongs to
 │   │   ├── similarDrinks.ts     # Where a drink sits among similar recipes (for the drink builder)
+│   │   ├── drinkDraft.ts        # Lines of a drink in the builder, and their recipe text
 │   │   ├── readiness.ts         # Ready, store run, homemade, one bottle away, further off
 │   │   ├── recipeLinker.ts      # Finds recipe names in bartender text
 │   │   ├── scaleIngredient.ts   # Amounts for more servings
@@ -222,6 +224,7 @@ alchemix/
 │   │   ├── useSettings.ts        # Theme & user preferences
 │   │   ├── useTheme.ts           # Dark mode detection hook
 │   │   ├── useReadiness.ts       # Recipe id -> how close it is and what it lacks
+│   │   ├── useComparableRecipes.ts # The collection's numbers, worked out without holding up the page
 │   │   ├── useIngredientMatches.ts # Which of the user's bottles suit each ingredient
 │   │   ├── useNearViewport.ts    # Draws molecules only when scrolled near
 │   │   └── useUndoableDelete.ts  # Delete a bottle, with undo
@@ -241,7 +244,7 @@ alchemix/
 │       │   ├── recipes.ts
 │       │   ├── collections.ts
 │       │   ├── favorites.ts
-│       │   ├── messages.ts      # AI bartender, saved chats, label reading
+│       │   ├── messages.ts      # AI bartender, saved chats, drink builder, label reading
 │       │   ├── notebook.ts      # Drink log and tastings
 │       │   ├── health.ts
 │       │   ├── shoppingList.ts
@@ -490,7 +493,7 @@ graph TD
             REC["/api/recipes/*<br/>(search, bulk-move, bottles, made, email)"]
             COL["/api/collections/*"]
             FAV["/api/favorites/*"]
-            MSG["/api/messages/*<br/>(stream, history, chats, taste-notes)"]
+            MSG["/api/messages/*<br/>(stream, history, chats, taste-notes, design-drink)"]
             NOTE["/api/notebook/*"]
             SHOP["/api/shopping-list/*"]
             GLASS["/api/glasses/*"]
@@ -879,7 +882,7 @@ sequenceDiagram
 
 ### Claude API
 
-All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the dashboard note and reading a bottle label. `AI_MODEL` sets the model (default `claude-sonnet-5-5`).
+All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the dashboard note, the drink builder and reading a bottle label. `AI_MODEL` sets the model (default `claude-sonnet-5-5`).
 
 | File | Purpose |
 |------|---------|
@@ -890,6 +893,7 @@ All calls are in `api/src/services/bartender/BartenderService.ts`: the chat, the
 
 - **No search step.** Every recipe goes in the prompt, grouped by what is missing (`ShoppingListService`). Up to 1,500 are listed, closest to craftable first.
 - **One chat at a time.** Only the open chat is sent, up to its last 40 messages. Taste notes, the notebook and recent suggestions carry over between chats.
+- **The drink builder** (`POST /api/messages/design-drink`) sends the request, the drink and its balance, and gets the whole drink back as JSON. It may use any bottle, and the page marks those that aren't in the bar. It sees the user's tastes, the bottles only when **Only my bottles** is ticked, and a random 40 specs from the Death & Co. collection without their names, to learn amounts from rather than pick drinks. A few random flavors to start from keep it from repeating itself. It keeps no history and saves nothing. It answers in 10 to 15 seconds, as it checks its own sums. The page applies the answer with an undo.
 - **Prompt caching** covers the collection and the conversation, so follow-up messages re-read them cheaply. Keep the prompt free of anything that changes between turns, such as the time.
 - **Tools act only on the signed-in user's data and never delete anything.** That is what limits a misleading message or recipe name; there is no keyword filter.
 - **Failures** reach the user as a plain sentence (`BartenderError`). Details are only logged. Failed exchanges are not saved.

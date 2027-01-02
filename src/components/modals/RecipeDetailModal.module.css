@@ -363,55 +363,6 @@
 }
 
 /* Stoichiometric Balance */
-.balanceSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.balanceRow {
-  display: grid;
-  grid-template-columns: 52px 1fr 36px;
-  align-items: center;
-  gap: 10px;
-}
-
-.balanceLabel {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.balanceTrack {
-  height: 6px;
-  background: var(--color-ui-bg-base);
-  border: 1px solid var(--color-border-default);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.balanceFill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.4s ease;
-}
-
-.balanceValue {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-align: right;
-  color: var(--color-text-muted);
-}
-
-.balanceNote {
-  margin: var(--space-2) 0 0;
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-}
-
 .missingList {
   list-style: none;
   padding: 0;
@@ -625,6 +576,7 @@
 }
 
 .exportBtn {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -860,19 +812,6 @@
 }
 
 :global([data-theme="dark"]) .compatibilityText {
-  color: var(--fg-secondary, #94A3B8);
-}
-
-:global([data-theme="dark"]) .balanceLabel {
-  color: var(--fg-secondary, #94A3B8);
-}
-
-:global([data-theme="dark"]) .balanceTrack {
-  background: var(--bg-paper, #0F172A);
-  border-color: var(--border-hairline, #334155);
-}
-
-:global([data-theme="dark"]) .balanceValue {
   color: var(--fg-secondary, #94A3B8);
 }
 

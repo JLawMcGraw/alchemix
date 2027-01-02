@@ -15,6 +15,7 @@ Modern cocktail inventory and recipe management system with AI-powered bartender
 - **My Bar** - Category-organized inventory with 9 tabs, search, one-tap stock changes, merging of duplicates, CSV import, bottle photos that can fill in the details from the label
 - **Periodic Table of Mixology** - 149 ingredient elements in 8 sections, with the less common ones appearing when you own them. Every item belongs to one, and ingredients you've run out of are folded away
 - **Recipe Management** - Collections, bulk operations, CSV import, spirit detection, favorites, and what each recipe still needs: groceries, a syrup to make, or a bottle to buy
+- **Create a Drink** - Name a flavor or a mood and the bartender invents a drink around it, with any bottle or homemade ingredient, or only your own bottles. Or build your own from the periodic table, or start from a recipe. Ask for changes in plain words, and see its balance next to the 20 most similar recipes you have
 - **Make It** - Step-by-step view with scaled amounts and which of your bottles suits each ingredient
 - **Notebook** - Log of drinks made with ratings, notes and bottles used, and side-by-side tastings
 - **Recipe Molecule Visualization** - Chemical bond-style molecular diagrams with 80+ classified ingredients and Instagram Story export

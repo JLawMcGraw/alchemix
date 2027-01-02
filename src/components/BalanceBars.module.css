@@ -1,0 +1,58 @@
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 52px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.track {
+  position: relative;
+  height: 6px;
+  background: var(--color-ui-bg-base);
+  border: 1px solid var(--color-border-default);
+  border-radius: 3px;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+/* Taller than the bar, so it stays visible where the bar covers it */
+.range {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  min-width: 4px;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 3px;
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}

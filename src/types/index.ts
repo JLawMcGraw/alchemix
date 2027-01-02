@@ -25,6 +25,8 @@ export type {
   ChatMessage,
   ChatSummary,
   BartenderAction,
+  DesignedDrink,
+  DrinkToDesign,
   IdentifiedBottle,
 
   // Shopping List

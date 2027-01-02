@@ -20,6 +20,8 @@ export interface PeriodicTableProps {
   filteredItems?: Array<{ name: string; type?: string; stock_number?: number }>;
   /** Currently selected element */
   selectedElement?: PeriodicElement | null;
+  /** Symbols of more elements to mark, such as those in a drink */
+  markedElements?: Set<string>;
   /** Callback when element is clicked (typically for filtering) */
   onElementClick?: (element: PeriodicElement) => void;
   /** Callback when user wants to add a new item for this element */
@@ -58,6 +60,7 @@ export function PeriodicTable({
   inventoryItems = [],
   filteredItems,
   selectedElement,
+  markedElements,
   onElementClick,
   onElementAdd,
   onClearSelection,
@@ -216,7 +219,7 @@ export function PeriodicTable({
                   element={element}
                   hasInventory={isHighlighted}
                   inventoryCount={ownsElement ? count : undefined}
-                  isActive={selectedElement?.symbol === element.symbol}
+                  isActive={selectedElement?.symbol === element.symbol || Boolean(markedElements?.has(element.symbol))}
                   size={compact ? 'sm' : 'md'}
                   onClick={handleElementClick}
                   onAdd={onElementAdd}

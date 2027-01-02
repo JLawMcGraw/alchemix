@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareDrink, toComparable } from './similarDrinks';
+import { compareDrink, describePosition, toComparable } from './similarDrinks';
 
 /** Ten daiquiris, from tart to sweet */
 const DAIQUIRIS = Array.from({ length: 10 }, (_, i) =>
@@ -22,12 +22,22 @@ describe('toComparable', () => {
   });
 });
 
+describe('describePosition', () => {
+  const words: [string, string, string] = ['More sour', 'Less sour', 'As sour'];
+
+  it('names the side only when a drink is outside the middle half', () => {
+    expect(describePosition({ moreThan: 18, lessThan: 2, of: 20 }, words)).toBe('More sour than 18 of 20');
+    expect(describePosition({ moreThan: 1, lessThan: 17, of: 20 }, words)).toBe('Less sour than 17 of 20');
+    expect(describePosition({ moreThan: 9, lessThan: 10, of: 20 }, words)).toBe('As sour as most');
+  });
+});
+
 describe('compareDrink', () => {
   it('places a drink among the similar ones', () => {
     const tart = compareDrink(draft('2 oz white rum', '2 oz lime juice', '0.75 oz simple syrup'), DAIQUIRIS);
-    expect(tart?.sourness).toEqual({ moreThan: 10, of: 10 });
+    expect(tart?.sourness).toEqual({ moreThan: 10, lessThan: 0, of: 10 });
     const sweet = compareDrink(draft('2 oz white rum', '1 oz lime juice', '2 oz simple syrup'), DAIQUIRIS);
-    expect(sweet?.sourness).toEqual({ moreThan: 0, of: 10 });
+    expect(sweet?.sourness).toEqual({ moreThan: 0, lessThan: 10, of: 10 });
     expect(sweet?.sweetness.moreThan).toBe(10);
   });
 

@@ -181,6 +181,42 @@ export interface ChatSummary {
   updatedAt: string;
 }
 
+/** One line of a drink the bartender made */
+export interface DesignedIngredient {
+  name: string;
+  /** Null for a garnish */
+  amount: number | null;
+  /** '' when counted, as in "1 egg white" */
+  unit: 'oz' | 'dash' | 'tsp' | '';
+  /** One of the user's bottles, as named in their bar, one worth buying, or '' */
+  bottle: string;
+  /** Strength of the bottle in percent, null without one */
+  abv: number | null;
+  /** Amounts that would still work, in the same unit */
+  range: { from: number; to: number } | null;
+}
+
+/** A drink the bartender made or changed in the drink builder */
+export interface DesignedDrink {
+  /** What the bartender says about it */
+  reply: string;
+  name: string;
+  glass: string;
+  instructions: string;
+  ingredients: DesignedIngredient[];
+}
+
+/** The drink being made, as the builder sends it */
+export interface DrinkToDesign {
+  name: string;
+  glass: string;
+  instructions: string;
+  /** Lines as written in a recipe */
+  ingredients: string[];
+  /** The builder's own numbers, in words */
+  balance: string;
+}
+
 /**
  * Bottle details read from a photo of its label. Unknown fields are empty.
  */

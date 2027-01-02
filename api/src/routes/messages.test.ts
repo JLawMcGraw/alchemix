@@ -17,7 +17,7 @@ vi.mock('../services/bartender/BartenderService', () => {
   }
   return {
     BartenderError,
-    bartenderService: { reply: vi.fn(), getDashboardNote: vi.fn(), identifyBottle: vi.fn() },
+    bartenderService: { reply: vi.fn(), getDashboardNote: vi.fn(), identifyBottle: vi.fn(), designDrink: vi.fn() },
   };
 });
 
@@ -154,6 +154,23 @@ describe('Messages Routes', () => {
     expect((await get()).body.data.insight).toBe('Try a **Gimlet**.');
     expect((await get()).body.data.insight).toBe('Try a **Gimlet**.');
     expect(bartenderService.getDashboardNote).toHaveBeenCalledTimes(2);
+  });
+
+  it('designs a drink, passing on only text', async () => {
+    mocked(bartenderService.designDrink).mockResolvedValue({ name: 'Night Shift' });
+    const post = (body: object) => request(app).post('/api/messages/design-drink').send(body);
+
+    const res = await post({ request: ' less sweet ', drink: { name: 5, ingredients: ['2 oz Gin', { x: 1 }, ''] } });
+    expect(res.body.data.name).toBe('Night Shift');
+    expect(bartenderService.designDrink).toHaveBeenCalledWith(1, 'less sweet', {
+      name: '', glass: '', instructions: '', ingredients: ['2 oz Gin'], balance: '',
+    }, false);
+    expect((await post({ request: 'surprise me' })).status).toBe(200);
+    expect((await post({ request: '  ' })).status).toBe(400);
+
+    mocked(bartenderService.designDrink).mockRejectedValue(new BartenderError('Swamped', 503));
+    const failed = await post({ request: 'x' });
+    expect([failed.status, failed.body.error]).toEqual([503, 'Swamped']);
   });
 
   it('identifies a bottle from an image and rejects other files', async () => {
